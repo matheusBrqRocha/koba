@@ -27,6 +27,7 @@ const mountCompareShell = (): void => {
     <div id="koba-compare-detail" hidden>
       <div id="koba-compare-heading"></div>
       <div id="koba-compare-panel"></div>
+      <section id="koba-verify-panel"></section>
     </div>`;
 };
 
@@ -168,5 +169,31 @@ describe('syncCompareScreen', () => {
 
     expect(defaultCompareState(CATALOG[0]).props.label).toBe('Ação');
     expect(document.querySelector<HTMLInputElement>('[data-compare-prop="label"]')!.value).toBe('Ação');
+  });
+
+  it('monta o painel Verificar junto ao detalhe do componente', () => {
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG);
+
+    expect(document.querySelector('#koba-verify-panel [data-verify-run]')).not.toBeNull();
+  });
+
+  it('o clique em Verificar captura o estado atual publicado, sem esperar a URL', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG);
+
+    const labelInput = document.querySelector<HTMLInputElement>('[data-compare-prop="label"]')!;
+    labelInput.value = 'Estado imediato';
+    labelInput.dispatchEvent(new Event('input'));
+
+    document.querySelector<HTMLButtonElement>('[data-verify-run]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.compareState.props.label).toBe('Estado imediato');
+    vi.unstubAllGlobals();
   });
 });

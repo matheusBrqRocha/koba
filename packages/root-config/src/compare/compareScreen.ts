@@ -1,6 +1,8 @@
 import type { CatalogComponent } from '../catalog/types';
-import { defaultCompareState, parseCompareState, publishCompareState } from './compareState';
+import type { CompareState } from './types';
+import { COMPARE_STATE_EVENT, defaultCompareState, parseCompareState, publishCompareState } from './compareState';
 import { renderComparePanel } from './comparePanel';
+import { renderVerifyPanel } from './verifyPanel';
 
 const getComparePathKey = (): string | null => {
   const segments = window.location.pathname.split('/').filter(Boolean);
@@ -43,8 +45,9 @@ export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void =>
   const detailContainer = document.getElementById('koba-compare-detail');
   const headingContainer = document.getElementById('koba-compare-heading');
   const panelContainer = document.getElementById('koba-compare-panel');
+  const verifyContainer = document.getElementById('koba-verify-panel');
 
-  if (!listContainer || !detailContainer || !headingContainer || !panelContainer) {
+  if (!listContainer || !detailContainer || !headingContainer || !panelContainer || !verifyContainer) {
     return;
   }
 
@@ -74,6 +77,15 @@ export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void =>
 
   const fallbackState = defaultCompareState(component);
   const initialState = parseCompareState(window.location.search, fallbackState);
+
+  // Último estado publicado, sem a defasagem de 250ms do history.replaceState —
+  // mesmo padrão de assinatura do useCompareStage nos MFEs.
+  let currentState: CompareState = initialState;
+  window.addEventListener(COMPARE_STATE_EVENT, (event) => {
+    currentState = (event as CustomEvent<CompareState>).detail;
+  });
+
   renderComparePanel(panelContainer, component, initialState, publishCompareState);
+  renderVerifyPanel(verifyContainer, () => currentState);
   publishCompareState(initialState);
 };
