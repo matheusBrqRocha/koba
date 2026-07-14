@@ -233,4 +233,54 @@ describe('syncCompareScreen', () => {
     window.removeEventListener(COMPARE_STATE_EVENT, lastListener);
     vi.restoreAllMocks();
   });
+
+  it('trocar de componente aborta o polling do run anterior (não emite novos GETs)', async () => {
+    const localCatalog: readonly CatalogComponent[] = [
+      ...CATALOG,
+      {
+        key: 'button',
+        tag: 'tgr-button',
+        name: 'Button',
+        description: '',
+        reactExport: 'TgrButton',
+        props: [{ name: 'label', kind: 'text', default: 'OK' }],
+        events: [],
+        slots: [],
+        initialArgs: { label: 'OK' }
+      }
+    ];
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith('/runs')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ runId: 'run-1' }) });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ runId: 'run-1', status: 'running', stage: 'rodando' })
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(localCatalog);
+
+    document.querySelector<HTMLButtonElement>('[data-verify-run]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const getRunCalls = (): number =>
+      fetchMock.mock.calls.filter(([url]) => (url as string).includes('/runs/run-1')).length;
+
+    expect(getRunCalls()).toBeGreaterThan(0);
+
+    navigateTo('/compare/button');
+    syncCompareScreen(localCatalog);
+
+    const callsRightAfterSwitch = getRunCalls();
+
+    await vi.advanceTimersByTimeAsync(10000);
+
+    expect(getRunCalls()).toBe(callsRightAfterSwitch);
+
+    vi.unstubAllGlobals();
+  });
 });

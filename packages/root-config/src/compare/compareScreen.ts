@@ -5,6 +5,7 @@ import { renderComparePanel } from './comparePanel';
 import { renderVerifyPanel } from './verifyPanel';
 
 let stateListener: ((event: Event) => void) | undefined;
+let disposeVerify: (() => void) | undefined;
 
 const getComparePathKey = (): string | null => {
   const segments = window.location.pathname.split('/').filter(Boolean);
@@ -92,6 +93,7 @@ export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void =>
   window.addEventListener(COMPARE_STATE_EVENT, stateListener);
 
   renderComparePanel(panelContainer, component, initialState, publishCompareState);
-  renderVerifyPanel(verifyContainer, () => currentState);
+  disposeVerify?.();
+  disposeVerify = renderVerifyPanel(verifyContainer, () => currentState);
   publishCompareState(initialState);
 };

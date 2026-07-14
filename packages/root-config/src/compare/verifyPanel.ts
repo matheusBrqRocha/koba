@@ -60,7 +60,7 @@ export const renderVerifyPanel = (
   container: HTMLElement,
   getCurrentState: () => CompareState,
   client: VerifyClient = realClient
-): void => {
+): (() => void) => {
   container.innerHTML = `
     <h3 class="koba-verify-panel__title">Verificação de paridade</h3>
     <p class="koba-verify-panel__hint">
@@ -72,7 +72,7 @@ export const renderVerifyPanel = (
   const button = container.querySelector<HTMLButtonElement>('[data-verify-run]');
   const badge = container.querySelector<HTMLElement>('[data-verify-badge]');
   if (!button || !badge) {
-    return;
+    return () => {};
   }
 
   let controller: AbortController | undefined;
@@ -110,4 +110,8 @@ export const renderVerifyPanel = (
   button.addEventListener('click', () => {
     void runVerification();
   });
+
+  return () => {
+    controller?.abort();
+  };
 };

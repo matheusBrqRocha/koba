@@ -152,6 +152,25 @@ describe('renderVerifyPanel', () => {
     expect(signals[1].aborted).toBe(false);
   });
 
+  it('o disposer retornado aborta o run em andamento (troca de componente)', async () => {
+    let captured: AbortSignal | undefined;
+    const client: VerifyClient = {
+      postRun: vi.fn().mockResolvedValue({ runId: 'run-1' }),
+      pollRun: vi.fn().mockImplementation((_runId: string, options: PollOptions) => {
+        captured = options.signal;
+        return new Promise<RunStatus>(() => {});
+      })
+    };
+    const dispose = renderVerifyPanel(container, () => STATE, client);
+
+    clickVerify();
+    await flush();
+
+    dispose();
+
+    expect(captured!.aborted).toBe(true);
+  });
+
   it('offline renderiza a instrução de subir o serviço e o hint de tentar de novo', async () => {
     const client: VerifyClient = {
       postRun: vi.fn().mockRejectedValue(new AnemoiError('ANEMOI_OFFLINE', OFFLINE_MESSAGE)),
