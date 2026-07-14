@@ -1,0 +1,29 @@
+{
+  "name": "@koba/mfe-angular",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@angular/common": "^20.0.0",
+    "@angular/compiler": "^20.0.0",
+    "@angular/core": "^20.0.0",
+    "@angular/platform-browser": "^20.0.0",
+    "@gol-smiles/tangerina-angular": "link:../../../tangerina-web-core/packages/components-angular/dist",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.8.1",
+    "zone.js": "~0.15.0"
+  },
+  "devDependencies": {
+    "@analogjs/vite-plugin-angular": "^2.6.3",
+    "@angular/build": "^20.0.0",
+    "@angular/compiler-cli": "^20.3.26",
+    "@babel/core": "^7.29.7",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.6",
+    "vite-plugin-single-spa": "^1.1.1"
+  }
+}

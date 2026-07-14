@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Koba · Playground do Design System Tangerina</title>
+    <template id="single-spa-layout">
+      <single-spa-router>
+        <main class="koba-content">
+          <route path="react">
+            <application name="@koba/mfe-react" props="catalog"></application>
+          </route>
+          <route path="angular">
+            <application name="@koba/mfe-angular" props="catalog"></application>
+          </route>
+          <route path="compare">
+            <section class="koba-compare">
+              <div id="koba-compare-list"></div>
+              <div id="koba-compare-detail" class="koba-compare__detail" hidden>
+                <div id="koba-compare-heading" class="koba-compare__heading"></div>
+                <div class="koba-compare__layout">
+                  <div class="koba-compare__panes">
+                    <div class="koba-compare__pane koba-compare__pane--react">
+                      <application name="@koba/mfe-react" props="catalog,isCompare"></application>
+                    </div>
+                    <div class="koba-compare__pane koba-compare__pane--angular">
+                      <application name="@koba/mfe-angular" props="catalog,isCompare"></application>
+                    </div>
+                  </div>
+                  <aside id="koba-compare-panel" class="koba-compare-panel"></aside>
+                </div>
+              </div>
+            </section>
+          </route>
+          <route default>
+            <section class="koba-welcome">
+              <p class="koba-welcome__badge">Prova de conceito · Design System Tangerina</p>
+              <h1 class="koba-welcome__title">Um componente, dois frameworks, zero reescrita</h1>
+              <p class="koba-welcome__description">
+                O Koba é o ambiente de testes que valida todos os componentes do Design System
+                Tangerina rodando ao mesmo tempo em React e Angular. Cada playground abaixo é um
+                micro-frontend independente que consome os mesmos Web Components por meio dos
+                wrappers nativos de cada framework.
+              </p>
+              <div class="koba-welcome__cards">
+                <a href="/react" data-koba-nav class="koba-card koba-card--react">
+                  <span class="koba-card__dot" aria-hidden="true"></span>
+                  <span class="koba-card__framework">React 18</span>
+                  <span class="koba-card__package">@gol-smiles/tangerina-react</span>
+                  <span class="koba-card__summary">
+                    Wrapper gerado pelo Stencil que expõe o componente como um componente React de
+                    verdade, com props tipadas e eventos como <code>onTgrClick</code>.
+                  </span>
+                  <span class="koba-card__action">Explorar playground React →</span>
+                </a>
+                <a href="/angular" data-koba-nav class="koba-card koba-card--angular">
+                  <span class="koba-card__dot" aria-hidden="true"></span>
+                  <span class="koba-card__framework">Angular 20</span>
+                  <span class="koba-card__package">@gol-smiles/tangerina-angular</span>
+                  <span class="koba-card__summary">
+                    Diretivas Angular geradas pelo Stencil, com bindings de propriedade
+                    (<code>[label]</code>) e eventos (<code>(tgrClick)</code>) nativos.
+                  </span>
+                  <span class="koba-card__action">Explorar playground Angular →</span>
+                </a>
+                <a href="/compare" data-koba-nav class="koba-card koba-card--compare">
+                  <span class="koba-card__dot" aria-hidden="true"></span>
+                  <span class="koba-card__framework">Comparação lado a lado</span>
+                  <span class="koba-card__package">React + Angular na mesma tela</span>
+                  <span class="koba-card__summary">
+                    O mesmo componente renderizado simultaneamente nos dois frameworks, recebendo
+                    propriedades idênticas de um único painel — o teste de paridade dos wrappers.
+                  </span>
+                  <span class="koba-card__action">Abrir comparação →</span>
+                </a>
+              </div>
+              <div class="koba-welcome__steps">
+                <h2 class="koba-welcome__steps-title">Como explorar</h2>
+                <ol class="koba-welcome__steps-list">
+                  <li><strong>Escolha um playground</strong> — cada um é um micro-frontend carregado sob demanda via Single-SPA.</li>
+                  <li><strong>Ajuste as propriedades</strong> — rótulo acessível, cor inversa e mais, em tempo real.</li>
+                  <li><strong>Compare os frameworks</strong> — abra a comparação lado a lado e confira o mesmo visual e comportamento.</li>
+                </ol>
+              </div>
+            </section>
+          </route>
+        </main>
+      </single-spa-router>
+    </template>
+  </head>
+  <body>
+    <header class="koba-header">
+      <a href="/" data-koba-nav class="koba-header__brand">
+        <span class="koba-header__logo">BRQ</span>
+        <span class="koba-header__product">Koba</span>
+      </a>
+      <nav class="koba-header__nav" aria-label="Playgrounds">
+        <a href="/react" data-koba-nav class="koba-header__link koba-header__link--react" data-koba-route="react">
+          <span class="koba-header__link-dot" aria-hidden="true"></span>React
+        </a>
+        <a href="/angular" data-koba-nav class="koba-header__link koba-header__link--angular" data-koba-route="angular">
+          <span class="koba-header__link-dot" aria-hidden="true"></span>Angular
+        </a>
+        <a href="/compare" data-koba-nav class="koba-header__link koba-header__link--compare" data-koba-route="compare">
+          <span class="koba-header__link-dot" aria-hidden="true"></span>Comparar
+        </a>
+      </nav>
+    </header>
+    <footer class="koba-footer">
+      <span>Koba · Test-bed do Design System Tangerina</span>
+      <span class="koba-footer__meta">Single-SPA + import maps nativos · React 18 · Angular 20</span>
+    </footer>
+    <script type="module" src="/src/koba-root-config.ts"></script>
+  </body>
+</html>

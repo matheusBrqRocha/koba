@@ -1,0 +1,105 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import type { CatalogComponent } from '../types/catalog.types';
+import type { CompareState, EventLogEntry } from '../types/compare.types';
+import { CompareStateService } from '../services/compare-state.service';
+import { defaultCompareState, parseCompareState } from '../utils/compare-state';
+import { EventLogComponent } from './event-log.component';
+import { GenericStageComponent } from './generic-stage.component';
+
+@Component({
+  selector: 'koba-compare-stage',
+  imports: [EventLogComponent, GenericStageComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="koba-angular-compare">
+      <header class="koba-angular-compare__header">
+        <span class="koba-angular-compare__dot" aria-hidden="true"></span>
+        <span class="koba-angular-compare__framework">Angular 20</span>
+        <code class="koba-angular-compare__package">&#64;gol-smiles/tangerina-angular</code>
+      </header>
+      <div class="koba-angular-compare__stage">
+        <koba-generic-stage
+          [component]="component()"
+          [props]="state().props"
+          [slots]="state().slots"
+          (eventFired)="onEvent($event)"
+        ></koba-generic-stage>
+      </div>
+      <koba-event-log [entries]="entries()"></koba-event-log>
+    </div>
+  `,
+  styles: `
+    .koba-angular-compare {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 24px;
+    }
+
+    .koba-angular-compare__header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .koba-angular-compare__dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: #ee7c38;
+      box-shadow: 0 0 0 4px #fdf0e7;
+    }
+
+    .koba-angular-compare__framework {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .koba-angular-compare__package {
+      font-family: ui-monospace, 'SF Mono', monospace;
+      font-size: 11px;
+      color: #8a8a94;
+    }
+
+    .koba-angular-compare__stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 180px;
+      padding: 24px;
+      border-radius: 10px;
+      border: 1px dashed #d5d5de;
+      background-color: #fafafc;
+      background-image: radial-gradient(circle at 1px 1px, #e2e2ea 1px, transparent 0);
+      background-size: 18px 18px;
+    }
+  `
+})
+export class CompareStageComponent {
+  readonly component = input.required<CatalogComponent>();
+
+  private readonly compareStateService = inject(CompareStateService);
+  private readonly entriesSignal = signal<EventLogEntry[]>([]);
+  protected readonly entries = this.entriesSignal.asReadonly();
+
+  private readonly fallbackState = computed<CompareState>(() => defaultCompareState(this.component()));
+
+  protected readonly state = computed<CompareState>(() => {
+    const broadcast = this.compareStateService.latest();
+    if (broadcast && broadcast.componentKey === this.component().key) {
+      return broadcast;
+    }
+    return parseCompareState(window.location.search, this.fallbackState());
+  });
+
+  constructor() {
+    effect(() => {
+      this.component();
+      untracked(() => this.entriesSignal.set([]));
+    });
+  }
+
+  protected onEvent(entry: EventLogEntry): void {
+    this.entriesSignal.update((current) => [entry, ...current].slice(0, 20));
+  }
+}

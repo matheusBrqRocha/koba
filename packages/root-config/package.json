@@ -1,0 +1,22 @@
+{
+  "name": "@koba/root-config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@gol-smiles/tangerina-fonts": "link:../../../tangerina-web-core/packages/fonts",
+    "@gol-smiles/tangerina-token": "link:../../../tangerina-web-core/packages/tokens",
+    "@gol-smiles/tangerina-web-core": "link:../../../tangerina-web-core/packages/components",
+    "single-spa": "^6.0.3",
+    "single-spa-layout": "^3.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^8.1.4",
+    "vite-plugin-single-spa": "^2.1.1"
+  }
+}

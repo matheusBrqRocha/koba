@@ -1,0 +1,79 @@
+import type { CatalogComponent } from '../catalog/types';
+import { defaultCompareState, parseCompareState, publishCompareState } from './compareState';
+import { renderComparePanel } from './comparePanel';
+
+const getComparePathKey = (): string | null => {
+  const segments = window.location.pathname.split('/').filter(Boolean);
+  return segments[0] === 'compare' ? (segments[1] ?? null) : null;
+};
+
+const buildCatalogCardMarkup = (component: CatalogComponent): string => `
+  <a href="/compare/${component.key}" data-koba-nav class="koba-catalog-card">
+    <span class="koba-catalog-card__tag">${component.tag}</span>
+    <span class="koba-catalog-card__name">${component.name}</span>
+    <span class="koba-catalog-card__description">${component.description}</span>
+    <span class="koba-catalog-card__action">Comparar lado a lado →</span>
+  </a>`;
+
+const renderCatalogList = (container: HTMLElement, catalog: readonly CatalogComponent[]): void => {
+  container.innerHTML = `
+    <header class="koba-compare__intro">
+      <p class="koba-compare__badge">Comparação lado a lado</p>
+      <h1 class="koba-compare__title">Escolha um componente para comparar</h1>
+      <p class="koba-compare__subtitle">
+        O componente selecionado será renderizado simultaneamente em React e Angular, e os dois
+        lados receberão exatamente as mesmas propriedades a partir de um único painel.
+      </p>
+    </header>
+    <div class="koba-catalog">${catalog.map(buildCatalogCardMarkup).join('')}</div>`;
+};
+
+const renderHeading = (container: HTMLElement, component: CatalogComponent): void => {
+  container.innerHTML = `
+    <a href="/compare" data-koba-nav class="koba-compare__back">← Todos os componentes</a>
+    <h1 class="koba-compare__title">${component.name} <code>${component.tag}</code></h1>
+    <p class="koba-compare__subtitle">
+      Mesmo Web Component, mesmos valores — qualquer diferença visual ou de comportamento entre os
+      lados indica bug de wrapper.
+    </p>`;
+};
+
+export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void => {
+  const listContainer = document.getElementById('koba-compare-list');
+  const detailContainer = document.getElementById('koba-compare-detail');
+  const headingContainer = document.getElementById('koba-compare-heading');
+  const panelContainer = document.getElementById('koba-compare-panel');
+
+  if (!listContainer || !detailContainer || !headingContainer || !panelContainer) {
+    return;
+  }
+
+  const componentKey = getComparePathKey();
+  const component = catalog.find((entry) => entry.key === componentKey);
+
+  if (!component) {
+    listContainer.hidden = false;
+    detailContainer.hidden = true;
+    delete detailContainer.dataset.kobaComponent;
+    if (listContainer.dataset.kobaRendered !== 'true') {
+      renderCatalogList(listContainer, catalog);
+      listContainer.dataset.kobaRendered = 'true';
+    }
+    return;
+  }
+
+  listContainer.hidden = true;
+  detailContainer.hidden = false;
+
+  if (detailContainer.dataset.kobaComponent === component.key) {
+    return;
+  }
+
+  detailContainer.dataset.kobaComponent = component.key;
+  renderHeading(headingContainer, component);
+
+  const fallbackState = defaultCompareState(component);
+  const initialState = parseCompareState(window.location.search, fallbackState);
+  renderComparePanel(panelContainer, component, initialState, publishCompareState);
+  publishCompareState(initialState);
+};
