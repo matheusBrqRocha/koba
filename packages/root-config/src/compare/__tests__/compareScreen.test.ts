@@ -196,4 +196,41 @@ describe('syncCompareScreen', () => {
     expect(body.compareState.props.label).toBe('Estado imediato');
     vi.unstubAllGlobals();
   });
+
+  it('remove o listener anterior de COMPARE_STATE_EVENT ao trocar de componente', () => {
+    const localCatalog: readonly CatalogComponent[] = [
+      ...CATALOG,
+      {
+        key: 'button',
+        tag: 'tgr-button',
+        name: 'Button',
+        description: '',
+        reactExport: 'TgrButton',
+        props: [{ name: 'label', kind: 'text', default: 'OK' }],
+        events: [],
+        slots: [],
+        initialArgs: { label: 'OK' }
+      }
+    ];
+
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(localCatalog);
+
+    navigateTo('/compare/button');
+    syncCompareScreen(localCatalog);
+
+    const added = addSpy.mock.calls
+      .filter(([type]) => type === COMPARE_STATE_EVENT)
+      .map(([, handler]) => handler);
+
+    expect(added.length).toBeGreaterThanOrEqual(2);
+    expect(removeSpy).toHaveBeenCalledWith(COMPARE_STATE_EVENT, added[0]);
+
+    const lastListener = added[added.length - 1] as EventListener;
+    window.removeEventListener(COMPARE_STATE_EVENT, lastListener);
+    vi.restoreAllMocks();
+  });
 });

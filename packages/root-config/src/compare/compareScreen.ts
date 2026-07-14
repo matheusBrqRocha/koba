@@ -4,6 +4,8 @@ import { COMPARE_STATE_EVENT, defaultCompareState, parseCompareState, publishCom
 import { renderComparePanel } from './comparePanel';
 import { renderVerifyPanel } from './verifyPanel';
 
+let stateListener: ((event: Event) => void) | undefined;
+
 const getComparePathKey = (): string | null => {
   const segments = window.location.pathname.split('/').filter(Boolean);
   return segments[0] === 'compare' ? (segments[1] ?? null) : null;
@@ -81,9 +83,13 @@ export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void =>
   // Último estado publicado, sem a defasagem de 250ms do history.replaceState —
   // mesmo padrão de assinatura do useCompareStage nos MFEs.
   let currentState: CompareState = initialState;
-  window.addEventListener(COMPARE_STATE_EVENT, (event) => {
+  if (stateListener) {
+    window.removeEventListener(COMPARE_STATE_EVENT, stateListener);
+  }
+  stateListener = (event) => {
     currentState = (event as CustomEvent<CompareState>).detail;
-  });
+  };
+  window.addEventListener(COMPARE_STATE_EVENT, stateListener);
 
   renderComparePanel(panelContainer, component, initialState, publishCompareState);
   renderVerifyPanel(verifyContainer, () => currentState);
