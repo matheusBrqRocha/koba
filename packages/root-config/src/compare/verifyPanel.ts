@@ -1,5 +1,6 @@
 // Painel "Verificar": dispara um run de paridade no Anemoi e exibe o veredito.
 // Fail-soft por contrato: nenhuma exceção escapa — a tela /compare vive sem o Anemoi.
+// Smoke manual: docs/superpowers/plans/2026-07-14-koba-verify-panel.md ("Roteiro de smoke manual").
 import { ANEMOI_BASE_URL } from '../config';
 import type { CompareState } from './types';
 import { AnemoiError, pollRun, postRun, type PollOptions, type RunStatus } from './anemoiClient';
