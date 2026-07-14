@@ -72,3 +72,49 @@ export const postRun = (state: CompareState): Promise<{ runId: string }> =>
 
 export const getRun = (runId: string, signal?: AbortSignal): Promise<RunStatus> =>
   fetchJson(`${ANEMOI_BASE_URL}/runs/${runId}`, signal ? { signal } : undefined);
+
+const POLL_INTERVAL_MS = 2000;
+const POLL_BUDGET_MS = 3 * 60 * 1000;
+const TERMINAL_STATUSES: ReadonlySet<RunStatusValue> = new Set(['passed', 'failed', 'error']);
+
+const abortError = (): DOMException => new DOMException('Polling abortado.', 'AbortError');
+
+const wait = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const finish = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const onAbort = (): void => {
+      finish();
+      reject(abortError());
+    };
+    const timer = setTimeout(() => {
+      finish();
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort);
+  });
+
+export interface PollOptions {
+  onUpdate?: (run: RunStatus) => void;
+  signal?: AbortSignal;
+}
+
+export const pollRun = async (runId: string, { onUpdate, signal }: PollOptions = {}): Promise<RunStatus> => {
+  const deadline = Date.now() + POLL_BUDGET_MS;
+  for (;;) {
+    if (signal?.aborted) {
+      throw abortError();
+    }
+    const run = await getRun(runId, signal);
+    onUpdate?.(run);
+    if (TERMINAL_STATUSES.has(run.status)) {
+      return run;
+    }
+    if (Date.now() >= deadline) {
+      throw new AnemoiError('ANEMOI_TIMEOUT', TIMEOUT_MESSAGE);
+    }
+    await wait(POLL_INTERVAL_MS, signal);
+  }
+};
