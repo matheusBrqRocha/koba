@@ -27,6 +27,7 @@ const mountCompareShell = (): void => {
     <div id="koba-compare-detail" hidden>
       <div id="koba-compare-heading"></div>
       <div id="koba-compare-panel"></div>
+      <section id="koba-verify-panel"></section>
     </div>`;
 };
 
@@ -168,5 +169,118 @@ describe('syncCompareScreen', () => {
 
     expect(defaultCompareState(CATALOG[0]).props.label).toBe('Ação');
     expect(document.querySelector<HTMLInputElement>('[data-compare-prop="label"]')!.value).toBe('Ação');
+  });
+
+  it('monta o painel Verificar junto ao detalhe do componente', () => {
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG);
+
+    expect(document.querySelector('#koba-verify-panel [data-verify-run]')).not.toBeNull();
+  });
+
+  it('o clique em Verificar captura o estado atual publicado, sem esperar a URL', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG);
+
+    const labelInput = document.querySelector<HTMLInputElement>('[data-compare-prop="label"]')!;
+    labelInput.value = 'Estado imediato';
+    labelInput.dispatchEvent(new Event('input'));
+
+    document.querySelector<HTMLButtonElement>('[data-verify-run]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.compareState.props.label).toBe('Estado imediato');
+    vi.unstubAllGlobals();
+  });
+
+  it('remove o listener anterior de COMPARE_STATE_EVENT ao trocar de componente', () => {
+    const localCatalog: readonly CatalogComponent[] = [
+      ...CATALOG,
+      {
+        key: 'button',
+        tag: 'tgr-button',
+        name: 'Button',
+        description: '',
+        reactExport: 'TgrButton',
+        props: [{ name: 'label', kind: 'text', default: 'OK' }],
+        events: [],
+        slots: [],
+        initialArgs: { label: 'OK' }
+      }
+    ];
+
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(localCatalog);
+
+    navigateTo('/compare/button');
+    syncCompareScreen(localCatalog);
+
+    const added = addSpy.mock.calls
+      .filter(([type]) => type === COMPARE_STATE_EVENT)
+      .map(([, handler]) => handler);
+
+    expect(added.length).toBeGreaterThanOrEqual(2);
+    expect(removeSpy).toHaveBeenCalledWith(COMPARE_STATE_EVENT, added[0]);
+
+    const lastListener = added[added.length - 1] as EventListener;
+    window.removeEventListener(COMPARE_STATE_EVENT, lastListener);
+    vi.restoreAllMocks();
+  });
+
+  it('trocar de componente aborta o polling do run anterior (não emite novos GETs)', async () => {
+    const localCatalog: readonly CatalogComponent[] = [
+      ...CATALOG,
+      {
+        key: 'button',
+        tag: 'tgr-button',
+        name: 'Button',
+        description: '',
+        reactExport: 'TgrButton',
+        props: [{ name: 'label', kind: 'text', default: 'OK' }],
+        events: [],
+        slots: [],
+        initialArgs: { label: 'OK' }
+      }
+    ];
+
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.endsWith('/runs')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ runId: 'run-1' }) });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ runId: 'run-1', status: 'running', stage: 'rodando' })
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(localCatalog);
+
+    document.querySelector<HTMLButtonElement>('[data-verify-run]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const getRunCalls = (): number =>
+      fetchMock.mock.calls.filter(([url]) => (url as string).includes('/runs/run-1')).length;
+
+    expect(getRunCalls()).toBeGreaterThan(0);
+
+    navigateTo('/compare/button');
+    syncCompareScreen(localCatalog);
+
+    const callsRightAfterSwitch = getRunCalls();
+
+    await vi.advanceTimersByTimeAsync(10000);
+
+    expect(getRunCalls()).toBe(callsRightAfterSwitch);
+
+    vi.unstubAllGlobals();
   });
 });
