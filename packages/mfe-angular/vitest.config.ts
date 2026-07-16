@@ -16,7 +16,7 @@ export default defineConfig({
     include: ['src/**/__tests__/**/*.test.ts'],
     server: {
       deps: {
-        inline: ['@gol-smiles/tangerina-angular', '@gol-smiles/tangerina-web-core']
+        inline: ['@koba/contract', '@gol-smiles/tangerina-angular', '@gol-smiles/tangerina-web-core']
       }
     }
   }

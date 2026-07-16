@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import type { CatalogComponent } from '../types/catalog.types';
 import type { CompareState, EventLogEntry } from '../types/compare.types';
 import { CompareStateService } from '../services/compare-state.service';
-import { defaultCompareState, parseCompareState } from '../utils/compare-state';
+import { defaultCompareState, parseCompareState } from '@koba/contract';
 import { EventLogComponent } from './event-log.component';
 import { GenericStageComponent } from './generic-stage.component';
 
@@ -64,7 +64,7 @@ import { GenericStageComponent } from './generic-stage.component';
     .koba-angular-compare__stage {
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: safe center;
       min-height: 180px;
       padding: 24px;
       border-radius: 10px;
@@ -72,6 +72,7 @@ import { GenericStageComponent } from './generic-stage.component';
       background-color: #fafafc;
       background-image: radial-gradient(circle at 1px 1px, #e2e2ea 1px, transparent 0);
       background-size: 18px 18px;
+      overflow-x: auto;
     }
   `
 })

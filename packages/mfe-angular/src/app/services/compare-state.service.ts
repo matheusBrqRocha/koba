@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { CompareState } from '../types/compare.types';
-import { COMPARE_STATE_EVENT } from '../utils/compare-state';
+import { COMPARE_STATE_EVENT } from '@koba/contract';
 
 @Injectable({ providedIn: 'root' })
 export class CompareStateService {

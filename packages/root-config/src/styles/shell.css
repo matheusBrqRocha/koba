@@ -459,21 +459,36 @@ code {
   color: var(--brq-green);
 }
 
+.koba-content:has(.koba-compare) {
+  max-width: 1680px;
+}
+
 .koba-compare__layout {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 20px;
   align-items: start;
 }
 
+.koba-compare__sidebar {
+  position: sticky;
+  top: calc(var(--koba-header-height) + 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-height: calc(100vh - var(--koba-header-height) - 40px);
+  overflow-y: auto;
+}
+
 .koba-compare__panes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px;
 }
 
 .koba-compare__pane {
   position: relative;
+  min-width: 0;
   border-radius: var(--koba-radius);
   border: 1px solid var(--koba-border);
   background-color: var(--brq-white);
@@ -607,6 +622,12 @@ code {
 @media (max-width: 1024px) {
   .koba-compare__layout {
     grid-template-columns: 1fr;
+  }
+
+  .koba-compare__sidebar {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
   }
 }
 
@@ -745,7 +766,6 @@ code {
 }
 
 .koba-verify-panel {
-  grid-column: 2;
   display: flex;
   flex-direction: column;
   gap: 12px;

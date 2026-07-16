@@ -35,6 +35,6 @@ export default defineConfig(({ command }) => ({
     }
   },
   optimizeDeps: {
-    exclude: ['@gol-smiles/tangerina-angular', '@gol-smiles/tangerina-web-core']
+    exclude: ['@koba/contract', '@gol-smiles/tangerina-angular', '@gol-smiles/tangerina-web-core']
   }
 }));

@@ -1,8 +1,4 @@
-export interface CompareState {
-  componentKey: string;
-  props: Record<string, unknown>;
-  slots: Record<string, string>;
-}
+export type { CompareState } from '@koba/contract';
 
 export interface EventLogEntry {
   event: string;

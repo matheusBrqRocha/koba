@@ -4,7 +4,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogComponent } from '../../types/catalog.types';
 import type { CompareState } from '../../types/compare.types';
-import { COMPARE_STATE_EVENT } from '../../utils/compare-state';
+import { COMPARE_STATE_EVENT } from '@koba/contract';
 import { FakeTgrButtonIcon } from '../../test-fixtures/fake-tgr-button-icon.component';
 import { CompareStageComponent } from '../compare-stage.component';
 

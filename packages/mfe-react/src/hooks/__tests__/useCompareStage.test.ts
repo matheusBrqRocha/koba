@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CatalogComponent } from '../../types/catalog.types';
 import type { CompareState } from '../../types/compare.types';
-import { COMPARE_STATE_EVENT } from '../../utils/compareState';
+import { COMPARE_STATE_EVENT } from '@koba/contract';
 import { useCompareStage } from '../useCompareStage';
 
 const COMPONENT: CatalogComponent = {

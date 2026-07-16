@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CatalogComponent } from '../types/catalog.types';
 import type { CompareStage, CompareState } from '../types/compare.types';
-import { COMPARE_STATE_EVENT, parseCompareState } from '../utils/compareState';
+import { COMPARE_STATE_EVENT, parseCompareState } from '@koba/contract';
 
 const buildFallbackState = (component: CatalogComponent): CompareState => ({
   componentKey: component.key,

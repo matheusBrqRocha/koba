@@ -3,5 +3,5 @@
   "compilerOptions": {
     "outDir": "./dist/out-tsc"
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "../contract/src/**/*.ts"]
 }

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CompareState } from '../../types/compare.types';
-import { COMPARE_STATE_EVENT } from '../../utils/compare-state';
+import { COMPARE_STATE_EVENT } from '@koba/contract';
 import { CompareStateService } from '../compare-state.service';
 
 const SHELL_STATE: CompareState = {

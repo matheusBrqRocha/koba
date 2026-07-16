@@ -51,6 +51,8 @@ import type { EventLogEntry } from '../types/compare.types';
       margin: 0;
       padding: 0;
       list-style: none;
+      max-height: 168px;
+      overflow-y: auto;
     }
 
     .koba-angular-eventlog__item {
@@ -58,6 +60,16 @@ import type { EventLogEntry } from '../types/compare.types';
       align-items: baseline;
       gap: 8px;
       font-size: 12px;
+      min-width: 0;
+    }
+
+    .koba-angular-eventlog__item pre {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   `
 })

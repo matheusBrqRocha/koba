@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@koba/contract": "workspace:*",
     "@gol-smiles/tangerina-fonts": "link:../../../tangerina-web-core/packages/fonts",
     "@gol-smiles/tangerina-token": "link:../../../tangerina-web-core/packages/tokens",
     "@gol-smiles/tangerina-web-core": "link:../../../tangerina-web-core/packages/components",

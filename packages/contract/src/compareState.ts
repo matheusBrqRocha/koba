@@ -1,5 +1,4 @@
-import type { CatalogComponent } from '../types/catalog.types';
-import type { CompareState } from '../types/compare.types';
+import type { CatalogComponent, CompareState } from './types';
 
 export const COMPARE_STATE_EVENT = 'koba:compare-state';
 
@@ -28,4 +27,10 @@ export const parseCompareState = (search: string, fallback: CompareState): Compa
   } catch {
     return fallback;
   }
+};
+
+export const serializeCompareState = (state: CompareState): string => {
+  const params = new URLSearchParams();
+  params.set('state', JSON.stringify(state));
+  return params.toString();
 };

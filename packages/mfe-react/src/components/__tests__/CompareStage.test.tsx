@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogComponent } from '../../types/catalog.types';
 import type { CompareState } from '../../types/compare.types';
-import { COMPARE_STATE_EVENT } from '../../utils/compareState';
+import { COMPARE_STATE_EVENT } from '@koba/contract';
 import { CompareStage } from '../CompareStage';
 
 vi.mock('@gol-smiles/tangerina-react', () => ({

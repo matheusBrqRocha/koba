@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@koba/contract": "workspace:*",
     "@gol-smiles/tangerina-react": "link:../../../tangerina-web-core/packages/components-react",
     "react": "18.3.1",
     "react-dom": "18.3.1",
