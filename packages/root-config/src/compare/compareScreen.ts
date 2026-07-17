@@ -10,12 +10,14 @@ import {
 } from './compareState';
 import { renderComparePanel } from './comparePanel';
 import { renderVerifyPanel } from './verifyPanel';
+import { formatPair, renderRuntimeSelectors } from './runtimeSelectors';
 import { mountRuntime, resolveRuntimeId, type MountedRuntime, type MountRuntimeDeps } from './paneMount';
 
 interface CompareDetailContainers {
   heading: HTMLElement;
   panel: HTMLElement;
   verify: HTMLElement;
+  runtimes: HTMLElement;
   paneLeft: HTMLElement;
   paneRight: HTMLElement;
 }
@@ -55,7 +57,8 @@ const renderHeading = (container: HTMLElement, component: CatalogComponent): voi
     <p class="koba-compare__subtitle">
       Mesmo Web Component, mesmos valores — qualquer diferença visual ou de comportamento entre os
       lados indica bug de wrapper.
-    </p>`;
+    </p>
+    <p class="koba-compare__pair">Comparando <strong data-compare-pair></strong></p>`;
 };
 
 const createPaneController = (
@@ -108,20 +111,41 @@ const mountCompareDetail = (
   const leftPane = createPaneController('left', containers.paneLeft, component.key, catalog, deps);
   const rightPane = createPaneController('right', containers.paneRight, component.key, catalog, deps);
 
-  // Último estado publicado, sem a defasagem de 250ms do history.replaceState —
-  // mesmo padrão de assinatura do useCompareStage nos MFEs.
+  const pairLabel = containers.heading.querySelector<HTMLElement>('[data-compare-pair]');
+  const updatePairLabel = (state: CompareState): void => {
+    if (pairLabel) {
+      pairLabel.textContent = formatPair(state);
+    }
+  };
+
+  // Fonte única do estado no shell — sem a defasagem de 250ms do history.replaceState.
+  // Cada origem (painel de props, seletores) publica um patch que mescla no estado atual,
+  // evitando que uma origem sobrescreva o que a outra acabou de mudar.
   let currentState: CompareState = initialState;
+  const publish = (patch: Partial<CompareState>): void => {
+    currentState = { ...currentState, ...patch };
+    publishCompareState(currentState);
+  };
+
   const stateListener = (event: Event): void => {
     const detail = (event as CustomEvent<CompareState>).detail;
     currentState = detail;
     leftPane.sync(detail.left ?? DEFAULT_LEFT);
     rightPane.sync(detail.right ?? DEFAULT_RIGHT);
+    updatePairLabel(detail);
   };
   window.addEventListener(COMPARE_STATE_EVENT, stateListener);
 
-  renderComparePanel(containers.panel, component, initialState, publishCompareState);
+  renderComparePanel(containers.panel, component, initialState, (state) =>
+    publish({ props: state.props, slots: state.slots })
+  );
+  renderRuntimeSelectors(containers.runtimes, initialState, {
+    onLeft: (id) => publish({ left: id }),
+    onRight: (id) => publish({ right: id })
+  });
   const disposeVerify = renderVerifyPanel(containers.verify, () => currentState);
 
+  updatePairLabel(initialState);
   leftPane.sync(initialState.left);
   rightPane.sync(initialState.right);
   publishCompareState(initialState);
@@ -144,6 +168,7 @@ export const syncCompareScreen = (
   const headingContainer = document.getElementById('koba-compare-heading');
   const panelContainer = document.getElementById('koba-compare-panel');
   const verifyContainer = document.getElementById('koba-verify-panel');
+  const runtimesContainer = document.getElementById('koba-compare-runtimes');
   const paneLeftContainer = document.getElementById('koba-compare-pane-left');
   const paneRightContainer = document.getElementById('koba-compare-pane-right');
 
@@ -153,6 +178,7 @@ export const syncCompareScreen = (
     !headingContainer ||
     !panelContainer ||
     !verifyContainer ||
+    !runtimesContainer ||
     !paneLeftContainer ||
     !paneRightContainer
   ) {
@@ -189,6 +215,7 @@ export const syncCompareScreen = (
       heading: headingContainer,
       panel: panelContainer,
       verify: verifyContainer,
+      runtimes: runtimesContainer,
       paneLeft: paneLeftContainer,
       paneRight: paneRightContainer
     },

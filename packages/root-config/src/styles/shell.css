@@ -471,6 +471,8 @@ code {
 }
 
 .koba-compare__sidebar {
+  grid-column: 2;
+  grid-row: 1 / 3;
   position: sticky;
   top: calc(var(--koba-header-height) + 20px);
   display: flex;
@@ -481,6 +483,8 @@ code {
 }
 
 .koba-compare__panes {
+  grid-column: 1;
+  grid-row: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px;
@@ -503,12 +507,55 @@ code {
   height: 4px;
 }
 
-.koba-compare__pane--react::before {
+.koba-compare__pane--left::before {
   background: linear-gradient(90deg, var(--brq-blue), #8fb2e8);
 }
 
-.koba-compare__pane--angular::before {
+.koba-compare__pane--right::before {
   background: linear-gradient(90deg, var(--brq-orange), #f6ab7c);
+}
+
+.koba-compare-runtimes {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+
+.koba-compare-runtimes__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.koba-compare-runtimes__label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--brq-purple);
+}
+
+.koba-compare-runtimes__select {
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--koba-border);
+  background-color: var(--brq-white);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.koba-compare__pair {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #8a8a94;
+}
+
+.koba-compare__pair strong {
+  color: var(--brq-purple);
 }
 
 .koba-compare-panel {
@@ -622,6 +669,13 @@ code {
 @media (max-width: 1024px) {
   .koba-compare__layout {
     grid-template-columns: 1fr;
+  }
+
+  .koba-compare-runtimes,
+  .koba-compare__panes,
+  .koba-compare__sidebar {
+    grid-column: 1;
+    grid-row: auto;
   }
 
   .koba-compare__sidebar {

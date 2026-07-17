@@ -67,7 +67,9 @@ export const renderComparePanel = (
   const state: CompareState = {
     componentKey: component.key,
     props: { ...initialState.props },
-    slots: { ...initialState.slots }
+    slots: { ...initialState.slots },
+    left: initialState.left,
+    right: initialState.right
   };
 
   container.innerHTML = `
@@ -77,7 +79,13 @@ export const renderComparePanel = (
     ${component.slots.map((slot) => buildSlotMarkup(slot, state.slots[slot.name] ?? '')).join('')}`;
 
   const emit = (): void =>
-    onChange({ componentKey: state.componentKey, props: { ...state.props }, slots: { ...state.slots } });
+    onChange({
+      componentKey: state.componentKey,
+      props: { ...state.props },
+      slots: { ...state.slots },
+      left: state.left,
+      right: state.right
+    });
 
   component.props.forEach((prop) => {
     const field = container.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(

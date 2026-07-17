@@ -28,6 +28,7 @@ const mountCompareShell = (): void => {
     <div id="koba-compare-list"></div>
     <div id="koba-compare-detail" hidden>
       <div id="koba-compare-heading"></div>
+      <div id="koba-compare-runtimes"></div>
       <div id="koba-compare-pane-left"></div>
       <div id="koba-compare-pane-right"></div>
       <div id="koba-compare-panel"></div>
@@ -391,5 +392,56 @@ describe('syncCompareScreen', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     deps.handles.forEach((handle) => expect(handle.unmount).toHaveBeenCalledTimes(1));
+  });
+
+  it('renderiza os seletores de runtime e o par no cabeçalho', () => {
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG);
+
+    const runtimes = document.getElementById('koba-compare-runtimes')!;
+    expect(runtimes.querySelector('[data-runtime="left"]')).not.toBeNull();
+    expect(runtimes.querySelector('[data-runtime="right"]')).not.toBeNull();
+    expect(document.querySelector('[data-compare-pair]')!.textContent).toBe('React 18 × Angular 20');
+  });
+
+  it('trocar o select esquerdo publica o novo left preservando as props editadas', () => {
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG);
+
+    const labelInput = document.querySelector<HTMLInputElement>('[data-compare-prop="label"]')!;
+    labelInput.value = 'Editado antes de trocar';
+    labelInput.dispatchEvent(new Event('input'));
+
+    const listener = vi.fn();
+    window.addEventListener(COMPARE_STATE_EVENT, listener);
+    const leftSelect = document.querySelector<HTMLSelectElement>('[data-runtime="left"]')!;
+    leftSelect.value = 'angular-20';
+    leftSelect.dispatchEvent(new Event('change'));
+    window.removeEventListener(COMPARE_STATE_EVENT, listener);
+
+    const published = (listener.mock.calls.at(-1)![0] as CustomEvent<CompareState>).detail;
+    expect(published.left).toBe('angular-20');
+    expect(published.right).toBe(DEFAULT_RIGHT);
+    expect(published.props.label).toBe('Editado antes de trocar');
+  });
+
+  it('trocar o runtime pelo seletor remonta só o painel afetado', async () => {
+    const deps = fakeParcelDeps();
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG, deps);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const leftHost = document.getElementById('koba-compare-pane-left');
+    const initialLeft = deps.handles.find((handle) => handle.props.domElement === leftHost)!;
+
+    const leftSelect = document.querySelector<HTMLSelectElement>('[data-runtime="left"]')!;
+    leftSelect.value = 'angular-20';
+    leftSelect.dispatchEvent(new Event('change'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(initialLeft.unmount).toHaveBeenCalledTimes(1);
+    const leftHandles = deps.handles.filter((handle) => handle.props.domElement === leftHost);
+    expect(leftHandles.at(-1)!.module).toBe('@koba/mfe-angular20');
+    expect(document.querySelector('[data-compare-pair]')!.textContent).toBe('Angular 20 × Angular 20');
   });
 });

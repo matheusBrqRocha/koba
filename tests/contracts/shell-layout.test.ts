@@ -64,6 +64,7 @@ describe('layout Single-SPA do shell (index.html)', () => {
       'koba-compare-detail',
       'koba-compare-heading',
       'koba-compare-panel',
+      'koba-compare-runtimes',
       'koba-compare-pane-left',
       'koba-compare-pane-right'
     ].forEach((id) => {
