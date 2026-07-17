@@ -11,7 +11,7 @@ interface GenericPlaygroundProps {
 
 export const GenericPlayground = ({ component }: GenericPlaygroundProps) => {
   const { state, handlers } = useGenericPlayground(component);
-  const { entries, logEvent } = useEventLog();
+  const { counters, logEvent } = useEventLog();
 
   return (
     <section className="koba-react-playground">
@@ -20,7 +20,7 @@ export const GenericPlayground = ({ component }: GenericPlaygroundProps) => {
         <div className="koba-react-playground__stage">
           <GenericStage component={component} props={state.props} slots={state.slots} onEvent={logEvent} />
         </div>
-        <EventLog entries={entries} />
+        <EventLog counters={counters} />
       </div>
       <GenericControls
         component={component}

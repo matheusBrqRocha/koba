@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { CatalogComponent } from '../types/catalog.types';
-import type { CompareState, EventLogEntry } from '../types/compare.types';
+import type { CompareState, EventCounter, EventLogEntry } from '../types/compare.types';
 import { CompareStateService } from '../services/compare-state.service';
 import { defaultCompareState, parseCompareState } from '@koba/contract';
+import { accumulateEvent } from '../utils/event-counters';
 import { EventLogComponent } from './event-log.component';
 import { GenericStageComponent } from './generic-stage.component';
 
@@ -25,7 +26,7 @@ import { GenericStageComponent } from './generic-stage.component';
           (eventFired)="onEvent($event)"
         ></koba-generic-stage>
       </div>
-      <koba-event-log [entries]="entries()"></koba-event-log>
+      <koba-event-log [counters]="counters()"></koba-event-log>
     </div>
   `,
   styles: `
@@ -80,8 +81,8 @@ export class CompareStageComponent {
   readonly component = input.required<CatalogComponent>();
 
   private readonly compareStateService = inject(CompareStateService);
-  private readonly entriesSignal = signal<EventLogEntry[]>([]);
-  protected readonly entries = this.entriesSignal.asReadonly();
+  private readonly countersSignal = signal<EventCounter[]>([]);
+  protected readonly counters = this.countersSignal.asReadonly();
 
   private readonly fallbackState = computed<CompareState>(() => defaultCompareState(this.component()));
 
@@ -96,11 +97,11 @@ export class CompareStageComponent {
   constructor() {
     effect(() => {
       this.component();
-      untracked(() => this.entriesSignal.set([]));
+      untracked(() => this.countersSignal.set([]));
     });
   }
 
   protected onEvent(entry: EventLogEntry): void {
-    this.entriesSignal.update((current) => [entry, ...current].slice(0, 20));
+    this.countersSignal.update((current) => accumulateEvent(current, entry));
   }
 }

@@ -1,16 +1,27 @@
 import { useCallback, useState } from 'react';
 
-export interface EventLogEntry {
+export interface EventCounter {
   event: string;
-  detail: unknown;
+  count: number;
+  lastDetail: unknown;
+  lastAt: number;
 }
 
 export const useEventLog = () => {
-  const [entries, setEntries] = useState<readonly EventLogEntry[]>([]);
+  const [counters, setCounters] = useState<readonly EventCounter[]>([]);
 
   const logEvent = useCallback((event: string, detail: unknown) => {
-    setEntries((current) => [{ event, detail }, ...current].slice(0, 20));
+    setCounters((current) => {
+      const firedAt = Date.now();
+      const index = current.findIndex((counter) => counter.event === event);
+      if (index === -1) {
+        return [...current, { event, count: 1, lastDetail: detail, lastAt: firedAt }];
+      }
+      const next = current.slice();
+      next[index] = { ...next[index], count: next[index].count + 1, lastDetail: detail, lastAt: firedAt };
+      return next;
+    });
   }, []);
 
-  return { entries, logEvent };
+  return { counters, logEvent };
 };

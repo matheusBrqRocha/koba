@@ -10,7 +10,7 @@ interface CompareStageProps {
 
 export const CompareStage = ({ component }: CompareStageProps) => {
   const { state } = useCompareStage(component);
-  const { entries, logEvent } = useEventLog();
+  const { counters, logEvent } = useEventLog();
 
   return (
     <div className="koba-react-compare">
@@ -22,7 +22,7 @@ export const CompareStage = ({ component }: CompareStageProps) => {
       <div className="koba-react-compare__stage">
         <GenericStage component={component} props={state.props} slots={state.slots} onEvent={logEvent} />
       </div>
-      <EventLog entries={entries} />
+      <EventLog counters={counters} />
     </div>
   );
 };

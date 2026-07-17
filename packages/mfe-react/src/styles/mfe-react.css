@@ -105,7 +105,7 @@
   color: #8a8a94;
 }
 
-.koba-react-eventlog__list {
+.koba-react-eventlog__counters {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -116,7 +116,7 @@
   overflow-y: auto;
 }
 
-.koba-react-eventlog__item {
+.koba-react-eventlog__counter {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -124,13 +124,34 @@
   min-width: 0;
 }
 
-.koba-react-eventlog__item pre {
+.koba-react-eventlog__event {
+  font-weight: 700;
+}
+
+.koba-react-eventlog__count {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: #fdf0e7;
+  color: #ee7c38;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.koba-react-eventlog__detail {
   flex: 1;
   min-width: 0;
   margin: 0;
+  color: #8a8a94;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.koba-react-eventlog__last {
+  margin: 0;
+  font-size: 11px;
+  color: #8a8a94;
 }
 
 .koba-react-playground__controls {

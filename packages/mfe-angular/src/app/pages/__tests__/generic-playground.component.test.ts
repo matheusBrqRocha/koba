@@ -54,6 +54,24 @@ describe('GenericPlaygroundComponent', () => {
     expect((debugElement!.componentInstance as FakeTgrButtonIcon).label).toBe('Editado');
   });
 
+  it('reinicia os contadores de eventos ao trocar de componente', () => {
+    const fixture = createFixture(COMPONENT);
+
+    const debugElement = fixture.debugElement.query(By.directive(FakeTgrButtonIcon));
+    (debugElement!.componentInstance as FakeTgrButtonIcon).tgrClick.emit(
+      new CustomEvent('tgrClick', { detail: { clicked: true } })
+    );
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('tgrClick');
+    expect(fixture.nativeElement.textContent).toContain('×1');
+
+    fixture.componentRef.setInput('component', { ...COMPONENT, key: 'outro' });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Nenhum evento disparado ainda');
+  });
+
   it('reinicia as props ao trocar de componente (linkedSignal)', () => {
     const fixture = createFixture(COMPONENT);
 

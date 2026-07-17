@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, linkedSignal } from '@angular/core';
 import { EventLogComponent } from '../components/event-log.component';
 import { GenericControlsComponent } from '../components/generic-controls.component';
 import { GenericStageComponent } from '../components/generic-stage.component';
 import type { CatalogComponent } from '../types/catalog.types';
-import type { EventLogEntry } from '../types/compare.types';
+import type { EventCounter, EventLogEntry } from '../types/compare.types';
+import { accumulateEvent } from '../utils/event-counters';
 
 @Component({
   selector: 'koba-generic-playground',
@@ -21,7 +22,7 @@ import type { EventLogEntry } from '../types/compare.types';
             (eventFired)="onEvent($event)"
           ></koba-generic-stage>
         </div>
-        <koba-event-log [entries]="entries()"></koba-event-log>
+        <koba-event-log [counters]="counters()"></koba-event-log>
       </div>
       <koba-generic-controls
         [component]="component()"
@@ -93,8 +94,11 @@ export class GenericPlaygroundComponent {
     computation: (component) => Object.fromEntries(component.slots.map((slot) => [slot.name, slot.defaultContent]))
   });
 
-  private readonly entriesSignal = signal<EventLogEntry[]>([]);
-  protected readonly entries = this.entriesSignal.asReadonly();
+  private readonly countersSignal = linkedSignal<CatalogComponent, EventCounter[]>({
+    source: this.component,
+    computation: () => []
+  });
+  protected readonly counters = this.countersSignal.asReadonly();
 
   protected onPropChange({ name, value }: { name: string; value: unknown }): void {
     this.props.update((current) => ({ ...current, [name]: value }));
@@ -105,6 +109,6 @@ export class GenericPlaygroundComponent {
   }
 
   protected onEvent(entry: EventLogEntry): void {
-    this.entriesSignal.update((current) => [entry, ...current].slice(0, 20));
+    this.countersSignal.update((current) => accumulateEvent(current, entry));
   }
 }
