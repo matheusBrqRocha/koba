@@ -9,7 +9,7 @@ export default defineConfig({
     dedupe: ['@angular/core', '@angular/common', '@angular/compiler', '@angular/platform-browser', 'rxjs', 'zone.js']
   },
   test: {
-    name: 'mfe-angular',
+    name: 'mfe-angular-core',
     globals: true,
     environment: 'jsdom',
     setupFiles: ['src/test-setup.ts'],

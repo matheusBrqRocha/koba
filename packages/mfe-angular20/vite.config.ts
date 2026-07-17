@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const designSystemRoot = resolveDsRoot(resolve(HERE, '../..'));
 
 export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/mfe/angular/' : '/',
+  base: command === 'build' ? '/mfe/angular20/' : '/',
   plugins: [
     angularPartialLinker(),
     angular(),
@@ -19,7 +19,7 @@ export default defineConfig(({ command }) => ({
       type: 'mife',
       serverPort: 9102,
       spaEntryPoints: 'src/spa.ts',
-      projectId: 'koba-angular',
+      projectId: 'koba-angular20',
       cssStrategy: 'singleMife'
     }),
     serveCatalog({ dsRoot: designSystemRoot })
@@ -35,6 +35,6 @@ export default defineConfig(({ command }) => ({
     }
   },
   optimizeDeps: {
-    exclude: ['@koba/contract', '@gol-smiles/tangerina-angular', '@gol-smiles/tangerina-web-core']
+    exclude: ['@koba/contract', '@koba/mfe-angular-core', '@gol-smiles/tangerina-angular', '@gol-smiles/tangerina-web-core']
   }
 }));

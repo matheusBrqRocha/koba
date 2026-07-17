@@ -1,5 +1,5 @@
 {
-  "name": "@koba/mfe-angular",
+  "name": "@koba/mfe-angular20",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@koba/contract": "workspace:*",
+    "@koba/mfe-angular-core": "workspace:*",
     "@angular/common": "^20.0.0",
     "@angular/compiler": "^20.0.0",
     "@angular/core": "^20.0.0",
