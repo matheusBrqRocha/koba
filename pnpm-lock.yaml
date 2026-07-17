@@ -81,7 +81,7 @@ importers:
         specifier: ^1.1.1
         version: 1.1.1(vite@7.3.6(lightningcss@1.32.0)(sass@1.90.0))
 
-  packages/mfe-react:
+  packages/mfe-react-core:
     dependencies:
       '@gol-smiles/tangerina-react':
         specifier: link:../../../tangerina-web-core/packages/components-react
@@ -89,6 +89,43 @@ importers:
       '@koba/contract':
         specifier: workspace:*
         version: link:../contract
+    devDependencies:
+      '@types/react':
+        specifier: ^18.3.12
+        version: 18.3.31
+      '@types/react-dom':
+        specifier: ^18.3.1
+        version: 18.3.7(@types/react@18.3.31)
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: 18.3.1
+        version: 18.3.1(react@18.3.1)
+      single-spa-react:
+        specifier: ^6.0.2
+        version: 6.0.2(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(react@18.3.1)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^8.1.4
+        version: 8.1.4(esbuild@0.28.1)(sass@1.90.0)
+      vite-plugin-single-spa:
+        specifier: ^2.1.1
+        version: 2.1.1(vite@8.1.4(esbuild@0.28.1)(sass@1.90.0))
+
+  packages/mfe-react18:
+    dependencies:
+      '@gol-smiles/tangerina-react':
+        specifier: link:../../../tangerina-web-core/packages/components-react
+        version: link:../../../tangerina-web-core/packages/components-react
+      '@koba/contract':
+        specifier: workspace:*
+        version: link:../contract
+      '@koba/mfe-react-core':
+        specifier: workspace:*
+        version: link:../mfe-react-core
       react:
         specifier: 18.3.1
         version: 18.3.1

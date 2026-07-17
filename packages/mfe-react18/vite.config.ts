@@ -9,13 +9,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const designSystemRoot = resolveDsRoot(resolve(HERE, '../..'));
 
 export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/mfe/react/' : '/',
+  base: command === 'build' ? '/mfe/react18/' : '/',
   plugins: [
     vitePluginSingleSpa({
       type: 'mife',
       serverPort: 9101,
       spaEntryPoints: 'src/spa.tsx',
-      projectId: 'koba-react',
+      projectId: 'koba-react18',
       cssStrategy: 'singleMife'
     }),
     serveCatalog({ dsRoot: designSystemRoot })
@@ -30,6 +30,6 @@ export default defineConfig(({ command }) => ({
     }
   },
   optimizeDeps: {
-    exclude: ['@gol-smiles/tangerina-react', '@gol-smiles/tangerina-web-core']
+    exclude: ['@koba/mfe-react-core', '@gol-smiles/tangerina-react', '@gol-smiles/tangerina-web-core']
   }
 }));
