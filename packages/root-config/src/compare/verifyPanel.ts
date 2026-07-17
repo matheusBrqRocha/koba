@@ -64,7 +64,7 @@ export const renderVerifyPanel = (
   container.innerHTML = `
     <h3 class="koba-verify-panel__title">Verificação de paridade</h3>
     <p class="koba-verify-panel__hint">
-      Dispara no Anemoi um run React×Angular com o estado atual do painel.
+      Dispara no Anemoi um run com o par de runtimes selecionado e o estado atual do painel.
     </p>
     <button type="button" class="koba-verify-panel__button" data-verify-run>Verificar</button>
     <div class="koba-verify-panel__badge" data-verify-badge></div>`;

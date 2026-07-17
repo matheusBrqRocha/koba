@@ -425,6 +425,25 @@ describe('syncCompareScreen', () => {
     expect(published.props.label).toBe('Editado antes de trocar');
   });
 
+  it('o run de verificação semeia o par de runtimes selecionado no compareState', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal('fetch', fetchMock);
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG);
+
+    const leftSelect = document.querySelector<HTMLSelectElement>('[data-runtime="left"]')!;
+    leftSelect.value = 'angular-20';
+    leftSelect.dispatchEvent(new Event('change'));
+
+    document.querySelector<HTMLButtonElement>('[data-verify-run]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.compareState.left).toBe('angular-20');
+    expect(body.compareState.right).toBe(DEFAULT_RIGHT);
+    vi.unstubAllGlobals();
+  });
+
   it('trocar o runtime pelo seletor remonta só o painel afetado', async () => {
     const deps = fakeParcelDeps();
     navigateTo('/compare/button-icon');
