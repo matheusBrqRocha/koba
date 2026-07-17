@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import type { ComponentRef, OnDestroy } from '@angular/core';
 import { DIRECTIVES } from '@gol-smiles/tangerina-angular';
+import { buildSlotMarkup } from '@koba/contract';
 import type { CatalogComponent } from '../types/catalog.types';
 import type { EventLogEntry } from '../types/compare.types';
 
@@ -122,9 +123,7 @@ export class GenericStageComponent implements OnDestroy {
 
   private applySlots(componentRef: DynamicComponentRef, component: CatalogComponent, slots: Record<string, string>): void {
     const host = componentRef.location.nativeElement as HTMLElement;
-    host.innerHTML = component.slots
-      .map((slot) => (slot.name ? `<span slot="${slot.name}">${slots[slot.name] ?? ''}</span>` : (slots[''] ?? '')))
-      .join('');
+    host.innerHTML = buildSlotMarkup(component, slots);
   }
 
   ngOnDestroy(): void {
