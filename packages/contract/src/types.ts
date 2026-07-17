@@ -31,10 +31,22 @@ export interface CatalogComponent {
   readonly initialArgs: Readonly<Record<string, unknown>>;
 }
 
+export type Framework = 'react' | 'angular';
+
+export interface RuntimeSpec {
+  readonly id: string;
+  readonly framework: Framework;
+  readonly version: string;
+  readonly label: string;
+  readonly module: string;
+}
+
 export interface CompareState {
   componentKey: string;
   props: Record<string, unknown>;
   slots: Record<string, string>;
+  left: string;
+  right: string;
 }
 
 export type CompareStateChange = (state: CompareState) => void;

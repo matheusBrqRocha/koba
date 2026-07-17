@@ -1,0 +1,15 @@
+import type { Framework, RuntimeSpec } from './types';
+
+export const RUNTIME_CATALOG: readonly RuntimeSpec[] = [
+  { id: 'react-18', framework: 'react', version: '18', label: 'React 18', module: '@koba/mfe-react18' },
+  { id: 'angular-20', framework: 'angular', version: '20', label: 'Angular 20', module: '@koba/mfe-angular20' }
+];
+
+export const findRuntime = (id: string): RuntimeSpec | undefined =>
+  RUNTIME_CATALOG.find((runtime) => runtime.id === id);
+
+const firstOf = (framework: Framework): string =>
+  RUNTIME_CATALOG.find((runtime) => runtime.framework === framework)!.id;
+
+export const DEFAULT_LEFT = firstOf('react');
+export const DEFAULT_RIGHT = firstOf('angular');

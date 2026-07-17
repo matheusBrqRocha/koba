@@ -1,12 +1,18 @@
 import type { CatalogComponent, CompareState } from './types';
+import { DEFAULT_LEFT, DEFAULT_RIGHT, findRuntime } from './runtimeCatalog';
 
 export const COMPARE_STATE_EVENT = 'koba:compare-state';
 
 export const defaultCompareState = (component: CatalogComponent): CompareState => ({
   componentKey: component.key,
   props: { ...component.initialArgs },
-  slots: Object.fromEntries(component.slots.map((slot) => [slot.name, slot.defaultContent]))
+  slots: Object.fromEntries(component.slots.map((slot) => [slot.name, slot.defaultContent])),
+  left: DEFAULT_LEFT,
+  right: DEFAULT_RIGHT
 });
+
+const validRuntime = (id: unknown, fallback: string): string =>
+  typeof id === 'string' && findRuntime(id) ? id : fallback;
 
 export const parseCompareState = (search: string, fallback: CompareState): CompareState => {
   const params = new URLSearchParams(search);
@@ -22,7 +28,9 @@ export const parseCompareState = (search: string, fallback: CompareState): Compa
     return {
       componentKey: fallback.componentKey,
       props: { ...fallback.props, ...parsed.props },
-      slots: { ...fallback.slots, ...parsed.slots }
+      slots: { ...fallback.slots, ...parsed.slots },
+      left: validRuntime(parsed.left, fallback.left),
+      right: validRuntime(parsed.right, fallback.right)
     };
   } catch {
     return fallback;
