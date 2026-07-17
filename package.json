@@ -14,9 +14,10 @@
     "build": "pnpm -r build",
     "prebuild": "node --disable-warning=ExperimentalWarning scripts/ds-guard.mjs preflight",
     "serve:prod": "node scripts/serve-prod.mjs",
-    "ds:build": "pnpm -C ../tangerina-web-core run build:components && (pnpm -C ../tangerina-web-core run build:react || true) && pnpm -C ../tangerina-web-core run build:angular",
+    "ds:build": "pnpm --pm-on-fail=ignore -C ../tangerina-web-core run build:components && (pnpm --pm-on-fail=ignore -C ../tangerina-web-core run build:react || true) && pnpm --pm-on-fail=ignore -C ../tangerina-web-core run build:angular",
     "ds:check": "node --disable-warning=ExperimentalWarning scripts/ds-guard.mjs preflight",
-    "ds:watch": "node --disable-warning=ExperimentalWarning scripts/ds-guard.mjs watch"
+    "ds:watch": "node --disable-warning=ExperimentalWarning scripts/ds-guard.mjs watch",
+    "stack": "node --disable-warning=ExperimentalWarning scripts/run-stack.mjs"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.1",
