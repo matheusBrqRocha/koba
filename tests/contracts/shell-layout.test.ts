@@ -30,39 +30,43 @@ describe('layout Single-SPA do shell (index.html)', () => {
     expect(layoutTemplate.content.querySelector('single-spa-router')).not.toBeNull();
   });
 
-  it('a rota /react monta exatamente o MFE @koba/mfe-react com o catálogo', () => {
+  it('a rota /react monta exatamente a casca @koba/mfe-react18 com o catálogo', () => {
     const applications = queryRoute('react').querySelectorAll('application');
     expect(applications).toHaveLength(1);
-    expect(applications[0].getAttribute('name')).toBe('@koba/mfe-react');
+    expect(applications[0].getAttribute('name')).toBe('@koba/mfe-react18');
     expect(applications[0].getAttribute('props')).toBe('catalog');
   });
 
-  it('a rota /angular monta exatamente o MFE @koba/mfe-angular com o catálogo', () => {
+  it('a rota /angular monta exatamente a casca @koba/mfe-angular20 com o catálogo', () => {
     const applications = queryRoute('angular').querySelectorAll('application');
     expect(applications).toHaveLength(1);
-    expect(applications[0].getAttribute('name')).toBe('@koba/mfe-angular');
+    expect(applications[0].getAttribute('name')).toBe('@koba/mfe-angular20');
     expect(applications[0].getAttribute('props')).toBe('catalog');
   });
 
-  it('a rota /compare monta os dois MFEs lado a lado com catalog + isCompare', () => {
-    const applications = Array.from(queryRoute('compare').querySelectorAll('application'));
-    const names = applications.map((application) => application.getAttribute('name'));
-
-    expect(names).toEqual(['@koba/mfe-react', '@koba/mfe-angular']);
-    applications.forEach((application) => {
-      expect(application.getAttribute('props')).toBe('catalog,isCompare');
-    });
+  it('a rota /compare não usa applications de rota — os painéis são hosts de parcel', () => {
+    const compareRoute = queryRoute('compare');
+    expect(compareRoute.querySelectorAll('application')).toHaveLength(0);
+    expect(compareRoute.querySelector('#koba-compare-pane-left')).not.toBeNull();
+    expect(compareRoute.querySelector('#koba-compare-pane-right')).not.toBeNull();
   });
 
-  it('o pane React vem antes do pane Angular na comparação', () => {
+  it('o painel esquerdo vem antes do painel direito na comparação', () => {
     const panes = Array.from(queryRoute('compare').querySelectorAll('.koba-compare__pane'));
-    expect(panes[0].className).toContain('koba-compare__pane--react');
-    expect(panes[1].className).toContain('koba-compare__pane--angular');
+    expect(panes[0].className).toContain('koba-compare__pane--left');
+    expect(panes[1].className).toContain('koba-compare__pane--right');
   });
 
   it('a rota /compare contém todos os containers que compareScreen manipula', () => {
     const compareRoute = queryRoute('compare');
-    ['koba-compare-list', 'koba-compare-detail', 'koba-compare-heading', 'koba-compare-panel'].forEach((id) => {
+    [
+      'koba-compare-list',
+      'koba-compare-detail',
+      'koba-compare-heading',
+      'koba-compare-panel',
+      'koba-compare-pane-left',
+      'koba-compare-pane-right'
+    ].forEach((id) => {
       expect(compareRoute.querySelector(`#${id}`), `#${id} ausente`).not.toBeNull();
     });
     expect(compareRoute.querySelector('#koba-compare-detail')?.hasAttribute('hidden')).toBe(true);

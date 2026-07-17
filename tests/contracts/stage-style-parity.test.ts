@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vitest';
 const readSource = (relativePath: string): string =>
   readFileSync(resolve(__dirname, '../../packages', relativePath), 'utf-8');
 
-const REACT_STYLES = readSource('mfe-react/src/styles/mfe-react.css');
-const ANGULAR_PLAYGROUND = readSource('mfe-angular/src/app/pages/generic-playground.component.ts');
-const ANGULAR_COMPARE = readSource('mfe-angular/src/app/components/compare-stage.component.ts');
+const REACT_STYLES = readSource('mfe-react-core/src/styles/mfe-react.css');
+const ANGULAR_PLAYGROUND = readSource('mfe-angular-core/src/app/pages/generic-playground.component.ts');
+const ANGULAR_COMPARE = readSource('mfe-angular-core/src/app/components/compare-stage.component.ts');
 
 const extractRuleBody = (source: string, selector: string): string | null => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

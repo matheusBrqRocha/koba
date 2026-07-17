@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_LEFT, DEFAULT_RIGHT } from '@koba/contract';
 import type { CatalogComponent } from '../../catalog/types';
 import {
   cancelPendingUrlWrite,
@@ -32,7 +33,9 @@ describe('defaultCompareState', () => {
     expect(FALLBACK).toEqual({
       componentKey: 'button-icon',
       props: { label: 'Ação', variant: 'default' },
-      slots: { '': '<svg></svg>' }
+      slots: { '': '<svg></svg>' },
+      left: DEFAULT_LEFT,
+      right: DEFAULT_RIGHT
     });
   });
 });
@@ -55,7 +58,9 @@ describe('parseCompareState', () => {
     const persisted: CompareState = {
       componentKey: 'button-icon',
       props: { label: 'Enviando', variant: 'container' },
-      slots: { '': '<svg>x</svg>' }
+      slots: { '': '<svg>x</svg>' },
+      left: DEFAULT_LEFT,
+      right: DEFAULT_RIGHT
     };
     const search = `?${serializeCompareState(persisted)}`;
     expect(parseCompareState(search, FALLBACK)).toEqual(persisted);
@@ -67,7 +72,9 @@ describe('serializeCompareState / parseCompareState roundtrip', () => {
     const state: CompareState = {
       componentKey: 'button-icon',
       props: { label: 'Comprar & voar', variant: 'container' },
-      slots: { '': '<svg></svg>' }
+      slots: { '': '<svg></svg>' },
+      left: DEFAULT_LEFT,
+      right: DEFAULT_RIGHT
     };
     expect(parseCompareState(`?${serializeCompareState(state)}`, FALLBACK)).toEqual(state);
   });

@@ -84,7 +84,7 @@ anemoi.on('exit', (code, signal) => {
   }
 });
 
-log('subindo Koba (root-config :9000, mfe-react :9101, mfe-angular :9102)');
+log('subindo Koba (root-config :9000, mfe-react18 :9101, mfe-angular20 :9102)');
 try {
   runSync('pnpm', ['dev'], KOBA_ROOT);
 } finally {

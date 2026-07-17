@@ -13,8 +13,8 @@ const docsJsonPath = join(dsRoot, 'packages/components/dist/docs.json');
 const storiesDir = join(dsRoot, 'packages/components/src/components');
 
 const microFrontendMounts = [
-  { prefix: '/mfe/react/', dir: join(repositoryRoot, 'packages/mfe-react/dist') },
-  { prefix: '/mfe/angular/', dir: join(repositoryRoot, 'packages/mfe-angular/dist') }
+  { prefix: '/mfe/react18/', dir: join(repositoryRoot, 'packages/mfe-react18/dist') },
+  { prefix: '/mfe/angular20/', dir: join(repositoryRoot, 'packages/mfe-angular20/dist') }
 ];
 
 const contentTypesByExtension = {

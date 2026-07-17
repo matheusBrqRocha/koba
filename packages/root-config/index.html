@@ -8,10 +8,10 @@
       <single-spa-router>
         <main class="koba-content">
           <route path="react">
-            <application name="@koba/mfe-react" props="catalog"></application>
+            <application name="@koba/mfe-react18" props="catalog"></application>
           </route>
           <route path="angular">
-            <application name="@koba/mfe-angular" props="catalog"></application>
+            <application name="@koba/mfe-angular20" props="catalog"></application>
           </route>
           <route path="compare">
             <section class="koba-compare">
@@ -20,11 +20,11 @@
                 <div id="koba-compare-heading" class="koba-compare__heading"></div>
                 <div class="koba-compare__layout">
                   <div class="koba-compare__panes">
-                    <div class="koba-compare__pane koba-compare__pane--react">
-                      <application name="@koba/mfe-react" props="catalog,isCompare"></application>
+                    <div class="koba-compare__pane koba-compare__pane--left">
+                      <div id="koba-compare-pane-left" class="koba-compare__pane-host"></div>
                     </div>
-                    <div class="koba-compare__pane koba-compare__pane--angular">
-                      <application name="@koba/mfe-angular" props="catalog,isCompare"></application>
+                    <div class="koba-compare__pane koba-compare__pane--right">
+                      <div id="koba-compare-pane-right" class="koba-compare__pane-host"></div>
                     </div>
                   </div>
                   <div class="koba-compare__sidebar">

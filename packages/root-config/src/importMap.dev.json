@@ -1,6 +1,6 @@
 {
   "imports": {
-    "@koba/mfe-react": "http://localhost:9101/src/spa.tsx",
-    "@koba/mfe-angular": "http://localhost:9102/src/spa.ts"
+    "@koba/mfe-react18": "http://localhost:9101/src/spa.tsx",
+    "@koba/mfe-angular20": "http://localhost:9102/src/spa.ts"
   }
 }

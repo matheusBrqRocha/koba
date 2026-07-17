@@ -1,3 +1,4 @@
+import { DEFAULT_LEFT, DEFAULT_RIGHT } from '@koba/contract';
 import type { CatalogComponent } from '../catalog/types';
 import type { CompareState } from './types';
 import {
@@ -9,11 +10,14 @@ import {
 } from './compareState';
 import { renderComparePanel } from './comparePanel';
 import { renderVerifyPanel } from './verifyPanel';
+import { mountRuntime, resolveRuntimeId, type MountedRuntime, type MountRuntimeDeps } from './paneMount';
 
 interface CompareDetailContainers {
   heading: HTMLElement;
   panel: HTMLElement;
   verify: HTMLElement;
+  paneLeft: HTMLElement;
+  paneRight: HTMLElement;
 }
 
 let disposeActiveSession: (() => void) | undefined;
@@ -37,8 +41,8 @@ const renderCatalogList = (container: HTMLElement, catalog: readonly CatalogComp
       <p class="koba-compare__badge">Comparação lado a lado</p>
       <h1 class="koba-compare__title">Escolha um componente para comparar</h1>
       <p class="koba-compare__subtitle">
-        O componente selecionado será renderizado simultaneamente em React e Angular, e os dois
-        lados receberão exatamente as mesmas propriedades a partir de um único painel.
+        O componente selecionado será renderizado simultaneamente em duas versões de framework,
+        e os dois lados receberão exatamente as mesmas propriedades a partir de um único painel.
       </p>
     </header>
     <div class="koba-catalog">${catalog.map(buildCatalogCardMarkup).join('')}</div>`;
@@ -54,42 +58,104 @@ const renderHeading = (container: HTMLElement, component: CatalogComponent): voi
     </p>`;
 };
 
+const createPaneController = (
+  side: 'left' | 'right',
+  host: HTMLElement,
+  componentKey: string,
+  catalog: readonly CatalogComponent[],
+  deps: MountRuntimeDeps
+) => {
+  let mounted: MountedRuntime | undefined;
+  let syncing: Promise<void> = Promise.resolve();
+
+  const sync = (runtimeId: string): void => {
+    const target = resolveRuntimeId(runtimeId, side);
+    syncing = syncing.then(async () => {
+      if (mounted?.runtimeId === target) {
+        return;
+      }
+      if (mounted) {
+        await mounted.parcel.unmount().catch(() => undefined);
+        mounted = undefined;
+      }
+      mounted = await mountRuntime(host, target, side, componentKey, catalog, deps).catch(() => undefined);
+    });
+  };
+
+  const dispose = (): void => {
+    void syncing.then(async () => {
+      if (mounted) {
+        await mounted.parcel.unmount().catch(() => undefined);
+        mounted = undefined;
+      }
+    });
+  };
+
+  return { sync, dispose };
+};
+
 const mountCompareDetail = (
   containers: CompareDetailContainers,
-  component: CatalogComponent
+  component: CatalogComponent,
+  catalog: readonly CatalogComponent[],
+  deps: MountRuntimeDeps
 ): (() => void) => {
   renderHeading(containers.heading, component);
 
   const fallbackState = defaultCompareState(component);
   const initialState = parseCompareState(window.location.search, fallbackState);
 
+  const leftPane = createPaneController('left', containers.paneLeft, component.key, catalog, deps);
+  const rightPane = createPaneController('right', containers.paneRight, component.key, catalog, deps);
+
   // Último estado publicado, sem a defasagem de 250ms do history.replaceState —
   // mesmo padrão de assinatura do useCompareStage nos MFEs.
   let currentState: CompareState = initialState;
   const stateListener = (event: Event): void => {
-    currentState = (event as CustomEvent<CompareState>).detail;
+    const detail = (event as CustomEvent<CompareState>).detail;
+    currentState = detail;
+    leftPane.sync(detail.left ?? DEFAULT_LEFT);
+    rightPane.sync(detail.right ?? DEFAULT_RIGHT);
   };
   window.addEventListener(COMPARE_STATE_EVENT, stateListener);
 
   renderComparePanel(containers.panel, component, initialState, publishCompareState);
   const disposeVerify = renderVerifyPanel(containers.verify, () => currentState);
+
+  leftPane.sync(initialState.left);
+  rightPane.sync(initialState.right);
   publishCompareState(initialState);
 
   return () => {
     window.removeEventListener(COMPARE_STATE_EVENT, stateListener);
     cancelPendingUrlWrite();
     disposeVerify();
+    leftPane.dispose();
+    rightPane.dispose();
   };
 };
 
-export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void => {
+export const syncCompareScreen = (
+  catalog: readonly CatalogComponent[],
+  deps: MountRuntimeDeps = {}
+): void => {
   const listContainer = document.getElementById('koba-compare-list');
   const detailContainer = document.getElementById('koba-compare-detail');
   const headingContainer = document.getElementById('koba-compare-heading');
   const panelContainer = document.getElementById('koba-compare-panel');
   const verifyContainer = document.getElementById('koba-verify-panel');
+  const paneLeftContainer = document.getElementById('koba-compare-pane-left');
+  const paneRightContainer = document.getElementById('koba-compare-pane-right');
 
-  if (!listContainer || !detailContainer || !headingContainer || !panelContainer || !verifyContainer) {
+  if (
+    !listContainer ||
+    !detailContainer ||
+    !headingContainer ||
+    !panelContainer ||
+    !verifyContainer ||
+    !paneLeftContainer ||
+    !paneRightContainer
+  ) {
     return;
   }
 
@@ -119,7 +185,15 @@ export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void =>
   disposeActiveSession?.();
   detailContainer.dataset.kobaComponent = component.key;
   disposeActiveSession = mountCompareDetail(
-    { heading: headingContainer, panel: panelContainer, verify: verifyContainer },
-    component
+    {
+      heading: headingContainer,
+      panel: panelContainer,
+      verify: verifyContainer,
+      paneLeft: paneLeftContainer,
+      paneRight: paneRightContainer
+    },
+    component,
+    catalog,
+    deps
   );
 };

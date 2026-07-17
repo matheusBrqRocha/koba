@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogComponent } from '../../catalog/types';
+import { DEFAULT_LEFT, DEFAULT_RIGHT } from '@koba/contract';
 import { COMPARE_STATE_EVENT, defaultCompareState } from '../compareState';
 import { syncCompareScreen } from '../compareScreen';
+import type { MountRuntimeDeps } from '../paneMount';
 import type { CompareState } from '../types';
 
 const CATALOG: readonly CatalogComponent[] = [
@@ -26,9 +28,32 @@ const mountCompareShell = (): void => {
     <div id="koba-compare-list"></div>
     <div id="koba-compare-detail" hidden>
       <div id="koba-compare-heading"></div>
+      <div id="koba-compare-pane-left"></div>
+      <div id="koba-compare-pane-right"></div>
       <div id="koba-compare-panel"></div>
       <section id="koba-verify-panel"></section>
     </div>`;
+};
+
+interface FakeParcelHandle {
+  module: string;
+  props: Record<string, unknown>;
+  unmount: ReturnType<typeof vi.fn>;
+}
+
+const fakeParcelDeps = (): MountRuntimeDeps & { handles: FakeParcelHandle[] } => {
+  const handles: FakeParcelHandle[] = [];
+  const importer = vi.fn(async (module: string) => ({ stageParcel: { module } as never }));
+  const mountParcel = vi.fn((config: unknown, props: Record<string, unknown>) => {
+    const handle: FakeParcelHandle = {
+      module: (config as { module: string }).module,
+      props,
+      unmount: vi.fn().mockResolvedValue(undefined)
+    };
+    handles.push(handle);
+    return { unmount: handle.unmount } as never;
+  });
+  return { importer, mountParcel, handles };
 };
 
 const navigateTo = (url: string): void => {
@@ -99,7 +124,9 @@ describe('syncCompareScreen', () => {
     const persisted: CompareState = {
       componentKey: 'button-icon',
       props: { label: 'Enviando', variant: 'container' },
-      slots: { '': '<svg></svg>' }
+      slots: { '': '<svg></svg>' },
+      left: DEFAULT_LEFT,
+      right: DEFAULT_RIGHT
     };
     navigateTo(`/compare/button-icon?state=${encodeURIComponent(JSON.stringify(persisted))}`);
     const listener = vi.fn();
@@ -302,5 +329,67 @@ describe('syncCompareScreen', () => {
     expect(getRunCalls()).toBe(callsRightAfterSwitch);
 
     vi.unstubAllGlobals();
+  });
+
+  it('monta um parcel em cada painel para o par default', async () => {
+    const deps = fakeParcelDeps();
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG, deps);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(deps.importer).toHaveBeenCalledWith('@koba/mfe-react18');
+    expect(deps.importer).toHaveBeenCalledWith('@koba/mfe-angular20');
+    expect(deps.handles).toHaveLength(2);
+
+    const leftHost = document.getElementById('koba-compare-pane-left');
+    const rightHost = document.getElementById('koba-compare-pane-right');
+    const left = deps.handles.find((handle) => handle.props.domElement === leftHost)!;
+    const right = deps.handles.find((handle) => handle.props.domElement === rightHost)!;
+    expect(left.module).toBe('@koba/mfe-react18');
+    expect(right.module).toBe('@koba/mfe-angular20');
+    expect(left.props.componentKey).toBe('button-icon');
+  });
+
+  it('trocar o runtime de um painel remonta só o painel afetado', async () => {
+    const deps = fakeParcelDeps();
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG, deps);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const leftHost = document.getElementById('koba-compare-pane-left');
+    const initialLeft = deps.handles.find((handle) => handle.props.domElement === leftHost)!;
+    const initialRight = deps.handles.find((handle) => handle.props.domElement !== leftHost)!;
+
+    window.dispatchEvent(
+      new CustomEvent(COMPARE_STATE_EVENT, {
+        detail: {
+          componentKey: 'button-icon',
+          props: { label: 'Ação', variant: 'default' },
+          slots: { '': '<svg></svg>' },
+          left: 'angular-20',
+          right: DEFAULT_RIGHT
+        }
+      })
+    );
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(initialLeft.unmount).toHaveBeenCalledTimes(1);
+    expect(initialRight.unmount).not.toHaveBeenCalled();
+    const remounted = deps.handles.filter((handle) => handle.props.domElement === leftHost);
+    expect(remounted).toHaveLength(2);
+    expect(remounted[1].module).toBe('@koba/mfe-angular20');
+  });
+
+  it('sair do detalhe desmonta os dois parcels', async () => {
+    const deps = fakeParcelDeps();
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG, deps);
+    await vi.advanceTimersByTimeAsync(0);
+
+    navigateTo('/compare');
+    syncCompareScreen(CATALOG, deps);
+    await vi.advanceTimersByTimeAsync(0);
+
+    deps.handles.forEach((handle) => expect(handle.unmount).toHaveBeenCalledTimes(1));
   });
 });

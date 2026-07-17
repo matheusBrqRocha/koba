@@ -5,58 +5,89 @@ import { describe, expect, it } from 'vitest';
 const readPackageFile = (relativePath: string): string =>
   readFileSync(resolve(__dirname, '../../packages', relativePath), 'utf-8');
 
-describe('entradas Single-SPA dos MFEs', () => {
-  it('mfe-react exporta bootstrap/mount/unmount em src/spa.tsx', () => {
-    const spaEntry = readPackageFile('mfe-react/src/spa.tsx');
+const catalogModules = (): string[] => {
+  const source = readPackageFile('contract/src/runtimeCatalog.ts');
+  return Array.from(source.matchAll(/module:\s*'([^']+)'/g), (match) => match[1]);
+};
+
+describe('entradas Single-SPA das cascas de runtime', () => {
+  it('a casca react18 exporta bootstrap/mount/unmount e stageParcel', () => {
+    const spaEntry = readPackageFile('mfe-react18/src/spa.tsx');
 
     expect(spaEntry).toContain('export const bootstrap');
     expect(spaEntry).toContain('export const mount');
     expect(spaEntry).toContain('export const unmount');
-    expect(spaEntry).toContain('singleSpaReact');
+    expect(spaEntry).toContain('export const stageParcel');
+    expect(spaEntry).toContain('@koba/mfe-react-core');
   });
 
-  it('mfe-angular exporta bootstrap/mount/unmount em src/spa.ts', () => {
-    const spaEntry = readPackageFile('mfe-angular/src/spa.ts');
+  it('a casca angular20 exporta bootstrap/mount/unmount e stageParcel', () => {
+    const spaEntry = readPackageFile('mfe-angular20/src/spa.ts');
 
-    expect(spaEntry).toContain('bootstrap');
-    expect(spaEntry).toContain('mount');
-    expect(spaEntry).toContain('unmount');
+    expect(spaEntry).toContain('export const bootstrap');
+    expect(spaEntry).toContain('export const mount');
+    expect(spaEntry).toContain('export const unmount');
+    expect(spaEntry).toContain('export const stageParcel');
+    expect(spaEntry).toContain('@koba/mfe-angular-core');
   });
 
-  it('cada MFE roda em porta exclusiva no dev', () => {
-    const reactConfig = readPackageFile('mfe-react/vite.config.ts');
-    const angularConfig = readPackageFile('mfe-angular/vite.config.ts');
+  it('os núcleos expõem os factories de lifecycles e de parcel', () => {
+    const reactCore = readPackageFile('mfe-react-core/src/index.ts');
+    const angularCore = readPackageFile('mfe-angular-core/src/index.ts');
 
-    expect(reactConfig).toContain('serverPort: 9101');
-    expect(angularConfig).toContain('serverPort: 9102');
+    expect(reactCore).toContain('createReactLifecycles');
+    expect(reactCore).toContain('createStageParcel');
+    expect(angularCore).toContain('createAngularLifecycles');
+    expect(angularCore).toContain('createStageParcel');
   });
 
-  it('mfe-react consome o wrapper React do Tangerina, nunca o Angular', () => {
-    const packageJson = JSON.parse(readPackageFile('mfe-react/package.json'));
+  it('cada casca roda em porta exclusiva no dev', () => {
+    expect(readPackageFile('mfe-react18/vite.config.ts')).toContain('serverPort: 9101');
+    expect(readPackageFile('mfe-angular20/vite.config.ts')).toContain('serverPort: 9102');
+  });
+
+  it('a casca react consome o wrapper React do Tangerina, nunca o Angular', () => {
+    const packageJson = JSON.parse(readPackageFile('mfe-react18/package.json'));
 
     expect(packageJson.dependencies['@gol-smiles/tangerina-react']).toBeDefined();
     expect(packageJson.dependencies['@gol-smiles/tangerina-angular']).toBeUndefined();
   });
 
-  it('mfe-angular consome o wrapper Angular do Tangerina, nunca o React', () => {
-    const packageJson = JSON.parse(readPackageFile('mfe-angular/package.json'));
+  it('a casca angular consome o wrapper Angular do Tangerina, nunca o React', () => {
+    const packageJson = JSON.parse(readPackageFile('mfe-angular20/package.json'));
 
     expect(packageJson.dependencies['@gol-smiles/tangerina-angular']).toBeDefined();
     expect(packageJson.dependencies['@gol-smiles/tangerina-react']).toBeUndefined();
   });
 
   it('o motor genérico React (GenericStage) importa apenas o wrapper React', () => {
-    const genericStage = readPackageFile('mfe-react/src/components/GenericStage.tsx');
+    const genericStage = readPackageFile('mfe-react-core/src/components/GenericStage.tsx');
 
     expect(genericStage).toContain("from '@gol-smiles/tangerina-react'");
     expect(genericStage).not.toContain('tangerina-angular');
   });
 
   it('o motor genérico Angular (GenericStage) importa apenas o wrapper Angular', () => {
-    const genericStage = readPackageFile('mfe-angular/src/app/components/generic-stage.component.ts');
+    const genericStage = readPackageFile('mfe-angular-core/src/app/components/generic-stage.component.ts');
 
     expect(genericStage).toContain("from '@gol-smiles/tangerina-angular'");
     expect(genericStage).not.toContain('tangerina-react');
+  });
+
+  it('todo runtime do catálogo tem seu módulo declarado nos import maps de dev e build', () => {
+    const devMap = JSON.parse(readPackageFile('root-config/src/importMap.dev.json')) as {
+      imports: Record<string, string>;
+    };
+    const buildMap = JSON.parse(readPackageFile('root-config/src/importMap.json')) as {
+      imports: Record<string, string>;
+    };
+
+    const modules = catalogModules();
+    expect(modules.length).toBeGreaterThan(0);
+    modules.forEach((module) => {
+      expect(devMap.imports[module], `${module} ausente no import map de dev`).toBeDefined();
+      expect(buildMap.imports[module], `${module} ausente no import map de build`).toBeDefined();
+    });
   });
 
   it('o root-config registra os MFEs pelos nomes usados no import map', () => {
@@ -64,7 +95,7 @@ describe('entradas Single-SPA dos MFEs', () => {
     const indexHtml = readPackageFile('root-config/index.html');
 
     expect(rootConfig).toContain('constructApplications');
-    expect(indexHtml).toContain('@koba/mfe-react');
-    expect(indexHtml).toContain('@koba/mfe-angular');
+    expect(indexHtml).toContain('@koba/mfe-react18');
+    expect(indexHtml).toContain('@koba/mfe-angular20');
   });
 });
