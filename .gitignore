@@ -3,5 +3,6 @@ dist/
 *.log
 .DS_Store
 .vite/
+.superpowers/
 
 packages/root-config/public/ds-status.json
