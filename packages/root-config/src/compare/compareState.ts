@@ -12,3 +12,8 @@ export const publishCompareState = (state: CompareState): void => {
     history.replaceState(null, '', `${window.location.pathname}?${serializeCompareState(state)}`);
   }, 250);
 };
+
+export const cancelPendingUrlWrite = (): void => {
+  window.clearTimeout(urlWriteTimer);
+  urlWriteTimer = undefined;
+};

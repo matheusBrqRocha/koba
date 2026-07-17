@@ -1,11 +1,22 @@
 import type { CatalogComponent } from '../catalog/types';
 import type { CompareState } from './types';
-import { COMPARE_STATE_EVENT, defaultCompareState, parseCompareState, publishCompareState } from './compareState';
+import {
+  cancelPendingUrlWrite,
+  COMPARE_STATE_EVENT,
+  defaultCompareState,
+  parseCompareState,
+  publishCompareState
+} from './compareState';
 import { renderComparePanel } from './comparePanel';
 import { renderVerifyPanel } from './verifyPanel';
 
-let stateListener: ((event: Event) => void) | undefined;
-let disposeVerify: (() => void) | undefined;
+interface CompareDetailContainers {
+  heading: HTMLElement;
+  panel: HTMLElement;
+  verify: HTMLElement;
+}
+
+let disposeActiveSession: (() => void) | undefined;
 
 const getComparePathKey = (): string | null => {
   const segments = window.location.pathname.split('/').filter(Boolean);
@@ -43,6 +54,34 @@ const renderHeading = (container: HTMLElement, component: CatalogComponent): voi
     </p>`;
 };
 
+const mountCompareDetail = (
+  containers: CompareDetailContainers,
+  component: CatalogComponent
+): (() => void) => {
+  renderHeading(containers.heading, component);
+
+  const fallbackState = defaultCompareState(component);
+  const initialState = parseCompareState(window.location.search, fallbackState);
+
+  // Último estado publicado, sem a defasagem de 250ms do history.replaceState —
+  // mesmo padrão de assinatura do useCompareStage nos MFEs.
+  let currentState: CompareState = initialState;
+  const stateListener = (event: Event): void => {
+    currentState = (event as CustomEvent<CompareState>).detail;
+  };
+  window.addEventListener(COMPARE_STATE_EVENT, stateListener);
+
+  renderComparePanel(containers.panel, component, initialState, publishCompareState);
+  const disposeVerify = renderVerifyPanel(containers.verify, () => currentState);
+  publishCompareState(initialState);
+
+  return () => {
+    window.removeEventListener(COMPARE_STATE_EVENT, stateListener);
+    cancelPendingUrlWrite();
+    disposeVerify();
+  };
+};
+
 export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void => {
   const listContainer = document.getElementById('koba-compare-list');
   const detailContainer = document.getElementById('koba-compare-detail');
@@ -58,6 +97,8 @@ export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void =>
   const component = catalog.find((entry) => entry.key === componentKey);
 
   if (!component) {
+    disposeActiveSession?.();
+    disposeActiveSession = undefined;
     listContainer.hidden = false;
     detailContainer.hidden = true;
     delete detailContainer.dataset.kobaComponent;
@@ -75,25 +116,10 @@ export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void =>
     return;
   }
 
+  disposeActiveSession?.();
   detailContainer.dataset.kobaComponent = component.key;
-  renderHeading(headingContainer, component);
-
-  const fallbackState = defaultCompareState(component);
-  const initialState = parseCompareState(window.location.search, fallbackState);
-
-  // Último estado publicado, sem a defasagem de 250ms do history.replaceState —
-  // mesmo padrão de assinatura do useCompareStage nos MFEs.
-  let currentState: CompareState = initialState;
-  if (stateListener) {
-    window.removeEventListener(COMPARE_STATE_EVENT, stateListener);
-  }
-  stateListener = (event) => {
-    currentState = (event as CustomEvent<CompareState>).detail;
-  };
-  window.addEventListener(COMPARE_STATE_EVENT, stateListener);
-
-  renderComparePanel(panelContainer, component, initialState, publishCompareState);
-  disposeVerify?.();
-  disposeVerify = renderVerifyPanel(verifyContainer, () => currentState);
-  publishCompareState(initialState);
+  disposeActiveSession = mountCompareDetail(
+    { heading: headingContainer, panel: panelContainer, verify: verifyContainer },
+    component
+  );
 };

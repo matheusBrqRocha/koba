@@ -234,6 +234,26 @@ describe('syncCompareScreen', () => {
     vi.restoreAllMocks();
   });
 
+  it('sair do detalhe para a lista remove o listener de COMPARE_STATE_EVENT ativo', () => {
+    const addSpy = vi.spyOn(window, 'addEventListener');
+    const removeSpy = vi.spyOn(window, 'removeEventListener');
+
+    navigateTo('/compare/button-icon');
+    syncCompareScreen(CATALOG);
+
+    const added = addSpy.mock.calls
+      .filter(([type]) => type === COMPARE_STATE_EVENT)
+      .map(([, handler]) => handler);
+    expect(added.length).toBeGreaterThanOrEqual(1);
+    const mountedListener = added[added.length - 1];
+
+    navigateTo('/compare');
+    syncCompareScreen(CATALOG);
+
+    expect(removeSpy).toHaveBeenCalledWith(COMPARE_STATE_EVENT, mountedListener);
+    vi.restoreAllMocks();
+  });
+
   it('trocar de componente aborta o polling do run anterior (não emite novos GETs)', async () => {
     const localCatalog: readonly CatalogComponent[] = [
       ...CATALOG,

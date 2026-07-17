@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogComponent } from '../../catalog/types';
 import {
+  cancelPendingUrlWrite,
   COMPARE_STATE_EVENT,
   defaultCompareState,
   parseCompareState,
@@ -111,5 +112,14 @@ describe('publishCompareState', () => {
 
     expect(replaceState).toHaveBeenCalledTimes(1);
     expect(String(replaceState.mock.calls[0][2])).toContain('AB');
+  });
+
+  it('cancelPendingUrlWrite cancela a escrita agendada', () => {
+    const replaceState = vi.spyOn(history, 'replaceState');
+    publishCompareState(FALLBACK);
+    cancelPendingUrlWrite();
+    vi.advanceTimersByTime(250);
+
+    expect(replaceState).not.toHaveBeenCalled();
   });
 });
