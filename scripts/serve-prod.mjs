@@ -15,7 +15,8 @@ const storiesDir = join(dsRoot, 'packages/components/src/components');
 const microFrontendMounts = [
   { prefix: '/mfe/react18/', dir: join(repositoryRoot, 'packages/mfe-react18/dist') },
   { prefix: '/mfe/react19/', dir: join(repositoryRoot, 'packages/mfe-react19/dist') },
-  { prefix: '/mfe/angular20/', dir: join(repositoryRoot, 'packages/mfe-angular20/dist') }
+  { prefix: '/mfe/angular20/', dir: join(repositoryRoot, 'packages/mfe-angular20/dist') },
+  { prefix: '/mfe/angular19/', dir: join(repositoryRoot, 'packages/mfe-angular19/dist') }
 ];
 
 const contentTypesByExtension = {

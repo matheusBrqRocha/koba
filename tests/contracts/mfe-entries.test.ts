@@ -51,10 +51,21 @@ describe('entradas Single-SPA das cascas de runtime', () => {
     expect(packageJson.dependencies['@koba/mfe-react-core']).toBe('workspace:*');
   });
 
+  it('a casca angular19 fixa Angular 19, reexporta o núcleo e expõe stageParcel', () => {
+    const spaEntry = readPackageFile('mfe-angular19/src/spa.ts');
+    const packageJson = JSON.parse(readPackageFile('mfe-angular19/package.json'));
+
+    expect(spaEntry).toContain('export const stageParcel');
+    expect(spaEntry).toContain('@koba/mfe-angular-core');
+    expect(packageJson.dependencies['@angular/core']).toMatch(/19/);
+    expect(packageJson.dependencies['@koba/mfe-angular-core']).toBe('workspace:*');
+  });
+
   it('cada casca roda em porta exclusiva no dev', () => {
     expect(readPackageFile('mfe-react18/vite.config.ts')).toContain('serverPort: 9101');
     expect(readPackageFile('mfe-react19/vite.config.ts')).toContain('serverPort: 9111');
     expect(readPackageFile('mfe-angular20/vite.config.ts')).toContain('serverPort: 9102');
+    expect(readPackageFile('mfe-angular19/vite.config.ts')).toContain('serverPort: 9121');
   });
 
   it('a casca react consome o wrapper React do Tangerina, nunca o Angular', () => {
