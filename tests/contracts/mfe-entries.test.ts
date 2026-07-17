@@ -61,6 +61,15 @@ describe('entradas Single-SPA das cascas de runtime', () => {
     expect(packageJson.dependencies['@koba/mfe-angular-core']).toBe('workspace:*');
   });
 
+  it('as cascas Angular incluem a fonte do núcleo no tsconfig (compilador AOT scoped)', () => {
+    // O @analogjs/vite-plugin-angular compila pelo tsconfig da casca; sem o núcleo no
+    // include, os .ts do core saem vazios e o barrel não exporta nada.
+    ['mfe-angular20', 'mfe-angular19'].forEach((shell) => {
+      const tsconfig = readPackageFile(`${shell}/tsconfig.json`);
+      expect(tsconfig, `${shell}/tsconfig.json`).toContain('../mfe-angular-core/src');
+    });
+  });
+
   it('cada casca roda em porta exclusiva no dev', () => {
     expect(readPackageFile('mfe-react18/vite.config.ts')).toContain('serverPort: 9101');
     expect(readPackageFile('mfe-react19/vite.config.ts')).toContain('serverPort: 9111');

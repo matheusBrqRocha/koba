@@ -81,7 +81,10 @@ const createPaneController = (
         await mounted.parcel.unmount().catch(() => undefined);
         mounted = undefined;
       }
-      mounted = await mountRuntime(host, target, side, componentKey, catalog, deps).catch(() => undefined);
+      mounted = await mountRuntime(host, target, side, componentKey, catalog, deps).catch((error) => {
+        console.error(`[koba/compare] falha ao montar o runtime "${target}" no painel ${side}:`, error);
+        return undefined;
+      });
     });
   };
 
