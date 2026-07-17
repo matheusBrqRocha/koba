@@ -41,8 +41,19 @@ describe('entradas Single-SPA das cascas de runtime', () => {
     expect(angularCore).toContain('createStageParcel');
   });
 
+  it('a casca react19 fixa react 19, reexporta o núcleo e expõe stageParcel', () => {
+    const spaEntry = readPackageFile('mfe-react19/src/spa.tsx');
+    const packageJson = JSON.parse(readPackageFile('mfe-react19/package.json'));
+
+    expect(spaEntry).toContain('export const stageParcel');
+    expect(spaEntry).toContain('@koba/mfe-react-core');
+    expect(packageJson.dependencies.react).toMatch(/^19\./);
+    expect(packageJson.dependencies['@koba/mfe-react-core']).toBe('workspace:*');
+  });
+
   it('cada casca roda em porta exclusiva no dev', () => {
     expect(readPackageFile('mfe-react18/vite.config.ts')).toContain('serverPort: 9101');
+    expect(readPackageFile('mfe-react19/vite.config.ts')).toContain('serverPort: 9111');
     expect(readPackageFile('mfe-angular20/vite.config.ts')).toContain('serverPort: 9102');
   });
 

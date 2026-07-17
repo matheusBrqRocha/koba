@@ -338,7 +338,7 @@ describe('syncCompareScreen', () => {
     syncCompareScreen(CATALOG, deps);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(deps.importer).toHaveBeenCalledWith('@koba/mfe-react18');
+    expect(deps.importer).toHaveBeenCalledWith('@koba/mfe-react19');
     expect(deps.importer).toHaveBeenCalledWith('@koba/mfe-angular20');
     expect(deps.handles).toHaveLength(2);
 
@@ -346,7 +346,7 @@ describe('syncCompareScreen', () => {
     const rightHost = document.getElementById('koba-compare-pane-right');
     const left = deps.handles.find((handle) => handle.props.domElement === leftHost)!;
     const right = deps.handles.find((handle) => handle.props.domElement === rightHost)!;
-    expect(left.module).toBe('@koba/mfe-react18');
+    expect(left.module).toBe('@koba/mfe-react19');
     expect(right.module).toBe('@koba/mfe-angular20');
     expect(left.props.componentKey).toBe('button-icon');
   });
@@ -401,7 +401,7 @@ describe('syncCompareScreen', () => {
     const runtimes = document.getElementById('koba-compare-runtimes')!;
     expect(runtimes.querySelector('[data-runtime="left"]')).not.toBeNull();
     expect(runtimes.querySelector('[data-runtime="right"]')).not.toBeNull();
-    expect(document.querySelector('[data-compare-pair]')!.textContent).toBe('React 18 × Angular 20');
+    expect(document.querySelector('[data-compare-pair]')!.textContent).toBe('React 19 × Angular 20');
   });
 
   it('trocar o select esquerdo publica o novo left preservando as props editadas', () => {

@@ -9,7 +9,7 @@ const KOBA_ROOT = resolve(HERE, '..');
 const DS_ROOT = resolveDsRoot(KOBA_ROOT);
 const ANEMOI_ROOT = process.env.ANEMOI_ROOT ? resolve(process.env.ANEMOI_ROOT) : resolve(KOBA_ROOT, '../anemoi');
 
-const PORTS = [9000, 9101, 9102, 9200];
+const PORTS = [9000, 9101, 9111, 9102, 9200];
 const SKIP_DS_BUILD = process.env.SKIP_DS_BUILD === '1';
 
 const color = { reset: '\x1b[0m', dim: '\x1b[2m', cyan: '\x1b[36m', yellow: '\x1b[33m', red: '\x1b[31m' };

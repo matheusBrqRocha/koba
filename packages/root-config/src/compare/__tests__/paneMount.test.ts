@@ -29,7 +29,7 @@ describe('resolveRuntimeId', () => {
   });
 
   it('id inválido cai no default do lado', () => {
-    expect(resolveRuntimeId('react-99', 'left')).toBe('react-18');
+    expect(resolveRuntimeId('react-99', 'left')).toBe('react-19');
     expect(resolveRuntimeId('nao-existe', 'right')).toBe('angular-20');
   });
 });
@@ -60,7 +60,7 @@ describe('mountRuntime', () => {
       importer
     });
 
-    expect(importer).toHaveBeenCalledWith('@koba/mfe-react18');
-    expect(mounted.runtimeId).toBe('react-18');
+    expect(importer).toHaveBeenCalledWith('@koba/mfe-react19');
+    expect(mounted.runtimeId).toBe('react-19');
   });
 });
