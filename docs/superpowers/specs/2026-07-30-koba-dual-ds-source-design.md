@@ -572,9 +572,9 @@ Uma origem sem manifesto compatível é rejeitada. Recriar ou normalizar o manif
 Após restart, o supervisor verifica as superfícies esperadas nos ports atuais:
 
 - root: `9000`;
-- WC: `9101`;
-- React: `9102`;
-- Angular: `9103`.
+- React: `9101`;
+- Angular: `9102`;
+- WC: `9103`.
 
 O plano de implementação deve validar os endpoints reais existentes em cada servidor e definir timeout e tentativas curtas, sem mascarar processos permanentemente quebrados.
 
