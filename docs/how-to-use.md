@@ -70,6 +70,100 @@ A barra **Origem do Design System**, logo abaixo do cabeçalho, mostra:
 `Sujo` significa que o checkout do Tangerina contém alterações não commitadas. A barra
 serve como evidência; ela não modifica o checkout.
 
+## Configurar o ambiente de validação
+
+A barra **Ambiente de validação** fica abaixo de **Origem do Design System** e controla o
+contexto transversal aplicado aos componentes. Ela é um instrumento do Koba, construído
+com controles HTML nativos; por isso continua operacional mesmo quando a origem Tangerina
+está parcial ou quebrada.
+
+O Dev prepara esse ambiente antes de entregar a URL. QA pode conferir ou ajustar os
+campos durante a investigação:
+
+| Campo | Valores | Default | Efeito |
+| --- | --- | --- | --- |
+| Marca | GOL, Smiles, Clube Smiles | GOL | Aplica os tokens oficiais da marca. |
+| Tema | Claro ou escuro | Claro | Alterna os tokens de tema do componente. |
+| Grid | Ligado ou desligado | Desligado | Sobrepõe o grid diagnóstico somente nos stages. |
+| Runtimes | WC, React e Angular | As três | Define quais panes participam da comparação. |
+
+As mudanças são imediatas. Não existe botão **Aplicar** e a página não recarrega. O
+resumo da barra e a região de status confirmam o estado ativo.
+
+Em desktop amplo, os controles aparecem na própria faixa. Em telas menores, acione
+**Configurar ambiente** para abrir o diálogo. `Escape` ou **Fechar configurações** fecha
+o diálogo e devolve o foco à ação que o abriu. A navegação por `Tab` segue os controles
+nativos; a barra não usa o padrão de teclado de toolbar.
+
+### Estado compartilhável por URL
+
+O Koba grava o ambiente no parâmetro `env` como JSON versionado:
+
+```text
+/compare/button?state={...}&env={"version":1,"brand":"smiles","theme":"dark","grid":true,"runtimes":["wc","react"]}
+```
+
+Copiar a URL preserva marca, tema, grid, runtimes, props, slots, parâmetros externos e
+fragmento. Reload e navegação de voltar/avançar restauram o contexto. Ao abrir outra rota
+do Koba, `env` e parâmetros externos permanecem, mas o `state` de um componente
+incompatível é descartado para não contaminar outra tela.
+
+> [!tip] Evidência reproduzível
+> Ao reportar uma divergência, envie a URL completa e o fingerprint exibido na barra de
+> origem. A dupla identifica tanto o artefato quanto o ambiente de reprodução.
+
+### Como a seleção de runtimes funciona
+
+Na rota `/compare/:componentKey`, somente runtimes selecionadas e disponíveis ficam
+visíveis e acessíveis:
+
+- três participantes ocupam três panes;
+- dois participantes ocupam metade da área cada;
+- um participante ocupa toda a largura;
+- ao remover uma pane que contém o foco, o foco retorna ao grupo **Runtimes na
+  comparação**;
+- nunca é permitido desmarcar a última runtime escolhida.
+
+A seleção define participação visual e semântica. Nesta versão, ela não descarrega o
+bundle Single-SPA. Nas rotas individuais `/wc`, `/react` e `/angular`, a própria rota
+continua definindo a runtime executada.
+
+Quando o manifesto marca uma runtime como ausente, o controle fica desabilitado e mostra
+o motivo textual. Se a preferência da URL não tiver nenhuma runtime possível para o
+componente atual, o Koba escolhe a primeira disponível na ordem WC, React e Angular,
+atualiza a URL e anuncia o ajuste.
+
+### Grid diagnóstico
+
+O grid usa doze colunas a partir do breakpoint `md` do Tangerina e guias de margem nas
+larguras menores. Ele aparece apenas dentro das superfícies que renderizam o componente:
+não cobre cabeçalho, barras globais, painel de props, Event Inspector ou rodapé. A camada
+é decorativa, fica fora da árvore acessível e não intercepta clique, hover ou foco.
+
+O grid ajuda a inspecionar alinhamento; ele não altera o viewport do componente.
+
+### Limite atual de viewport
+
+O Koba ainda não simula viewport por meio de um controle de largura. Apenas reduzir um
+container seria enganoso porque media queries e `matchMedia` continuariam usando a janela
+real. Enquanto não existir um browsing context isolado, valide breakpoints redimensionando
+o navegador ou usando a emulação do DevTools.
+
+### Escopo da verificação Anemoi
+
+O contrato atual do Anemoi recebe props e slots da comparação React × Angular, mas não
+recebe o ambiente global. Para impedir evidência com contexto divergente, **Verificar**
+só fica habilitado com:
+
+- marca GOL;
+- tema claro;
+- grid desligado;
+- React e Angular participantes.
+
+O painel informa esse recorte. WC continua sendo a baseline visual no Koba, mas ainda não
+participa do run do Anemoi. Suporte a marca, tema, grid e WC no serviço exige uma evolução
+contratual coordenada; o Koba não envia campos desconhecidos nem presume suporte.
+
 ## Como ler o manifesto normalizado
 
 O Koba gera um manifesto próprio para a origem ativa:
@@ -293,6 +387,11 @@ como procedimento de rotina.
 | `STALE_REVISION` | A origem mudou em outra aba; atualize a página e tente novamente. |
 | `BUSY` | Aguarde a troca atual terminar. |
 | `ROLLBACK_FAILED` | Interrompa a validação e peça ao Dev para reiniciar o supervisor. |
+| Ambiente não restaura pela URL | Confirme que `env` contém JSON válido e `version: 1`; campos inválidos voltam individualmente ao default. |
+| Runtime desabilitada | Abra o manifesto e confira o motivo do binding ausente para o componente atual. |
+| `Verificar` desabilitado | Retorne para GOL, claro, grid desligado e mantenha React + Angular selecionados. |
+| Grid não aparece | Confirme que o componente já montou dentro de um stage e que **Grid** está ligado. |
+| Breakpoint não muda ao estreitar a pane | O viewport é o da janela; redimensione o navegador ou use a emulação do DevTools. |
 
 Se o profile de exemplo retornar `404` no registry público, isso é esperado: ele é
 ilustrativo. Use um profile real e a configuração de registry da organização.

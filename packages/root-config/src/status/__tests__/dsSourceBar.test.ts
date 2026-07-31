@@ -128,6 +128,25 @@ describe('mountDsSourceBar', () => {
     expect(bar.textContent).toContain('A origem ativa continua Checkout local');
   });
 
+  it('usa o slot estável da origem quando o shell o oferece', async () => {
+    document.querySelector('.koba-header')?.insertAdjacentHTML(
+      'afterend',
+      '<div id="koba-ds-source-slot"></div>'
+    );
+    await mountDsSourceBar({
+      client: createClient({
+        ok: true,
+        changed: false,
+        snapshot: localSnapshot()
+      }),
+      storage: storage()
+    });
+
+    expect(
+      document.querySelector('#koba-ds-source-slot > #koba-ds-source')
+    ).not.toBeNull();
+  });
+
   it('exibe quantidade e cobertura do manifesto nos detalhes sem criar novo anúncio', async () => {
     const client = createClient({
       ok: true,

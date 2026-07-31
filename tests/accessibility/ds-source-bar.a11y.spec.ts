@@ -95,9 +95,15 @@ test.describe('barra de origem do Design System', () => {
 
     expect(
       await page.locator('.koba-header').evaluate(
-        (header) => header.nextElementSibling?.id
+        (header) => ({
+          slot: header.nextElementSibling?.id,
+          bar: header.nextElementSibling?.firstElementChild?.id
+        })
       )
-    ).toBe('koba-ds-source');
+    ).toEqual({
+      slot: 'koba-ds-source-slot',
+      bar: 'koba-ds-source'
+    });
     await expect(bar.locator('.koba-ds-source__badge')).toHaveText('Local');
     await bar.getByRole('button', { name: 'Ver detalhes' }).click();
     await expect(bar.getByRole('heading', { name: 'Pacotes da origem ativa' })).toBeVisible();

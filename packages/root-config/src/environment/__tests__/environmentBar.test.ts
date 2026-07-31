@@ -1,0 +1,169 @@
+import {
+  fireEvent,
+  getByLabelText,
+  getByRole
+} from '@testing-library/dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  defaultEnvironmentState,
+  type EnvironmentState
+} from '@koba/contract';
+import { mountEnvironmentBar } from '../environmentBar';
+import { runtimeAvailability } from '../environmentLayout';
+
+describe('environmentBar', () => {
+  let state: EnvironmentState;
+
+  beforeEach(() => {
+    state = defaultEnvironmentState();
+    document.body.innerHTML = '<div id="koba-environment-slot"></div>';
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({
+        matches: true,
+        media: '(min-width: 1200px)',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn()
+      })
+    );
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+    vi.unstubAllGlobals();
+  });
+
+  it('expõe controles nativos, fieldset e resumo do estado', () => {
+    const mounted = mountEnvironmentBar({
+      getState: () => state,
+      getAvailability: () => runtimeAvailability(),
+      onChange: (next) => {
+        state = next;
+      }
+    });
+    const root = document.getElementById('koba-environment')!;
+
+    expect(getByRole(root, 'heading', { name: 'Ambiente de validação' })).toBeTruthy();
+    expect(getByLabelText(root, 'Marca')).toBeTruthy();
+    expect(getByRole(root, 'group', { name: 'Runtimes na comparação' })).toBeTruthy();
+    expect(root.querySelector('[role="status"]')?.textContent).toBe('');
+    mounted.dispose();
+  });
+
+  it('aplica mudanças imediatamente e impede zero runtimes', () => {
+    const onChange = vi.fn((next: EnvironmentState) => {
+      state = next;
+      mounted.refresh();
+    });
+    const mounted = mountEnvironmentBar({
+      getState: () => state,
+      getAvailability: () => runtimeAvailability(),
+      onChange
+    });
+    const root = document.getElementById('koba-environment')!;
+    fireEvent.change(getByLabelText(root, 'Marca'), {
+      target: { value: 'smiles' }
+    });
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ brand: 'smiles' }),
+      expect.stringContaining('Smiles')
+    );
+
+    const runtimeInputs = Array.from(
+      root.querySelectorAll<HTMLInputElement>('input[name="runtime"]')
+    );
+    runtimeInputs.forEach((input, index) => {
+      if (index < runtimeInputs.length - 1) {
+        fireEvent.click(input);
+      }
+    });
+    const last = runtimeInputs.at(-1)!;
+    fireEvent.click(last);
+    expect(state.runtimes).toEqual(['angular']);
+    expect(last.checked).toBe(true);
+    mounted.dispose();
+  });
+
+  it('desabilita runtime ausente e apresenta o motivo em texto', () => {
+    const availability = runtimeAvailability({
+      key: 'button',
+      tag: 'tgr-button',
+      name: 'Button',
+      description: '',
+      reactExport: 'TgrButton',
+      props: [],
+      events: [],
+      slots: [],
+      initialArgs: {},
+      runtimes: {
+        wc: { available: true, packageName: '@gol-smiles/tangerina-web-core', kind: 'custom-element', name: 'tgr-button' },
+        react: { available: false, packageName: '@gol-smiles/tangerina-react', kind: 'named-export', name: 'TgrButton', reason: 'Wrapper ausente.' },
+        angular: { available: true, packageName: '@gol-smiles/tangerina-angular', kind: 'directive', name: 'TgrButton' }
+      }
+    });
+    const mounted = mountEnvironmentBar({
+      getState: () => state,
+      getAvailability: () => availability,
+      onChange: () => {}
+    });
+    const react = getByLabelText<HTMLInputElement>(
+      document.getElementById('koba-environment')!,
+      /React/
+    );
+    expect(react.disabled).toBe(true);
+    expect(react.closest('label')?.textContent).toContain('Wrapper ausente.');
+    mounted.dispose();
+  });
+
+  it('não aceita deixar somente uma runtime indisponível selecionada', () => {
+    state = { ...defaultEnvironmentState(), runtimes: ['wc', 'react'] };
+    const availability = {
+      ...runtimeAvailability(),
+      react: { available: false, reason: 'Wrapper ausente.' }
+    };
+    const onChange = vi.fn((next: EnvironmentState) => {
+      state = next;
+    });
+    const mounted = mountEnvironmentBar({
+      getState: () => state,
+      getAvailability: () => availability,
+      onChange
+    });
+    const root = document.getElementById('koba-environment')!;
+    fireEvent.click(getByLabelText(root, 'Web Component'));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(state.runtimes).toEqual(['wc', 'react']);
+    expect(getByLabelText<HTMLInputElement>(root, 'Web Component').checked).toBe(true);
+    mounted.dispose();
+  });
+
+  it('mantém a mesma live region dentro do diálogo durante a edição mobile', () => {
+    vi.mocked(window.matchMedia).mockReturnValue({
+      matches: false,
+      media: '(min-width: 1200px)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn()
+    } as unknown as MediaQueryList);
+    const mounted = mountEnvironmentBar({
+      getState: () => state,
+      getAvailability: () => runtimeAvailability(),
+      onChange: () => {}
+    });
+    const root = document.getElementById('koba-environment')!;
+    const dialog = root.querySelector<HTMLDialogElement>('dialog')!;
+    const status = root.querySelector<HTMLElement>('[role="status"]')!;
+    dialog.showModal = vi.fn(() => dialog.setAttribute('open', ''));
+    dialog.close = vi.fn(() => {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new Event('close'));
+    });
+
+    getByRole(root, 'button', { name: 'Configurar ambiente' }).click();
+    expect(dialog.contains(status)).toBe(true);
+    getByRole(dialog, 'button', { name: 'Fechar configurações' }).click();
+    expect(dialog.contains(status)).toBe(false);
+    expect(root.querySelector('.koba-environment__inner')?.contains(status)).toBe(true);
+    mounted.dispose();
+  });
+});

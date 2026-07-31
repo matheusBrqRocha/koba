@@ -1467,6 +1467,13 @@ code {
   color: var(--koba-text-muted);
 }
 
+.koba-verify-panel__scope {
+  margin: 0;
+  color: var(--koba-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .koba-verify-panel__button {
   align-self: flex-start;
   padding: 9px 18px;
@@ -1482,6 +1489,16 @@ code {
 
 .koba-verify-panel__button:hover {
   filter: brightness(1.1);
+}
+
+.koba-verify-panel__button:disabled,
+.koba-verify-panel__button[aria-disabled='true'] {
+  border-color: #c9c9d3;
+  background: #e7e7ec;
+  color: #5c5c66;
+  cursor: not-allowed;
+  opacity: 1;
+  transform: none;
 }
 
 .koba-verify-badge {

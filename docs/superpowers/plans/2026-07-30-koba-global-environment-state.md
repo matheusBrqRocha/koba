@@ -20,6 +20,13 @@
 - aplicar grid e runtimes ao shell;
 - restaurar estado em `popstate`.
 
+## 3.1. Proteção da evidência Anemoi
+
+- manter o payload atual do serviço sem inventar campos não suportados;
+- desabilitar `Verificar` fora de GOL/claro/sem grid/React+Angular;
+- explicar o limite no painel e no `how-to-use`;
+- reagir a mudanças do ambiente sem remontar a comparação.
+
 ## 4. Estrutura estável do shell
 
 - criar slots fixos para origem e ambiente;
@@ -66,3 +73,15 @@
 - revisão agnóstica final;
 - corrigir achados P0/P1 antes do commit.
 
+## Resultado
+
+Implementação concluída em `codex/environment-state`.
+
+- 368 testes Vitest aprovados;
+- 33 testes Playwright/axe aprovados;
+- build do shell, WC, React e Angular aprovado;
+- `git diff --check` aprovado;
+- revisão final agnóstica sem P0/P1;
+- revisão final de layout sem P0/P1;
+- revisão final de acessibilidade sem P0/P1;
+- nenhum ambiente de produção criado ou publicado.

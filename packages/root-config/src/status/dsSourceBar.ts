@@ -372,6 +372,12 @@ const insertBar = (root: HTMLElement): void => {
   const previous = document.getElementById(BAR_ID);
   previous?.remove();
 
+  const slot = document.getElementById('koba-ds-source-slot');
+  if (slot) {
+    slot.append(root);
+    return;
+  }
+
   const header = document.querySelector('.koba-header');
   if (header) {
     header.insertAdjacentElement('afterend', root);

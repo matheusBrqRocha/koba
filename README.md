@@ -28,10 +28,15 @@ O JSON Schema está em `config/schemas/koba-manifest.schema.json`. Cards e pági
 essa disponibilidade para nomear runtimes ausentes e não exibem instrumentos de evento para
 bindings que não podem executar.
 
+A barra global **Ambiente de validação** aplica marca, tema, grid diagnóstico e seleção
+de runtimes. O estado é compartilhável por URL e preservado durante a navegação. Ela não
+replica Controls, stories ou documentação de API: esses conteúdos continuam no
+Storybook.
+
 ## Como usar
 
-O fluxo completo para Dev e QA, incluindo profiles, tarballs, troca transacional, build
-somente leitura e solução de problemas, está em
+O fluxo completo para Dev e QA, incluindo ambiente global, profiles, tarballs, troca
+transacional, build somente leitura e solução de problemas, está em
 [docs/how-to-use.md](docs/how-to-use.md).
 
 Comandos principais:

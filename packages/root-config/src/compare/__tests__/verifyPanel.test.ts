@@ -3,6 +3,11 @@ import type { PollOptions, RunStatus } from '../anemoiClient';
 import { AnemoiError, OFFLINE_MESSAGE, TIMEOUT_MESSAGE } from '../anemoiClient';
 import { renderVerifyPanel, type VerifyClient } from '../verifyPanel';
 import type { CompareState } from '../types';
+import {
+  KOBA_ENVIRONMENT_STATE_EVENT,
+  defaultEnvironmentState,
+  type EnvironmentState
+} from '@koba/contract';
 
 const STATE: CompareState = {
   componentKey: 'button-icon',
@@ -52,6 +57,81 @@ describe('renderVerifyPanel', () => {
 
     expect(container.querySelector('[data-verify-run]')!.textContent).toBe('Verificar');
     expect(badgeText().trim()).toBe('');
+    expect(container.textContent).toContain('GOL, tema claro, sem grid');
+  });
+
+  it('bloqueia evidência quando o ambiente não é representado pelo Anemoi', () => {
+    const client: VerifyClient = { postRun: vi.fn(), pollRun: vi.fn() };
+    const state: EnvironmentState = {
+      ...defaultEnvironmentState(),
+      brand: 'smiles',
+      theme: 'dark'
+    };
+    renderVerifyPanel(container, () => STATE, client, () => state);
+
+    const button = container.querySelector<HTMLButtonElement>('[data-verify-run]')!;
+    expect(button.disabled).toBe(true);
+    expect(container.textContent).toContain('Ajuste o ambiente para habilitar');
+    button.click();
+    expect(client.postRun).not.toHaveBeenCalled();
+  });
+
+  it('reavalia o escopo quando o ambiente muda', () => {
+    const client: VerifyClient = { postRun: vi.fn(), pollRun: vi.fn() };
+    let state: EnvironmentState = {
+      ...defaultEnvironmentState(),
+      grid: true
+    };
+    const dispose = renderVerifyPanel(container, () => STATE, client, () => state);
+    const button = container.querySelector<HTMLButtonElement>('[data-verify-run]')!;
+    expect(button.disabled).toBe(true);
+
+    state = defaultEnvironmentState();
+    window.dispatchEvent(
+      new CustomEvent(KOBA_ENVIRONMENT_STATE_EVENT, { detail: state })
+    );
+    expect(button.disabled).toBe(false);
+    dispose();
+  });
+
+  it('bloqueia quando React está preferido, mas não participa efetivamente', () => {
+    const client: VerifyClient = { postRun: vi.fn(), pollRun: vi.fn() };
+    renderVerifyPanel(
+      container,
+      () => STATE,
+      client,
+      defaultEnvironmentState,
+      () => ['wc', 'angular']
+    );
+
+    expect(
+      container.querySelector<HTMLButtonElement>('[data-verify-run]')?.disabled
+    ).toBe(true);
+    clickVerify();
+    expect(client.postRun).not.toHaveBeenCalled();
+  });
+
+  it('invalida resultado anterior quando o ambiente muda', async () => {
+    let state = defaultEnvironmentState();
+    const client: VerifyClient = {
+      postRun: vi.fn().mockResolvedValue({ runId: 'run-1' }),
+      pollRun: vi.fn().mockResolvedValue({
+        runId: 'run-1',
+        status: 'passed'
+      })
+    };
+    renderVerifyPanel(container, () => STATE, client, () => state);
+    clickVerify();
+    await flush();
+    expect(badgeText()).toContain('Paridade OK');
+
+    state = { ...state, grid: true };
+    window.dispatchEvent(
+      new CustomEvent(KOBA_ENVIRONMENT_STATE_EVENT, { detail: state })
+    );
+    expect(badgeText()).toContain(
+      'O resultado anterior não se aplica ao ambiente atual.'
+    );
   });
 
   it('clique dispara postRun com o estado atual devolvido por getCurrentState', async () => {

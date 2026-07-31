@@ -4,6 +4,12 @@
 import { ANEMOI_BASE_URL } from '../config';
 import type { CompareState } from './types';
 import { AnemoiError, pollRun, postRun, type PollOptions, type RunStatus } from './anemoiClient';
+import {
+  KOBA_ENVIRONMENT_STATE_EVENT,
+  defaultEnvironmentState,
+  type EnvironmentState,
+  type KobaRuntime
+} from '@koba/contract';
 
 export interface VerifyClient {
   postRun: (state: CompareState) => Promise<{ runId: string }>;
@@ -11,6 +17,27 @@ export interface VerifyClient {
 }
 
 const realClient: VerifyClient = { postRun, pollRun };
+
+const ANEMOI_SCOPE =
+  'O Anemoi atual valida GOL, tema claro, sem grid, com React e Angular participantes.';
+
+export const anemoiEnvironmentCompatibility = (
+  state: EnvironmentState,
+  participatingRuntimes: readonly KobaRuntime[] = state.runtimes
+): { readonly compatible: boolean; readonly message: string } => {
+  const compatible =
+    state.brand === 'gol' &&
+    state.theme === 'light' &&
+    !state.grid &&
+    participatingRuntimes.includes('react') &&
+    participatingRuntimes.includes('angular');
+  return {
+    compatible,
+    message: compatible
+      ? ANEMOI_SCOPE
+      : `${ANEMOI_SCOPE} Ajuste o ambiente para habilitar a verificação.`
+  };
+};
 
 const escapeHtml = (value: string): string =>
   value
@@ -59,15 +86,19 @@ const failureMarkup = (error: unknown): string => {
 export const renderVerifyPanel = (
   container: HTMLElement,
   getCurrentState: () => CompareState,
-  client: VerifyClient = realClient
+  client: VerifyClient = realClient,
+  getEnvironmentState: () => EnvironmentState = defaultEnvironmentState,
+  getParticipatingRuntimes: () => readonly KobaRuntime[] = () =>
+    getEnvironmentState().runtimes
 ): (() => void) => {
   container.innerHTML = `
     <h3 class="koba-verify-panel__title">Verificação de paridade</h3>
     <p class="koba-verify-panel__hint">
       Dispara no Anemoi um run React×Angular com o estado atual do painel.
     </p>
-    <button type="button" class="koba-verify-panel__button" data-verify-run>Verificar</button>
-    <div class="koba-verify-panel__badge" data-verify-badge></div>`;
+    <p id="koba-verify-environment-scope" class="koba-verify-panel__scope" data-verify-scope></p>
+    <button type="button" class="koba-verify-panel__button" data-verify-run aria-describedby="koba-verify-environment-scope">Verificar</button>
+    <div class="koba-verify-panel__badge" role="status" aria-atomic="true" data-verify-badge></div>`;
 
   const button = container.querySelector<HTMLButtonElement>('[data-verify-run]');
   const badge = container.querySelector<HTMLElement>('[data-verify-badge]');
@@ -77,7 +108,44 @@ export const renderVerifyPanel = (
 
   let controller: AbortController | undefined;
 
+  const syncCompatibility = (): void => {
+    const compatibility = anemoiEnvironmentCompatibility(
+      getEnvironmentState(),
+      getParticipatingRuntimes()
+    );
+    button.disabled = !compatibility.compatible;
+    button.setAttribute('aria-disabled', String(!compatibility.compatible));
+    const scope = container.querySelector<HTMLElement>('[data-verify-scope]');
+    if (scope) {
+      scope.textContent = compatibility.message;
+    }
+    if (!compatibility.compatible) {
+      controller?.abort();
+      controller = undefined;
+      if (badge.textContent?.trim()) {
+        badge.innerHTML = badgeMarkup(
+          'error',
+          '↺',
+          'O resultado anterior não se aplica ao ambiente atual.'
+        );
+      }
+    }
+  };
+
+  const onEnvironmentChange = (): void => syncCompatibility();
+  window.addEventListener(KOBA_ENVIRONMENT_STATE_EVENT, onEnvironmentChange);
+  syncCompatibility();
+
   const runVerification = async (): Promise<void> => {
+    if (
+      !anemoiEnvironmentCompatibility(
+        getEnvironmentState(),
+        getParticipatingRuntimes()
+      ).compatible
+    ) {
+      syncCompatibility();
+      return;
+    }
     controller?.abort();
     controller = new AbortController();
     const { signal } = controller;
@@ -113,5 +181,6 @@ export const renderVerifyPanel = (
 
   return () => {
     controller?.abort();
+    window.removeEventListener(KOBA_ENVIRONMENT_STATE_EVENT, onEnvironmentChange);
   };
 };

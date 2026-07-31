@@ -18,7 +18,7 @@ editoriais continuam pertencendo ao Storybook.
 Esta entrega inclui:
 
 - `EnvironmentState` versionado;
-- marca GOL ou Smiles;
+- marca GOL, Smiles ou Clube Smiles;
 - tema light ou dark;
 - grid de validação ligado ou desligado;
 - WC, React e Angular selecionáveis;
@@ -69,7 +69,7 @@ aproxima visualmente de um painel de Controls do Storybook.
 ## Contrato
 
 ```ts
-type KobaBrand = 'gol' | 'smiles';
+type KobaBrand = 'gol' | 'smiles' | 'clube-smiles';
 type KobaTheme = 'light' | 'dark';
 
 interface EnvironmentState {
@@ -245,6 +245,23 @@ Cada unidade tem contrato público pequeno e testes próprios.
 9. O coordenador mescla `env` na URL.
 10. A região de status anuncia uma confirmação curta.
 
+## Limite do Anemoi nesta versão
+
+O contrato atual do Anemoi recebe apenas `CompareState` e executa a paridade
+React × Angular em seus próprios eixos. Ele não recebe marca, tema, grid ou a
+seleção de runtimes do ambiente do Koba.
+
+Para não produzir evidência com um contexto diferente do que a tela mostra, o
+botão **Verificar** fica indisponível quando:
+
+- a marca não é GOL;
+- o tema não é claro;
+- o grid está ligado;
+- React ou Angular não participa da comparação.
+
+O painel explica o recorte aceito. Propagar `EnvironmentState` para o serviço é
+uma evolução contratual separada, coordenada com o Anemoi.
+
 ## Erros e fallbacks
 
 | Situação | Resultado |
@@ -281,4 +298,3 @@ Cada unidade tem contrato público pequeno e testes próprios.
 
 O Koba controla somente eixos transversais de integração. Não cria Controls de
 props, documentação de API, catálogo de variantes ou galeria de exemplos.
-

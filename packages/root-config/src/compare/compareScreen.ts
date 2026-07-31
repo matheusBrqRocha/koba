@@ -11,6 +11,10 @@ import {
 } from './compareState';
 import { renderComparePanel } from './comparePanel';
 import { renderVerifyPanel } from './verifyPanel';
+import {
+  getCurrentEnvironmentState,
+  getParticipatingEnvironmentRuntimes
+} from '../environment/environmentController';
 
 interface CompareDetailContainers {
   heading: HTMLElement;
@@ -76,7 +80,13 @@ const mountCompareDetail = (
   window.addEventListener(COMPARE_STATE_EVENT, stateListener);
 
   renderComparePanel(containers.panel, component, initialState, publishCompareState);
-  const disposeVerify = renderVerifyPanel(containers.verify, () => currentState);
+  const disposeVerify = renderVerifyPanel(
+    containers.verify,
+    () => currentState,
+    undefined,
+    getCurrentEnvironmentState,
+    getParticipatingEnvironmentRuntimes
+  );
   publishCompareState(initialState);
 
   return () => {

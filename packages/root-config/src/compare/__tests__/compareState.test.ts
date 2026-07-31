@@ -79,6 +79,7 @@ describe('publishCompareState', () => {
   });
 
   afterEach(() => {
+    cancelPendingUrlWrite();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -101,6 +102,18 @@ describe('publishCompareState', () => {
     vi.advanceTimersByTime(250);
     expect(replaceState).toHaveBeenCalledTimes(1);
     expect(replaceState.mock.calls[0][2]).toContain(serializeCompareState(FALLBACK));
+  });
+
+  it('preserva env, parâmetros externos e hash ao escrever state', () => {
+    history.replaceState(null, '', '/compare/button-icon?env=environment&qa=smoke#events');
+    publishCompareState(FALLBACK);
+    vi.advanceTimersByTime(250);
+
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('env')).toBe('environment');
+    expect(params.get('qa')).toBe('smoke');
+    expect(params.get('state')).toContain('button-icon');
+    expect(window.location.hash).toBe('#events');
   });
 
   it('agrupa publicações consecutivas em uma única escrita de URL', () => {
