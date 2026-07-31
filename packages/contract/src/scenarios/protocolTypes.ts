@@ -76,6 +76,10 @@ export type VerifiedScenarioExecutionRequestDetail =
 
 export type ScenarioExecutionTransition = 'mount' | 'update' | 'retry';
 
+export interface ScenarioExecutionConstraints {
+  readonly runtime?: KobaRuntime;
+}
+
 export type ScenarioExecutionSignal =
   | {
       readonly type: 'ready';

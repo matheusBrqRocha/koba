@@ -30,6 +30,7 @@ import {
 } from './safety';
 import type {
   ScenarioExecutionCompletionResult,
+  ScenarioExecutionConstraints,
   ScenarioExecutionLedger,
   ScenarioExecutionRequestDetail,
   ScenarioExecutionSignal,
@@ -825,7 +826,8 @@ const canStartTransition = (
 export const startScenarioExecution = (
   state: ScenarioExecutionState,
   transition: ScenarioExecutionTransition,
-  value: unknown
+  value: unknown,
+  constraints: ScenarioExecutionConstraints = {}
 ): ScenarioExecutionStartResult => {
   if (state.status === 'disposed') {
     return deepFreezeScenarioValue({ status: 'ignored', state });
@@ -877,6 +879,16 @@ export const startScenarioExecution = (
       ledger.revision <= latest.revision)
   ) {
     return deepFreezeScenarioValue({ status: 'ignored', state });
+  }
+  if (
+    constraints.runtime !== undefined &&
+    verification.request.runtime !== constraints.runtime
+  ) {
+    return deepFreezeScenarioValue({
+      status: 'rejected' as const,
+      state,
+      signal: invalidSignal(ledger)
+    });
   }
   if (!canStartTransition(state, transition)) {
     return deepFreezeScenarioValue({

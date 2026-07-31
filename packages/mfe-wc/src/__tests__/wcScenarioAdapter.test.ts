@@ -1233,11 +1233,112 @@ it('rejects mount during an unsettled update without cancelling it', async () =>
     latest: { revision: 2 },
     committed: { environment: { locale: 'en-US' } }
   });
-  expect(signals.map(({ detail }) => [detail.revision, detail.status])).toEqual([
+  expect(
+    signals.map((signal) => [
+      signal.detail.revision,
+      signal.type === 'settled' ? signal.detail.status : 'ready-signal'
+    ])
+  ).toEqual([
     [3, 'error'],
     [2, 'ready']
   ]);
 });
+
+it.each([
+  ['restores the scenario focus', false],
+  ['keeps focus claimed by the shell', true]
+])(
+  'supersedes a request during WC recovery and %s',
+  async (_label, focusShell) => {
+    const container = document.createElement('div');
+    const shellControl = document.createElement('button');
+    shellControl.textContent = 'Shell recovery control';
+    document.body.append(container, shellControl);
+    const requestTarget = new EventTarget();
+    const eventTarget = new EventTarget();
+    const settledRevisions: number[] = [];
+    eventTarget.addEventListener(KOBA_SCENARIO_SETTLED_EVENT, (event) => {
+      settledRevisions.push((event as CustomEvent).detail.revision);
+    });
+    const application = mountWcScenarioApplication(
+      container,
+      createScenarioAdapterRequest('wc', 1, 'pt-BR'),
+      { requestTarget, eventTarget }
+    );
+    await application.ready;
+    const previousButton = container.querySelector<HTMLElement>(
+      '[data-koba-scenario-node="continue-action"]'
+    );
+    const previousControl =
+      previousButton?.shadowRoot?.querySelector<HTMLElement>(
+        'button, [tabindex]'
+      );
+    expect(previousControl).toBeInstanceOf(HTMLElement);
+    previousControl?.focus();
+    const nativeReflectGet = Reflect.get;
+    let supersedeRecovery = true;
+    const readiness = vi.spyOn(Reflect, 'get').mockImplementation(
+      (target: object, propertyKey: PropertyKey, receiver?: unknown) => {
+        if (target === previousButton && propertyKey === 'componentOnReady') {
+          return () => Promise.reject(new Error('Trigger WC recovery.'));
+        }
+        if (
+          supersedeRecovery &&
+          target instanceof HTMLElement &&
+          target !== previousButton &&
+          target.dataset.kobaScenarioNode === 'continue-action' &&
+          propertyKey === 'componentOnReady'
+        ) {
+          return () => {
+            supersedeRecovery = false;
+            if (focusShell) {
+              shellControl.focus();
+            }
+            requestTarget.dispatchEvent(
+              new CustomEvent(KOBA_SCENARIO_EXECUTION_REQUEST_EVENT, {
+                detail: createScenarioAdapterRequest('wc', 3, 'es')
+              })
+            );
+            return Promise.resolve();
+          };
+        }
+        return receiver === undefined
+          ? nativeReflectGet(target, propertyKey)
+          : nativeReflectGet(target, propertyKey, receiver);
+      }
+    );
+
+    try {
+      const settled = waitForSettledRevision(eventTarget, 3);
+      requestTarget.dispatchEvent(
+        new CustomEvent(KOBA_SCENARIO_EXECUTION_REQUEST_EVENT, {
+          detail: createScenarioAdapterRequest('wc', 2, 'en-US')
+        })
+      );
+      await settled;
+    } finally {
+      readiness.mockRestore();
+    }
+
+    expect(application.getState()).toMatchObject({
+      status: 'active',
+      latest: { revision: 3 },
+      committed: { environment: { locale: 'es' } }
+    });
+    expect(settledRevisions).toEqual([1, 3]);
+    if (focusShell) {
+      expect(document.activeElement).toBe(shellControl);
+    } else {
+      expect(
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement.dataset.kobaScenarioNode
+          : null
+      ).toBe('continue-action');
+      expect(deepestActiveElement()?.tagName).toBe(previousControl?.tagName);
+    }
+    application.dispose();
+  }
+);
 
 it('does not restore canvas focus after the user moves to a shell control', async () => {
   const container = document.createElement('div');
@@ -1274,6 +1375,72 @@ it('does not restore canvas focus after the user moves to a shell control', asyn
     );
     shellControl.focus();
     rejectReadiness(new Error('Simulated delayed render failure.'));
+    await update;
+  } finally {
+    readiness.mockRestore();
+  }
+
+  expect(document.activeElement).toBe(shellControl);
+  expect(adapter.getState()).toMatchObject({
+    status: 'failed',
+    committed: { revision: 1 }
+  });
+});
+
+it('does not steal shell focus while the committed WC tree rebuilds', async () => {
+  const container = document.createElement('div');
+  const shellControl = document.createElement('button');
+  shellControl.textContent = 'Shell control during rebuild';
+  document.body.append(container, shellControl);
+  const adapter = createWcScenarioAdapter(container);
+  await adapter.mount(createScenarioAdapterRequest('wc', 1, 'pt-BR'));
+  const previousButton = container.querySelector<HTMLElement>(
+    '[data-koba-scenario-node="continue-action"]'
+  );
+  previousButton?.shadowRoot
+    ?.querySelector<HTMLElement>('button, [tabindex]')
+    ?.focus();
+  let releaseRecovery!: () => void;
+  const recoveryBarrier = new Promise<void>((resolve) => {
+    releaseRecovery = resolve;
+  });
+  let recoveryStartedResolve!: () => void;
+  const recoveryStarted = new Promise<void>((resolve) => {
+    recoveryStartedResolve = resolve;
+  });
+  const nativeReflectGet = Reflect.get;
+  let recoveryObserved = false;
+  const readiness = vi.spyOn(Reflect, 'get').mockImplementation(
+    (target: object, propertyKey: PropertyKey, receiver?: unknown) => {
+      if (
+        target instanceof HTMLElement &&
+        target.dataset.kobaScenarioNode === 'continue-action' &&
+        propertyKey === 'componentOnReady'
+      ) {
+        if (target === previousButton) {
+          return () => Promise.reject(new Error('Trigger WC rebuild.'));
+        }
+        return () => {
+          if (!recoveryObserved) {
+            recoveryObserved = true;
+            recoveryStartedResolve();
+          }
+          return recoveryBarrier;
+        };
+      }
+      return receiver === undefined
+        ? nativeReflectGet(target, propertyKey)
+        : nativeReflectGet(target, propertyKey, receiver);
+    }
+  );
+
+  try {
+    const update = adapter.update(
+      createScenarioAdapterRequest('wc', 2, 'en-US')
+    );
+    await recoveryStarted;
+    shellControl.focus();
+    releaseRecovery();
     await update;
   } finally {
     readiness.mockRestore();

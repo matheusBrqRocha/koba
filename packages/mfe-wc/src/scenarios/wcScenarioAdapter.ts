@@ -173,6 +173,19 @@ export const createWcScenarioAdapter = (
     dispatchScenarioEvent(eventTarget, detail);
   };
 
+  const clearTrees = (
+    candidateTree: WcScenarioTree | null = null,
+    nextFocusSnapshot: WcScenarioFocusSnapshot | null = null
+  ): void => {
+    candidateTree?.dispose();
+    if (tree && tree !== candidateTree) {
+      tree.dispose();
+    }
+    tree = null;
+    supersessionFocusSnapshot = nextFocusSnapshot;
+    container.replaceChildren();
+  };
+
   const discardSupersededTree = (
     candidateTree: WcScenarioTree | null = null
   ): void => {
@@ -180,18 +193,16 @@ export const createWcScenarioAdapter = (
       candidateTree && container.contains(candidateTree.root)
         ? candidateTree
         : tree;
-    supersessionFocusSnapshot =
+    const focusSnapshot =
       visibleTree?.captureFocus() ?? supersessionFocusSnapshot;
-    candidateTree?.dispose();
-    if (tree && tree !== candidateTree) {
-      tree.dispose();
-    }
-    tree = null;
-    container.replaceChildren();
+    clearTrees(candidateTree, focusSnapshot);
   };
 
-  const restoreSupersessionFocus = (): void => {
-    if (!supersessionFocusSnapshot || !tree) {
+  const restoreFocusIfUnclaimed = (
+    targetTree: WcScenarioTree,
+    snapshot: WcScenarioFocusSnapshot | null
+  ): void => {
+    if (!snapshot) {
       return;
     }
     const document = container.ownerDocument;
@@ -202,8 +213,15 @@ export const createWcScenarioAdapter = (
       active === document.documentElement ||
       container.contains(active)
     ) {
-      tree.restoreFocus(supersessionFocusSnapshot);
+      targetTree.restoreFocus(snapshot);
     }
+  };
+
+  const restoreSupersessionFocus = (): void => {
+    if (!supersessionFocusSnapshot || !tree) {
+      return;
+    }
+    restoreFocusIfUnclaimed(tree, supersessionFocusSnapshot);
     supersessionFocusSnapshot = null;
   };
 
@@ -211,7 +229,9 @@ export const createWcScenarioAdapter = (
     transition: ScenarioExecutionTransition,
     value: unknown
   ): Promise<void> => {
-    const started = startScenarioExecution(state, transition, value);
+    const started = startScenarioExecution(state, transition, value, {
+      runtime: 'wc'
+    });
     if (started.status === 'ignored') {
       return;
     }
@@ -308,22 +328,47 @@ export const createWcScenarioAdapter = (
             started.state.committed,
             (detail) => dispatchCommittedScenarioEvent(detail)
           );
+          if (isDisposed()) {
+            clearTrees(restoredTree);
+            return;
+          }
+          if (
+            state !== started.state ||
+            executionToken !== executionEpoch
+          ) {
+            clearTrees(restoredTree, recoveryFocusSnapshot);
+            return;
+          }
           tree?.dispose();
           tree = null;
           container.replaceChildren(restoredTree.root);
           tree = restoredTree;
           if (isDisposed()) {
-            restoredTree.dispose();
-            tree = null;
-            container.replaceChildren();
+            clearTrees(restoredTree);
+            return;
+          }
+          if (
+            state !== started.state ||
+            executionToken !== executionEpoch
+          ) {
+            clearTrees(restoredTree, recoveryFocusSnapshot);
             return;
           }
           await restoredTree.settle();
-          restoredTree.restoreFocus(recoveryFocusSnapshot);
+          if (isDisposed()) {
+            clearTrees(restoredTree);
+            return;
+          }
+          if (
+            state !== started.state ||
+            executionToken !== executionEpoch
+          ) {
+            clearTrees(restoredTree, recoveryFocusSnapshot);
+            return;
+          }
+          restoreFocusIfUnclaimed(restoredTree, recoveryFocusSnapshot);
         } catch {
-          tree?.dispose();
-          tree = null;
-          container.replaceChildren();
+          clearTrees(null, isDisposed() ? null : recoveryFocusSnapshot);
         }
       } else {
         tree?.dispose();
@@ -382,7 +427,8 @@ export const createWcScenarioAdapter = (
       const preflight = startScenarioExecution(
         state,
         transition,
-        owned.value
+        owned.value,
+        { runtime: 'wc' }
       );
       if (preflight.status !== 'started') {
         if (preflight.status === 'rejected' && preflight.signal) {
@@ -427,11 +473,9 @@ export const createWcScenarioAdapter = (
     retry: (request) => execute('retry', request),
     dispose: () => {
       queuedExecutions.splice(0).forEach(({ resolve }) => resolve());
-      tree?.dispose();
-      tree = null;
-      supersessionFocusSnapshot = null;
-      container.replaceChildren();
       state = disposeScenarioExecution();
+      executionEpoch += 1;
+      clearTrees();
       resolveQuiescence();
     },
     getState: () => state

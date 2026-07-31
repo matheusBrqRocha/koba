@@ -549,6 +549,31 @@ describe('scenario execution monotonic ledger', () => {
     });
   });
 
+  it('rejects a verified request outside the adapter runtime constraint', () => {
+    const request = makeRequest(1);
+    const result = startScenarioExecution(
+      createScenarioExecutionState(),
+      'mount',
+      request,
+      { runtime: 'react' }
+    );
+
+    expect(result.status).toBe('rejected');
+    if (result.status !== 'rejected') {
+      return;
+    }
+    expect(result.state.status).toBe('idle');
+    expect(result.signal).toMatchObject({
+      type: 'settled',
+      detail: {
+        runtime: 'wc',
+        revision: 1,
+        status: 'error',
+        error: { code: 'INVALID_EXECUTION_REQUEST' }
+      }
+    });
+  });
+
   it('ignores work after dispose and never exposes late signals', () => {
     const pending = expectStarted(
       startScenarioExecution(createScenarioExecutionState(), 'mount', makeRequest())

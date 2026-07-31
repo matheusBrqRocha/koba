@@ -469,13 +469,20 @@ precisam avançar monotonicamente. Retry usa uma revisão nova, atualização co
 a última árvore comprometida, uma revisão mais nova invalida trabalho pendente anterior e
 `dispose` impede sinais ou eventos tardios.
 
+Cada adapter também fornece ao protocolo uma restrição explícita de runtime. Um request
+íntegro de WC não pode iniciar o adapter React, por exemplo: ele produz erro correlacionado
+`INVALID_EXECUTION_REQUEST` sem tocar no DOM ou cancelar outra execução válida.
+
 Eventos de componente usam `ScenarioEventDetail`, que acrescenta ao ledger o `nodeId`,
 `componentKey`, nome do evento e `detail` original. O contrato DOM exige
 `data-koba-scenario-node` no host físico para que um evento bubbling/composed seja atribuído
 uma vez ao primeiro componente de origem. O harness compartilhado em
 `tests/helpers/scenarioAdapterConformance.ts` fixa as mesmas expectativas de plano, locale,
-slots, IDs, foco, eventos e cleanup para WC, React e Angular. O adapter WC já passa por esse
-contrato; React e Angular ainda precisam passar antes de qualquer rota pública ser ativada.
+slots, IDs, foco, eventos e cleanup para WC, React e Angular. Os adapters WC e React já
+passam por esse contrato; Angular ainda precisa passar antes de qualquer rota pública ser
+ativada. Todos os nós físicos recebem a classe normativa
+`koba-scenario-node--<kind>`; somente hosts de componentes recebem
+`data-koba-scenario-node`.
 
 ### Adapter Web Component (checkpoint inativo)
 
@@ -547,20 +554,58 @@ ligar o adapter manualmente para uma homologação; essa ativação será feita 
 que os adapters React e Angular e o handoff visual estiverem concluídos. Nenhum ambiente de
 produção é iniciado por este processo.
 
+### Adapter React (checkpoint inativo)
+
+O adapter em `packages/mfe-react/src/scenarios` consome exclusivamente bindings
+`named-export` do pacote `@gol-smiles/tangerina-react`. Ele resolve `binding.name`, cria o
+export React verdadeiro com `key={node.id}` e nunca usa o `GenericStage`, `innerHTML`,
+`buildSlotMarkup` ou fallback por custom element cru.
+
+O renderer cria sections, headings, textos e layouts como elementos React nativos. Props
+gerenciadas, atributos, IDs/IDREFs, locale, `lang`, brand e theme são aplicados ao host
+físico; filhos de slots são elementos React reais na ordem do plano, e cada raiz de slot
+nomeado recebe `slot` sem wrapper intermediário. Depois de cada commit síncrono, o adapter
+confere que todo nó do plano existe exatamente uma vez, que há um único root e que cada
+wrapper materializou o tag Tangerina e o `data-koba-scenario-node` esperados. Um wrapper que
+retorne `null`, `div` ou omita identidade falha antes de qualquer sinal de prontidão.
+
+O settlement aguarda o commit/layout effects do React, `componentOnReady()` de todos os
+hosts e a mesma barreira de frame resiliente a aba oculta ou frame throttled usada pelo WC.
+O handler React recebe o `CustomEvent` original, consulta `composedPath()` e encaminha uma
+única evidência com o `detail` original e o ledger confirmado.
+
+Updates sequenciais reutilizam o mesmo React root, keys, hosts, filhos slotted e foco. Se o
+commit/layout effect ou a hidratação falhar, ou se a revisão for superseded, o root é
+desmontado como contaminado e a revisão vencedora ou o último request comprometido é
+reconstruído. O foco lógico é capturado antes do render e só é restaurado após hidratação se
+o usuário ainda não tiver assumido um controle do shell. Requisições reentrantes durante
+commit ou recovery são copiadas, correlacionadas e submetidas às mesmas guardas de epoch,
+fila e quiescência do WC.
+`dispose` durante commit apenas marca cancelamento e posterga `root.unmount()` até o React
+sair da fase de render.
+
+O lifecycle `reactScenarioLifecycle` é mutuamente exclusivo com o `RootComponent`: quando
+`scenarioExecution` estiver presente, somente o cenário é montado e o Single-SPA aguarda
+`application.ready`; sem essa prop, catálogo, playground e compare continuam no fluxo
+anterior. O root-config ainda não envia a prop e nenhuma rota ou activity pública foi
+ativada. O próximo checkpoint é o adapter Angular.
+
 Valide este checkpoint com comandos que já fazem parte do repositório:
 
 ```bash
 pnpm exec vitest run --project contract packages/contract/src/scenarios/__tests__/scenarioProtocol.test.ts
 pnpm exec vitest run --project mfe-wc packages/mfe-wc/src/__tests__/wcScenarioAdapter.test.ts
+pnpm exec vitest run --project mfe-react packages/mfe-react/src/__tests__/reactScenarioAdapter.test.tsx packages/mfe-react/src/__tests__/spaScenarioBoundary.test.tsx
 pnpm exec vitest run --project mfe-wc
+pnpm exec vitest run --project mfe-react
 pnpm exec vitest run --project contract
 pnpm test
 pnpm build
 ```
 
-Os dois primeiros comandos isolam contrato e adapter; os demais protegem o pacote, o
-monorepo e os quatro builds. Os adapters React e Angular e o handoff visual para QA entram
-nos próximos checkpoints e serão adicionados a esta seção antes das rotas serem ativadas.
+Os três primeiros comandos isolam contrato e adapters; os demais protegem os pacotes, o
+monorepo e os quatro builds. O adapter Angular e o handoff visual para QA entram nos
+próximos checkpoints e serão adicionados a esta seção antes das rotas serem ativadas.
 
 > [!note] Dois significados de profile
 > `ScenarioComponentProfile` descreve regras de integração/acessibilidade de um componente

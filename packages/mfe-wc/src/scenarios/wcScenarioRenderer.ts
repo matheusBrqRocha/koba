@@ -337,6 +337,7 @@ export const createWcScenarioTree = (
     }
 
     element.id = node.domId;
+    element.classList.add(`koba-scenario-node--${node.kind}`);
     nodes.set(node.id, element);
     if (node.span?.md) {
       element.dataset.kobaScenarioSpanMd = String(node.span.md);

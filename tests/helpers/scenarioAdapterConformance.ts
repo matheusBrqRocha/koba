@@ -107,6 +107,9 @@ const expectCommittedTree = (
     const element = driver.element(node.id);
     expect(element, `missing node ${node.id}`).not.toBeNull();
     expect(element?.id).toBe(node.domId);
+    expect(element?.classList.contains(`koba-scenario-node--${node.kind}`)).toBe(
+      true
+    );
     if (node.kind === 'section') {
       const titleId = `${node.domId}--title`;
       const descriptionId = `${node.domId}--description`;
