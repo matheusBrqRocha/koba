@@ -76,6 +76,20 @@ describe('renderVerifyPanel', () => {
     expect(client.postRun).not.toHaveBeenCalled();
   });
 
+  it('bloqueia presets fixos porque o Anemoi não recebe esse viewport', () => {
+    const client: VerifyClient = { postRun: vi.fn(), pollRun: vi.fn() };
+    const state: EnvironmentState = {
+      ...defaultEnvironmentState(),
+      viewport: 'mobile'
+    };
+    renderVerifyPanel(container, () => STATE, client, () => state);
+
+    expect(
+      container.querySelector<HTMLButtonElement>('[data-verify-run]')?.disabled
+    ).toBe(true);
+    expect(container.textContent).toContain('janela atual');
+  });
+
   it('reavalia o escopo quando o ambiente muda', () => {
     const client: VerifyClient = { postRun: vi.fn(), pollRun: vi.fn() };
     let state: EnvironmentState = {

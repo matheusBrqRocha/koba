@@ -26,7 +26,12 @@ export const syncDocumentTitle = (pathname: string = window.location.pathname): 
 };
 
 export const focusRouteHeading = (): void => {
-  const heading = document.querySelector<HTMLElement>('main h1, main h2');
+  const heading = Array.from(
+    document.querySelectorAll<HTMLElement>('main h1, main h2')
+  ).find(
+    (candidate) =>
+      !candidate.closest('[hidden],[inert],[aria-hidden="true"]')
+  );
   if (!heading) {
     return;
   }

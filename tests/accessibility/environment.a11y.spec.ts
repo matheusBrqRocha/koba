@@ -204,6 +204,29 @@ test.describe('ambiente global de validação', () => {
     expect((await configure.boundingBox())?.height).toBeGreaterThanOrEqual(48);
   });
 
+  test('mantém a barra compacta e todos os controles acessíveis em 1200px', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.reload();
+    const configure = page.getByRole('button', {
+      name: 'Configurar ambiente'
+    });
+    await expect(configure).toBeVisible();
+    await configure.click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Ambiente de validação'
+    });
+    await expect(dialog.getByRole('combobox', { name: 'Viewport' })).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: 'Angular' })).toBeVisible();
+
+    const dimensions = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth
+    }));
+    expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
+  });
+
   test('empilha duas runtimes em 320px sem reduzir cada pane pela metade', async ({
     page
   }) => {

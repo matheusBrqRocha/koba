@@ -53,7 +53,12 @@
 
 .koba-environment-form {
   display: grid;
-  grid-template-columns: minmax(170px, 1.25fr) auto auto minmax(360px, 2.75fr);
+  grid-template-columns:
+    minmax(150px, 1fr)
+    minmax(190px, 1.3fr)
+    auto
+    auto
+    minmax(330px, 2.4fr);
   align-items: end;
   gap: 10px 14px;
 }
@@ -387,7 +392,7 @@ html .koba-content :is(
   );
 }
 
-@media (max-width: 1199px) {
+@media (max-width: 1239px) {
   .koba-environment__inner {
     grid-template-columns: minmax(150px, auto) minmax(0, 1fr);
   }

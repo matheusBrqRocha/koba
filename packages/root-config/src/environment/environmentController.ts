@@ -18,6 +18,7 @@ import {
   type EnvironmentAvailability
 } from './environmentLayout';
 import { scheduleUrlParamWrite } from '../state/urlStateCoordinator';
+import { flushPendingUrlWrites } from '../state/urlStateCoordinator';
 
 let currentState = parseEnvironmentState(window.location.search);
 let currentCatalog: readonly CatalogComponent[] = [];
@@ -54,27 +55,48 @@ export const setEnvironmentState = (
   nextState: EnvironmentState,
   announcement?: string
 ): void => {
-  currentState = normalizeEnvironmentState(nextState, defaultEnvironmentState());
+  const normalized = normalizeEnvironmentState(
+    nextState,
+    defaultEnvironmentState()
+  );
+  if (normalized.viewport !== currentState.viewport) {
+    flushPendingUrlWrites();
+  }
+  currentState = normalized;
   applyCurrentState({ announce: announcement, writeUrl: true });
 };
 
-export const initializeEnvironmentState = (): void => {
-  currentState = parseEnvironmentState(window.location.search);
+export const applyEnvironmentStateFromParent = (
+  nextState: EnvironmentState
+): void => {
+  currentState = normalizeEnvironmentState(nextState, defaultEnvironmentState());
+  applyCurrentState({ writeUrl: false });
+};
+
+export const initializeEnvironmentState = (
+  initialState?: EnvironmentState
+): void => {
+  currentState = initialState
+    ? normalizeEnvironmentState(initialState)
+    : parseEnvironmentState(window.location.search);
   // Antes do fetch do manifesto e do start do Single-SPA, evitando flash de tema.
   applyEnvironmentState(currentState, { announce: false });
 };
 
 export const mountEnvironmentController = (
-  catalog: readonly CatalogComponent[]
+  catalog: readonly CatalogComponent[],
+  { renderBar = true }: { readonly renderBar?: boolean } = {}
 ): (() => void) => {
   currentCatalog = catalog;
   availability = syncEnvironmentLayout(currentState, currentCatalog);
   mountedBar?.dispose();
-  mountedBar = mountEnvironmentBar({
-    getState: getCurrentEnvironmentState,
-    getAvailability: () => availability,
-    onChange: setEnvironmentState
-  });
+  mountedBar = renderBar
+    ? mountEnvironmentBar({
+        getState: getCurrentEnvironmentState,
+        getAvailability: () => availability,
+        onChange: setEnvironmentState
+      })
+    : undefined;
   disposeGridObserver?.();
   disposeGridObserver = observeGridStages();
 

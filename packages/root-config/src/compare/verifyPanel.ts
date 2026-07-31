@@ -19,7 +19,7 @@ export interface VerifyClient {
 const realClient: VerifyClient = { postRun, pollRun };
 
 const ANEMOI_SCOPE =
-  'O Anemoi atual valida GOL, tema claro, sem grid, com React e Angular participantes.';
+  'O Anemoi atual valida GOL, tema claro, sem grid, na janela atual, com React e Angular participantes.';
 
 export const anemoiEnvironmentCompatibility = (
   state: EnvironmentState,
@@ -28,6 +28,7 @@ export const anemoiEnvironmentCompatibility = (
   const compatible =
     state.brand === 'gol' &&
     state.theme === 'light' &&
+    state.viewport === 'fluid' &&
     !state.grid &&
     participatingRuntimes.includes('react') &&
     participatingRuntimes.includes('angular');

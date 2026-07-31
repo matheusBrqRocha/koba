@@ -5,23 +5,43 @@ export const KOBA_ENVIRONMENT_STATE_EVENT = 'koba:environment-state';
 
 export const KOBA_BRANDS = ['gol', 'smiles', 'clube-smiles'] as const;
 export const KOBA_THEMES = ['light', 'dark'] as const;
+export const KOBA_VIEWPORTS = ['fluid', 'mobile', 'tablet', 'desktop'] as const;
 export const KOBA_RUNTIMES = ['wc', 'react', 'angular'] as const satisfies readonly KobaRuntime[];
 
 export type KobaBrand = (typeof KOBA_BRANDS)[number];
 export type KobaTheme = (typeof KOBA_THEMES)[number];
+export type KobaViewport = (typeof KOBA_VIEWPORTS)[number];
+
+export interface KobaViewportPreset {
+  readonly id: KobaViewport;
+  readonly label: string;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+export const KOBA_VIEWPORT_PRESETS: Readonly<
+  Record<KobaViewport, KobaViewportPreset>
+> = {
+  fluid: { id: 'fluid', label: 'Janela atual' },
+  mobile: { id: 'mobile', label: 'Mobile', width: 390, height: 844 },
+  tablet: { id: 'tablet', label: 'Tablet', width: 768, height: 1024 },
+  desktop: { id: 'desktop', label: 'Desktop', width: 1440, height: 900 }
+};
 
 export interface EnvironmentState {
-  readonly version: 1;
+  readonly version: 2;
   readonly brand: KobaBrand;
   readonly theme: KobaTheme;
+  readonly viewport: KobaViewport;
   readonly grid: boolean;
   readonly runtimes: readonly KobaRuntime[];
 }
 
 export const defaultEnvironmentState = (): EnvironmentState => ({
-  version: 1,
+  version: 2,
   brand: 'gol',
   theme: 'light',
+  viewport: 'fluid',
   grid: false,
   runtimes: [...KOBA_RUNTIMES]
 });
@@ -34,6 +54,10 @@ const isBrand = (value: unknown): value is KobaBrand =>
 
 const isTheme = (value: unknown): value is KobaTheme =>
   typeof value === 'string' && KOBA_THEMES.includes(value as KobaTheme);
+
+const isViewport = (value: unknown): value is KobaViewport =>
+  typeof value === 'string' &&
+  KOBA_VIEWPORTS.includes(value as KobaViewport);
 
 const normalizeRuntimes = (
   value: unknown,
@@ -59,12 +83,45 @@ export const normalizeEnvironmentState = (
 ): EnvironmentState => {
   const source = isRecord(value) ? value : {};
   return {
-    version: 1,
+    version: 2,
     brand: isBrand(source.brand) ? source.brand : fallback.brand,
     theme: isTheme(source.theme) ? source.theme : fallback.theme,
+    viewport:
+      source.version === 1
+        ? 'fluid'
+        : isViewport(source.viewport)
+          ? source.viewport
+          : fallback.viewport,
     grid: typeof source.grid === 'boolean' ? source.grid : fallback.grid,
     runtimes: normalizeRuntimes(source.runtimes, fallback.runtimes)
   };
+};
+
+export const isEnvironmentState = (
+  value: unknown
+): value is EnvironmentState => {
+  if (!isRecord(value) || value.version !== 2) {
+    return false;
+  }
+  if (
+    !isBrand(value.brand) ||
+    !isTheme(value.theme) ||
+    !isViewport(value.viewport) ||
+    typeof value.grid !== 'boolean' ||
+    !Array.isArray(value.runtimes) ||
+    value.runtimes.length === 0
+  ) {
+    return false;
+  }
+  const runtimes = value.runtimes.filter(
+    (runtime): runtime is KobaRuntime =>
+      typeof runtime === 'string' &&
+      KOBA_RUNTIMES.includes(runtime as KobaRuntime)
+  );
+  return (
+    runtimes.length === value.runtimes.length &&
+    new Set(runtimes).size === runtimes.length
+  );
 };
 
 export const parseEnvironmentState = (

@@ -58,6 +58,18 @@ describe('acessibilidade da navegação do shell', () => {
     expect(heading.tabIndex).toBe(-1);
   });
 
+  it('ignora headings ocultos ao restaurar o foco da rota', () => {
+    document.body.innerHTML = `
+      <main>
+        <section hidden><h1>Viewport antigo</h1></section>
+        <section><h1>Catálogo atual</h1></section>
+      </main>`;
+
+    focusRouteHeading();
+
+    expect(document.activeElement?.textContent).toBe('Catálogo atual');
+  });
+
   it.each([
     ['/', 'Koba · Playground do Design System Tangerina'],
     ['/wc/input-text', 'Web Components puros · Koba'],

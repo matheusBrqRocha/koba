@@ -16,6 +16,15 @@ interface WcDetailContainers {
 
 let disposeActiveSession: (() => void) | undefined;
 
+export const suspendWcScreen = (): void => {
+  disposeActiveSession?.();
+  disposeActiveSession = undefined;
+  const detail = document.getElementById('koba-wc-detail');
+  if (detail) {
+    delete detail.dataset.kobaComponent;
+  }
+};
+
 const getWcPathKey = (): string | null => {
   const segments = window.location.pathname.split('/').filter(Boolean);
   return segments[0] === 'wc' ? (segments[1] ?? null) : null;
@@ -98,8 +107,7 @@ export const syncWcScreen = (catalog: readonly CatalogComponent[]): void => {
   const component = catalog.find((entry) => entry.key === componentKey);
 
   if (!component) {
-    disposeActiveSession?.();
-    disposeActiveSession = undefined;
+    suspendWcScreen();
     listContainer.hidden = false;
     detailContainer.hidden = true;
     delete detailContainer.dataset.kobaComponent;

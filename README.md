@@ -28,9 +28,11 @@ O JSON Schema está em `config/schemas/koba-manifest.schema.json`. Cards e pági
 essa disponibilidade para nomear runtimes ausentes e não exibem instrumentos de evento para
 bindings que não podem executar.
 
-A barra global **Ambiente de validação** aplica marca, tema, grid diagnóstico e seleção
-de runtimes. O estado é compartilhável por URL e preservado durante a navegação. Ela não
-replica Controls, stories ou documentação de API: esses conteúdos continuam no
+A barra global **Ambiente de validação** aplica marca, tema, grid diagnóstico, seleção
+de runtimes e presets de viewport com browsing contexts reais em 390 × 844, 768 × 1024
+e 1440 × 900 px CSS. O estado é compartilhável por URL e preservado durante navegação,
+reload e histórico. Os presets validam integração e breakpoints; não emulam dispositivo,
+nem replicam Controls, stories ou documentação de API. Esses conteúdos continuam no
 Storybook.
 
 ## Como usar
@@ -63,7 +65,7 @@ Observação: o build de types do wrapper React (`tsup --dts`) falha por um conf
 pnpm install
 pnpm dev            # shell em http://localhost:9000
 pnpm test           # suíte de testes unitários e de contrato
-pnpm test:a11y      # Chromium + axe nas jornadas críticas
+pnpm test:a11y      # Chromium + axe; viewport também em Firefox e WebKit
 pnpm test:watch     # testes em modo watch
 pnpm build          # checkout local
 pnpm build --profile <profile>
@@ -83,5 +85,6 @@ Vitest multi-projeto na raiz, com cinco projetos:
 | `contracts`   | Layout Single-SPA, import maps, isolamento por runtime, manifesto normalizado, catálogo e contratos compartilhados             |
 
 Os testes de contrato garantem que cada micro-frontend consome somente sua integração prevista e
-que o shell aponta cada rota para a application correta. A suíte Playwright/axe cobre o inventário
-e a runtime Web Component em desktop, mobile e navegação assistiva.
+que o shell aponta cada rota para a application correta. A suíte Playwright/axe cobre o inventário,
+a runtime Web Component e navegação assistiva; os presets reais de viewport também executam em
+Chromium, Firefox e WebKit.

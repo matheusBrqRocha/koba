@@ -1,8 +1,10 @@
 import {
   KOBA_RUNTIMES,
+  KOBA_VIEWPORT_PRESETS,
   type EnvironmentState,
   type KobaBrand,
-  type KobaRuntime
+  type KobaRuntime,
+  type KobaViewport
 } from '@koba/contract';
 import type { EnvironmentAvailability } from './environmentLayout';
 
@@ -37,7 +39,9 @@ const summaryText = (
   const participantCount = availability
     ? state.runtimes.filter((runtime) => availability[runtime].available).length
     : state.runtimes.length;
-  return `${BRAND_LABELS[state.brand]} · ${state.theme === 'dark' ? 'Escuro' : 'Claro'} · Grid ${
+  return `${BRAND_LABELS[state.brand]} · ${state.theme === 'dark' ? 'Escuro' : 'Claro'} · ${
+    KOBA_VIEWPORT_PRESETS[state.viewport].label
+  } · Grid ${
     state.grid ? 'ligado' : 'desligado'
   } · ${participantCount} runtime${participantCount === 1 ? '' : 's'}`;
 };
@@ -90,6 +94,15 @@ const createForm = (): HTMLFormElement => {
         <option value="clube-smiles">Clube Smiles</option>
       </select>
     </label>
+    <label class="koba-environment-field">
+      <span class="koba-environment-field__label">Viewport</span>
+      <select name="viewport" class="koba-environment-field__select">
+        <option value="fluid">Janela atual</option>
+        <option value="mobile">Mobile · 390 × 844</option>
+        <option value="tablet">Tablet · 768 × 1024</option>
+        <option value="desktop">Desktop · 1440 × 900</option>
+      </select>
+    </label>
     <label class="koba-environment-switch">
       <input type="checkbox" name="theme" value="dark">
       <span class="koba-environment-switch__track" aria-hidden="true"></span>
@@ -118,10 +131,10 @@ const createForm = (): HTMLFormElement => {
 
 const safeMatchMedia = (): MediaQueryList =>
   typeof window.matchMedia === 'function'
-    ? window.matchMedia('(min-width: 1200px)')
+    ? window.matchMedia('(min-width: 1240px)')
     : ({
         matches: true,
-        media: '(min-width: 1200px)',
+        media: '(min-width: 1240px)',
         onchange: null,
         addEventListener: () => {},
         removeEventListener: () => {},
@@ -163,6 +176,8 @@ export const mountEnvironmentBar = ({
     const availability = getAvailability();
     form.elements.namedItem('brand') &&
       ((form.elements.namedItem('brand') as HTMLSelectElement).value = state.brand);
+    (form.elements.namedItem('viewport') as HTMLSelectElement).value =
+      state.viewport;
     (form.elements.namedItem('theme') as HTMLInputElement).checked = state.theme === 'dark';
     (form.elements.namedItem('grid') as HTMLInputElement).checked = state.grid;
     form.querySelectorAll<HTMLInputElement>('input[name="runtime"]').forEach((input) => {
@@ -214,6 +229,8 @@ export const mountEnvironmentBar = ({
     const theme = (form.elements.namedItem('theme') as HTMLInputElement).checked
       ? 'dark'
       : 'light';
+    const viewport = (form.elements.namedItem('viewport') as HTMLSelectElement)
+      .value as KobaViewport;
     const grid = (form.elements.namedItem('grid') as HTMLInputElement).checked;
     const runtimes = Array.from(
       form.querySelectorAll<HTMLInputElement>('input[name="runtime"]:checked')
@@ -230,9 +247,10 @@ export const mountEnvironmentBar = ({
     }
 
     const next: EnvironmentState = {
-      version: 1,
+      version: 2,
       brand,
       theme,
+      viewport,
       grid,
       runtimes
     };

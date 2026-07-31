@@ -24,6 +24,15 @@ interface CompareDetailContainers {
 
 let disposeActiveSession: (() => void) | undefined;
 
+export const suspendCompareScreen = (): void => {
+  disposeActiveSession?.();
+  disposeActiveSession = undefined;
+  const detail = document.getElementById('koba-compare-detail');
+  if (detail) {
+    delete detail.dataset.kobaComponent;
+  }
+};
+
 const getComparePathKey = (): string | null => {
   const segments = window.location.pathname.split('/').filter(Boolean);
   return segments[0] === 'compare' ? (segments[1] ?? null) : null;
@@ -111,8 +120,7 @@ export const syncCompareScreen = (catalog: readonly CatalogComponent[]): void =>
   const component = catalog.find((entry) => entry.key === componentKey);
 
   if (!component) {
-    disposeActiveSession?.();
-    disposeActiveSession = undefined;
+    suspendCompareScreen();
     listContainer.hidden = false;
     detailContainer.hidden = true;
     delete detailContainer.dataset.kobaComponent;

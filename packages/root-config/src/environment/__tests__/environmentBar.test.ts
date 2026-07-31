@@ -45,6 +45,7 @@ describe('environmentBar', () => {
 
     expect(getByRole(root, 'heading', { name: 'Ambiente de validação' })).toBeTruthy();
     expect(getByLabelText(root, 'Marca')).toBeTruthy();
+    expect(getByLabelText(root, 'Viewport')).toBeTruthy();
     expect(getByRole(root, 'group', { name: 'Runtimes na comparação' })).toBeTruthy();
     expect(root.querySelector('[role="status"]')?.textContent).toBe('');
     mounted.dispose();
@@ -67,6 +68,13 @@ describe('environmentBar', () => {
     expect(onChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ brand: 'smiles' }),
       expect.stringContaining('Smiles')
+    );
+    fireEvent.change(getByLabelText(root, 'Viewport'), {
+      target: { value: 'mobile' }
+    });
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ viewport: 'mobile' }),
+      expect.stringContaining('Mobile')
     );
 
     const runtimeInputs = Array.from(

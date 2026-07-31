@@ -1,0 +1,207 @@
+#koba-viewport-slot {
+  display: contents;
+}
+
+.koba-content[data-koba-framed='true'] {
+  max-width: none;
+  min-width: 0;
+  padding: 32px 24px 56px;
+}
+
+.koba-content[data-koba-framed='true'] > :not(#koba-viewport-slot) {
+  display: none !important;
+}
+
+.koba-viewport {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--koba-border);
+  border-radius: var(--koba-radius);
+  background: var(--brq-white);
+  box-shadow: var(--koba-shadow);
+  overflow: hidden;
+}
+
+.koba-viewport[hidden] {
+  display: none !important;
+}
+
+.koba-viewport__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--koba-border);
+  background: #f9f8fb;
+}
+
+.koba-viewport__eyebrow {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--brq-purple);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.koba-viewport__title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.koba-viewport__meta {
+  margin: 4px 0 0;
+  color: var(--koba-text-muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.koba-viewport__focus {
+  min-height: 48px;
+  flex: none;
+  padding: 0 18px;
+  border: 1px solid var(--brq-purple);
+  border-radius: 9px;
+  background: var(--brq-purple);
+  color: var(--brq-white);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.koba-viewport__instruction {
+  margin: 0;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--koba-border);
+  color: var(--koba-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.koba-viewport__scroller {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(45deg, #ececf2 25%, transparent 25%),
+    linear-gradient(-45deg, #ececf2 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ececf2 75%),
+    linear-gradient(-45deg, transparent 75%, #ececf2 75%);
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-size: 16px 16px;
+}
+
+.koba-viewport__canvas {
+  width: max-content;
+  min-width: 100%;
+  padding: 18px;
+}
+
+.koba-viewport__frame-border {
+  width: fit-content;
+  margin-inline: auto;
+  border: 2px solid #34343d;
+  border-radius: 6px;
+  background: var(--brq-white);
+  box-shadow: 0 12px 32px rgba(13, 13, 18, 0.18);
+  overflow: hidden;
+}
+
+.koba-viewport__frame {
+  display: block;
+  box-sizing: content-box;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: var(--brq-white);
+}
+
+.koba-viewport__status {
+  min-height: 40px;
+  margin: 0;
+  padding: 10px 24px;
+  border-top: 1px solid var(--koba-border);
+  color: var(--brq-green);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.koba-viewport :is(
+  .koba-viewport__focus,
+  .koba-viewport__scroller,
+  .koba-viewport__frame
+):focus-visible {
+  outline: 3px solid var(--brq-purple);
+  outline-offset: 3px;
+}
+
+html[data-koba-embedded='true'] body {
+  display: block;
+  min-width: 0;
+  overflow-x: auto;
+  background-color: var(--koba-surface);
+}
+
+html[data-koba-embedded='true'] .koba-content {
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 24px;
+}
+
+@media (max-width: 640px) {
+  .koba-content[data-koba-framed='true'] {
+    padding: 20px 12px 40px;
+  }
+
+  .koba-viewport__header {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .koba-viewport__focus {
+    width: 100%;
+  }
+
+  .koba-viewport__instruction,
+  .koba-viewport__status {
+    padding-inline: 16px;
+  }
+
+  .koba-viewport__canvas {
+    padding: 12px;
+  }
+
+  html[data-koba-embedded='true'] .koba-content {
+    padding: 20px 16px;
+  }
+}
+
+@media (forced-colors: active) {
+  .koba-viewport,
+  .koba-viewport__frame-border {
+    border-color: CanvasText;
+  }
+
+  .koba-viewport__scroller {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koba-viewport *,
+  .koba-viewport *::before,
+  .koba-viewport *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

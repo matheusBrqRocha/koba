@@ -84,6 +84,7 @@ campos durante a investigação:
 | --- | --- | --- | --- |
 | Marca | GOL, Smiles, Clube Smiles | GOL | Aplica os tokens oficiais da marca. |
 | Tema | Claro ou escuro | Claro | Alterna os tokens de tema do componente. |
+| Viewport | Janela atual, Mobile, Tablet ou Desktop | Janela atual | Executa o detalhe em um browsing context com dimensões CSS exatas. |
 | Grid | Ligado ou desligado | Desligado | Sobrepõe o grid diagnóstico somente nos stages. |
 | Runtimes | WC, React e Angular | As três | Define quais panes participam da comparação. |
 
@@ -100,13 +101,16 @@ nativos; a barra não usa o padrão de teclado de toolbar.
 O Koba grava o ambiente no parâmetro `env` como JSON versionado:
 
 ```text
-/compare/button?state={...}&env={"version":1,"brand":"smiles","theme":"dark","grid":true,"runtimes":["wc","react"]}
+/compare/button?state={...}&env={"version":2,"brand":"smiles","theme":"dark","viewport":"mobile","grid":true,"runtimes":["wc","react"]}
 ```
 
 Copiar a URL preserva marca, tema, grid, runtimes, props, slots, parâmetros externos e
 fragmento. Reload e navegação de voltar/avançar restauram o contexto. Ao abrir outra rota
 do Koba, `env` e parâmetros externos permanecem, mas o `state` de um componente
 incompatível é descartado para não contaminar outra tela.
+
+URLs com `env.version: 1` continuam aceitas e migram para `version: 2` com
+`viewport: "fluid"` (**Janela atual**). Toda nova escrita usa a versão 2.
 
 > [!tip] Evidência reproduzível
 > Ao reportar uma divergência, envie a URL completa e o fingerprint exibido na barra de
@@ -142,12 +146,53 @@ não cobre cabeçalho, barras globais, painel de props, Event Inspector ou rodap
 
 O grid ajuda a inspecionar alinhamento; ele não altera o viewport do componente.
 
-### Limite atual de viewport
+### Validar breakpoints com viewports reais
 
-O Koba ainda não simula viewport por meio de um controle de largura. Apenas reduzir um
-container seria enganoso porque media queries e `matchMedia` continuariam usando a janela
-real. Enquanto não existir um browsing context isolado, valide breakpoints redimensionando
-o navegador ou usando a emulação do DevTools.
+O campo **Viewport** oferece quatro opções:
+
+| Preset | Browsing context | Uso recomendado |
+| --- | ---: | --- |
+| Janela atual | largura e altura da janela | Exploração livre e execução do Anemoi. |
+| Mobile | 390 × 844 px CSS | Breakpoint mobile e reflow estreito. |
+| Tablet | 768 × 1024 px CSS | Transição entre mobile e desktop. |
+| Desktop | 1440 × 900 px CSS | Layout largo no limite `lg` do grid Tangerina. |
+
+Os presets fixos aparecem nas rotas de detalhe `/wc/:componente`,
+`/react/:componente`, `/angular/:componente` e `/compare/:componente`. Catálogos,
+inventário e boas-vindas continuam diretamente na janela; o preset permanece na URL e
+volta a ser aplicado quando um detalhe é aberto.
+
+O Koba usa um `iframe` same-origin para criar outro browsing context. Portanto
+`window.innerWidth`, `window.innerHeight`, media queries, `matchMedia` e unidades de
+viewport leem as dimensões do preset. O canvas nunca usa `transform`, `zoom` ou escala
+para caber. Quando 1440 px exceder a janela externa, percorra o canvas rolável; a página
+do Koba não deve ganhar overflow horizontal.
+
+> [!important] Viewport não é emulação completa de dispositivo
+> Os nomes Mobile, Tablet e Desktop representam somente dimensões CSS reproduzíveis.
+> O Koba não altera user agent, DPR, touch, teclado virtual, performance ou recursos do
+> hardware. Para investigar esses aspectos, use dispositivos reais ou as ferramentas do
+> navegador.
+
+Ao trocar Mobile, Tablet e Desktop, o mesmo frame é redimensionado sem reload, preservando
+props, slots, eventos e foco interno. A região **Viewport de validação** exibe a dimensão
+confirmada pelo próprio frame. Use **Focar conteúdo do viewport** para mover o foco ao
+heading interno. O canvas é navegável por teclado e contém a rolagem localmente:
+`←`/`→` percorrem em passos, `Home` volta ao início e `End` vai ao fim.
+
+O shell pai é a única fonte de verdade da URL e do histórico. Links internos acionados no
+frame são promovidos ao pai; reload, voltar e avançar restauram rota, ambiente e estado
+sem passos intermediários pertencentes ao frame. Os parâmetros técnicos `kobaFrame` e
+`kobaSession` nunca devem aparecer na URL externa copiada por Dev ou QA. Se forem abertos
+diretamente no topo, o Koba os remove e mantém o shell normal.
+
+Existe somente uma montagem ativa dos MFEs: nos presets fixos ela fica dentro do frame;
+em **Janela atual**, fica diretamente no shell. O frame é isolamento de viewport, não uma
+barreira de segurança — por ser same-origin, código interno pode acessar o pai.
+
+Se o frame não iniciar ou não confirmar a dimensão, o Koba retorna com segurança para
+**Janela atual** e anuncia o problema. Corrija a origem/servidores e selecione novamente o
+preset para tentar de novo.
 
 ### Escopo da verificação Anemoi
 
@@ -157,12 +202,15 @@ só fica habilitado com:
 
 - marca GOL;
 - tema claro;
+- viewport **Janela atual**;
 - grid desligado;
 - React e Angular participantes.
 
 O painel informa esse recorte. WC continua sendo a baseline visual no Koba, mas ainda não
-participa do run do Anemoi. Suporte a marca, tema, grid e WC no serviço exige uma evolução
-contratual coordenada; o Koba não envia campos desconhecidos nem presume suporte.
+participa do run do Anemoi. Presets fixos também bloqueiam e invalidam a evidência, pois o
+serviço mantém sua própria matriz de viewport e ainda não recebe a dimensão escolhida no
+Koba. Suporte a marca, tema, viewport, grid e WC no serviço exige uma evolução contratual
+coordenada; o Koba não envia campos desconhecidos nem presume suporte.
 
 ## Como ler o manifesto normalizado
 
@@ -387,11 +435,13 @@ como procedimento de rotina.
 | `STALE_REVISION` | A origem mudou em outra aba; atualize a página e tente novamente. |
 | `BUSY` | Aguarde a troca atual terminar. |
 | `ROLLBACK_FAILED` | Interrompa a validação e peça ao Dev para reiniciar o supervisor. |
-| Ambiente não restaura pela URL | Confirme que `env` contém JSON válido e `version: 1`; campos inválidos voltam individualmente ao default. |
+| Ambiente não restaura pela URL | Confirme que `env` contém JSON válido e `version: 2`; URLs v1 migram para **Janela atual** e campos inválidos voltam individualmente ao default. |
 | Runtime desabilitada | Abra o manifesto e confira o motivo do binding ausente para o componente atual. |
-| `Verificar` desabilitado | Retorne para GOL, claro, grid desligado e mantenha React + Angular selecionados. |
+| `Verificar` desabilitado | Retorne para GOL, claro, **Janela atual**, grid desligado e mantenha React + Angular selecionados. |
 | Grid não aparece | Confirme que o componente já montou dentro de um stage e que **Grid** está ligado. |
-| Breakpoint não muda ao estreitar a pane | O viewport é o da janela; redimensione o navegador ou use a emulação do DevTools. |
+| Preset voltou para Janela atual | O frame não confirmou o handshake ou a dimensão; confira os quatro servidores e selecione o preset novamente. |
+| Canvas Desktop excede a tela | Isso preserva os 1440 px CSS reais. Foque o canvas e use `←`/`→`, `Home`/`End` ou a rolagem da região **Viewport de validação**; não aplique zoom. |
+| URL contém `kobaFrame` no topo | Recarregue a URL; o shell remove o parâmetro técnico automaticamente. Se persistir, registre a URL completa para o Dev. |
 
 Se o profile de exemplo retornar `404` no registry público, isso é esperado: ele é
 ilustrativo. Use um profile real e a configuração de registry da organização.

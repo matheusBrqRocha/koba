@@ -2,7 +2,11 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/accessibility',
-  fullyParallel: true,
+  // Cada cenário de viewport inicializa três runtimes reais (incluindo
+  // Angular) dentro de um iframe. Manter os arquivos como unidade sequencial
+  // evita competir por CPU entre 18 bootstraps e produzir falsos timeouts.
+  fullyParallel: false,
+  workers: 4,
   reporter: 'list',
   use: {
     baseURL: 'http://localhost:9000',
@@ -26,6 +30,16 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] }
+    },
+    {
+      name: 'firefox-viewport',
+      testMatch: /viewport\.a11y\.spec\.ts/,
+      use: { ...devices['Desktop Firefox'] }
+    },
+    {
+      name: 'webkit-viewport',
+      testMatch: /viewport\.a11y\.spec\.ts/,
+      use: { ...devices['Desktop Safari'] }
     }
   ]
 });

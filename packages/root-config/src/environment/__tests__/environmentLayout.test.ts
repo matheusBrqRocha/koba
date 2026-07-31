@@ -39,9 +39,10 @@ const COMPONENT: CatalogComponent = {
 };
 
 const state = (runtimes: EnvironmentState['runtimes']): EnvironmentState => ({
-  version: 1,
+  version: 2,
   brand: 'gol',
   theme: 'light',
+  viewport: 'fluid',
   grid: false,
   runtimes
 });
