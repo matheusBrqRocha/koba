@@ -479,7 +479,7 @@ Eventos de componente usam `ScenarioEventDetail`, que acrescenta ao ledger o `no
 uma vez ao primeiro componente de origem. O harness compartilhado em
 `tests/helpers/scenarioAdapterConformance.ts` fixa as mesmas expectativas de plano, locale,
 slots, IDs, foco, eventos e cleanup para WC, React e Angular. Os adapters WC e React já
-passam por esse contrato; Angular ainda precisa passar antes de qualquer rota pública ser
+passam por esse contrato, assim como o adapter Angular isolado. Nenhuma rota pública foi
 ativada. Todos os nós físicos recebem a classe normativa
 `koba-scenario-node--<kind>`; somente hosts de componentes recebem
 `data-koba-scenario-node`.
@@ -588,7 +588,50 @@ O lifecycle `reactScenarioLifecycle` é mutuamente exclusivo com o `RootComponen
 `scenarioExecution` estiver presente, somente o cenário é montado e o Single-SPA aguarda
 `application.ready`; sem essa prop, catálogo, playground e compare continuam no fluxo
 anterior. O root-config ainda não envia a prop e nenhuma rota ou activity pública foi
-ativada. O próximo checkpoint é o adapter Angular.
+ativada.
+
+### Adapter Angular (checkpoint inativo)
+
+O adapter em `packages/mfe-angular/src/scenarios` consome exclusivamente bindings
+`directive` do pacote `@gol-smiles/tangerina-angular` e da coleção `DIRECTIVES`. A resolução
+usa o selector estável publicado nos metadados do Angular por `reflectComponentType()`; ela
+não usa `Function.name`, porque nomes de classe são alterados no bundle minificado de
+produção. O nome declarativo é conferido pela convenção estável do wrapper gerado
+(`tgr-button` → `TgrButton`) e o selector identifica a classe física dentro de `DIRECTIVES`.
+
+Cada componente é criado com `createComponent()` sobre o host Tangerina explícito e o
+`EnvironmentInjector` de uma aplicação Angular isolada. O adapter anexa cada `hostView` ao
+`ApplicationRef`, aplica entradas somente por `ComponentRef.setInput()` e executa a detecção
+de mudanças. Sections, headings, textos e layouts continuam como DOM semântico nativo; os
+filhos de default e named slots são passados por `projectableNodes`, em ordem, sem
+`innerHTML` ou wrapper criado pelo Koba.
+
+Antes de anunciar prontidão, o renderer compara a árvore física com o plano inteiro. Ele
+exige root único, IDs únicos, pai e ordem diretos, atributo `slot` exato, host/tag/ref
+correspondentes e preservação dos atributos e IDREFs compilados. Um wrapper Angular que
+omita ou envolva a projeção, troque o host ou sobrescreva `aria-labelledby` e
+`aria-describedby` falha como `RENDERER_FAILURE`, sem publicar `ready`.
+
+Outputs declarados são assinados na instância real do wrapper. O adapter encaminha o
+`CustomEvent` original uma única vez, preservando `detail`, origem por `composedPath()` e o
+ledger comprometido. O settlement aguarda todos os `componentOnReady()` físicos e a
+barreira de frame; updates, supersession, recovery, fila reentrante e quiescência seguem o
+mesmo protocolo dos adapters WC e React.
+
+O foco profundo é recuperado por posição lógica somente quando o canvas ainda é dono do
+foco. Se o usuário focou um controle do shell, ele é preservado. Em viewport fixo, quando o
+documento do MFE está em iframe e `document.hasFocus()` é falso, o adapter não tenta retomar
+foco que pertence ao documento pai. Essa regra é comum aos três adapters.
+
+O lifecycle usa `createApplication()` sem montar `AppComponent`, cria um host dedicado ao
+cenário e aguarda `application.ready`. No unmount ou em falha de prontidão, cancela o
+adapter, desanexa e destrói todos os `ComponentRef`s, destrói o `ApplicationRef` e remove o
+host. O caminho anterior do MFE Angular permanece inalterado quando a custom prop
+`scenarioExecution` não existe.
+
+Este checkpoint continua inativo para QA: o root-config não envia `scenarioExecution`, não
+há rota ou activity pública nova e nenhum ambiente de produção é iniciado. O próximo
+checkpoint é o handoff visual no shell, com foco, estados e rotas acessíveis.
 
 Valide este checkpoint com comandos que já fazem parte do repositório:
 
@@ -596,16 +639,18 @@ Valide este checkpoint com comandos que já fazem parte do repositório:
 pnpm exec vitest run --project contract packages/contract/src/scenarios/__tests__/scenarioProtocol.test.ts
 pnpm exec vitest run --project mfe-wc packages/mfe-wc/src/__tests__/wcScenarioAdapter.test.ts
 pnpm exec vitest run --project mfe-react packages/mfe-react/src/__tests__/reactScenarioAdapter.test.tsx packages/mfe-react/src/__tests__/spaScenarioBoundary.test.tsx
+pnpm exec vitest run --project mfe-angular packages/mfe-angular/src/app/__tests__/angularScenarioAdapter.test.ts packages/mfe-angular/src/app/__tests__/angularScenarioLifecycle.test.ts packages/mfe-angular/src/app/__tests__/spaScenarioBoundary.test.ts
 pnpm exec vitest run --project mfe-wc
 pnpm exec vitest run --project mfe-react
+pnpm exec vitest run --project mfe-angular
 pnpm exec vitest run --project contract
 pnpm test
 pnpm build
 ```
 
-Os três primeiros comandos isolam contrato e adapters; os demais protegem os pacotes, o
-monorepo e os quatro builds. O adapter Angular e o handoff visual para QA entram nos
-próximos checkpoints e serão adicionados a esta seção antes das rotas serem ativadas.
+Os quatro primeiros comandos isolam contrato e adapters; os demais protegem os pacotes, o
+monorepo e os quatro builds. O handoff visual para QA entra no próximo checkpoint e será
+adicionado a esta seção antes das rotas serem ativadas.
 
 > [!note] Dois significados de profile
 > `ScenarioComponentProfile` descreve regras de integração/acessibilidade de um componente

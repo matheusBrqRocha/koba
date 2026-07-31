@@ -16,7 +16,8 @@ import {
 } from '../../../../tests/helpers/scenarioAdapterConformance';
 import {
   createScenarioAdapterRequest,
-  createScenarioAdapterSemanticRequest
+  createScenarioAdapterSemanticRequest,
+  emulateEmbeddedDocumentWithoutFocus
 } from '../../../../tests/helpers/scenarioAdapterFixture';
 import {
   createWcScenarioAdapter,
@@ -1245,11 +1246,12 @@ it('rejects mount during an unsettled update without cancelling it', async () =>
 });
 
 it.each([
-  ['restores the scenario focus', false],
-  ['keeps focus claimed by the shell', true]
-])(
+  ['restores the scenario focus', 'scenario'],
+  ['keeps focus claimed by the shell', 'shell'],
+  ['does not reclaim focus from the parent frame', 'parent']
+] as const)(
   'supersedes a request during WC recovery and %s',
-  async (_label, focusShell) => {
+  async (_label, focusOwner) => {
     const container = document.createElement('div');
     const shellControl = document.createElement('button');
     shellControl.textContent = 'Shell recovery control';
@@ -1291,7 +1293,7 @@ it.each([
         ) {
           return () => {
             supersedeRecovery = false;
-            if (focusShell) {
+            if (focusOwner === 'shell') {
               shellControl.focus();
             }
             requestTarget.dispatchEvent(
@@ -1308,6 +1310,10 @@ it.each([
       }
     );
 
+    const restoreEmbeddedFocus =
+      focusOwner === 'parent'
+        ? emulateEmbeddedDocumentWithoutFocus(document)
+        : () => undefined;
     try {
       const settled = waitForSettledRevision(eventTarget, 3);
       requestTarget.dispatchEvent(
@@ -1318,6 +1324,7 @@ it.each([
       await settled;
     } finally {
       readiness.mockRestore();
+      restoreEmbeddedFocus();
     }
 
     expect(application.getState()).toMatchObject({
@@ -1326,8 +1333,10 @@ it.each([
       committed: { environment: { locale: 'es' } }
     });
     expect(settledRevisions).toEqual([1, 3]);
-    if (focusShell) {
+    if (focusOwner === 'shell') {
       expect(document.activeElement).toBe(shellControl);
+    } else if (focusOwner === 'parent') {
+      expect(container.contains(document.activeElement)).toBe(false);
     } else {
       expect(
         document.activeElement instanceof HTMLElement

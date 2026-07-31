@@ -100,9 +100,9 @@ export const createScenarioAdapterSemanticRequest = (
   runtime: KobaRuntime,
   revision = 1
 ): ScenarioExecutionRequestDetail => {
-  const request = structuredClone(
-    createScenarioAdapterRequest(runtime, revision, 'pt-BR')
-  );
+  const request = JSON.parse(
+    JSON.stringify(createScenarioAdapterRequest(runtime, revision, 'pt-BR'))
+  ) as ScenarioExecutionRequestDetail;
   const card = findPlanNode(request.plan.root, 'review-card');
   const heading = findPlanNode(request.plan.root, 'review-heading');
   const copy = findPlanNode(request.plan.root, 'review-copy');
@@ -168,4 +168,38 @@ export const createScenarioAdapterSemanticRequest = (
     throw new Error('Expected verified semantic adapter fixture.');
   }
   return verification.request;
+};
+
+export const emulateEmbeddedDocumentWithoutFocus = (
+  ownerDocument: Document
+): (() => void) => {
+  const view = ownerDocument.defaultView;
+  if (!view) {
+    throw new TypeError('Expected a document with an owning window.');
+  }
+  const frameDescriptor = Object.getOwnPropertyDescriptor(view, 'frameElement');
+  const focusDescriptor = Object.getOwnPropertyDescriptor(
+    ownerDocument,
+    'hasFocus'
+  );
+  Object.defineProperty(view, 'frameElement', {
+    configurable: true,
+    value: ownerDocument.createElement('iframe')
+  });
+  Object.defineProperty(ownerDocument, 'hasFocus', {
+    configurable: true,
+    value: () => false
+  });
+  return () => {
+    if (frameDescriptor) {
+      Object.defineProperty(view, 'frameElement', frameDescriptor);
+    } else {
+      Reflect.deleteProperty(view, 'frameElement');
+    }
+    if (focusDescriptor) {
+      Object.defineProperty(ownerDocument, 'hasFocus', focusDescriptor);
+    } else {
+      Reflect.deleteProperty(ownerDocument, 'hasFocus');
+    }
+  };
 };

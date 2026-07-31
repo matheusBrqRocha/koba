@@ -717,11 +717,14 @@ prop.
 
 ### Angular
 
-Requires a `directive` binding and resolves `component.binding.name` from the generated
-`component.binding.collectionExport` (`DIRECTIVES` in v1). It uses Angular `createComponent`
-with the application environment injector and stable host elements, sets inputs through
-`ComponentRef.setInput`, attaches output subscriptions, and projects real child nodes. Views
-are attached and detached explicitly.
+Requires a `directive` binding and validates `component.binding.name` against the stable
+generated-name convention derived from `component.binding.selector` (`tgr-button` becomes
+`TgrButton`). It resolves the physical directive from
+`component.binding.collectionExport` (`DIRECTIVES` in v1) by public Angular selector
+metadata, never by minifiable `Function.name`. It uses Angular `createComponent` with the
+application environment injector and stable host elements, sets inputs through
+`ComponentRef.setInput`, attaches output subscriptions, and projects real child nodes.
+Views are attached and detached explicitly.
 
 Using `document.createElement()` for Angular DS hosts without a generated Angular
 `ComponentRef` is forbidden because it would only test WC.

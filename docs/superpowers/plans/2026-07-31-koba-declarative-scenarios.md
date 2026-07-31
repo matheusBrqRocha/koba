@@ -111,7 +111,8 @@ documentação de API concorrente ao Storybook.
 
 ## 8. Implementar adapter Angular real sem rota pública
 
-- resolver `binding.name` na collection `DIRECTIVES`;
+- validar `binding.name` pela convenção estável do selector e resolver o directive por
+  selector público na collection `DIRECTIVES`, sem depender de `Function.name` minificável;
 - criar o componente via `createComponent` e application environment injector;
 - usar `ComponentRef.setInput`, projectable nodes e subscriptions de outputs;
 - anexar/desanexar views e destruir tudo deterministicamente;

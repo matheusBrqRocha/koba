@@ -211,6 +211,9 @@ export const createReactScenarioAdapter = (
       return;
     }
     const document = container.ownerDocument;
+    if (document.defaultView?.frameElement && !document.hasFocus()) {
+      return;
+    }
     const active = document.activeElement;
     if (
       active === null ||
