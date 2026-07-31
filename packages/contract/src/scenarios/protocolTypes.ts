@@ -7,6 +7,7 @@ export const KOBA_SCENARIO_EXECUTION_REQUEST_EVENT =
   'koba:scenario-execution-request';
 export const KOBA_SCENARIO_READY_EVENT = 'koba:scenario-ready';
 export const KOBA_SCENARIO_SETTLED_EVENT = 'koba:scenario-settled';
+export const KOBA_SCENARIO_COMPONENT_EVENT = 'koba:scenario-event';
 
 export interface ScenarioExecutionContext {
   readonly sessionId: string;

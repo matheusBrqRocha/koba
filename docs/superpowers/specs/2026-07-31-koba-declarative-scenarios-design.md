@@ -101,6 +101,12 @@ WC, React, and Angular each own only:
 The adapters do not parse paths, validate authoring rules, decide layout semantics, or
 silently repair blocked plans.
 
+Successful sequential environment updates with the same plan fingerprint reconcile
+in-place. A superseded or failed revision that has already invoked component setters is a
+safety exception: its tree is treated as contaminated and discarded, then the winning or
+last committed request is rebuilt from the verified plan. Logical focus is restored only
+while focus ownership remains inside the scenario; focus moved to the shell is never stolen.
+
 ## 5. Schema v1
 
 Every definition is immutable and has:
@@ -299,7 +305,9 @@ existing string `buildSlotMarkup` path are not used for scenarios.
 The slot node itself creates no wrapper and no DOM ID. Every root child of a named slot
 receives the same `slot` attribute; default-slot children receive none. Multiple children
 keep their declared order. Reconciliation preserves both component hosts and focused
-slotted descendants across environment changes.
+slotted descendants across successful sequential environment changes. The contaminated-tree
+exception defined for runtime adapters may replace those physical nodes after a failed or
+superseded revision while restoring equivalent logical focus.
 
 This is necessary to preserve component identity, validate ID relationships, exercise
 interactive slotted content, and support future sample compositions.

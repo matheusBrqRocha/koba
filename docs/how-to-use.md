@@ -469,30 +469,98 @@ precisam avançar monotonicamente. Retry usa uma revisão nova, atualização co
 a última árvore comprometida, uma revisão mais nova invalida trabalho pendente anterior e
 `dispose` impede sinais ou eventos tardios.
 
-Eventos de componente usarão `ScenarioEventDetail`, que acrescenta ao ledger o `nodeId`,
+Eventos de componente usam `ScenarioEventDetail`, que acrescenta ao ledger o `nodeId`,
 `componentKey`, nome do evento e `detail` original. O contrato DOM exige
 `data-koba-scenario-node` no host físico para que um evento bubbling/composed seja atribuído
 uma vez ao primeiro componente de origem. O harness compartilhado em
 `tests/helpers/scenarioAdapterConformance.ts` fixa as mesmas expectativas de plano, locale,
-slots, IDs, foco, eventos e cleanup para WC, React e Angular; cada adapter ainda precisa
-passar por ele antes de qualquer rota pública ser ativada.
+slots, IDs, foco, eventos e cleanup para WC, React e Angular. O adapter WC já passa por esse
+contrato; React e Angular ainda precisam passar antes de qualquer rota pública ser ativada.
 
-Neste checkpoint não há ação nova para QA e nenhum ambiente de produção é iniciado. O Dev
-continua preparando o catálogo e o ambiente; os adapters permanecem inativos até seus
-checkpoints próprios.
+### Adapter Web Component (checkpoint inativo)
+
+O adapter em `packages/mfe-wc/src/scenarios` já transforma um plano `wc` verificado em
+Custom Elements reais do Tangerina. Ele não interpreta HTML livre e não escolhe componentes
+por convenção: usa exclusivamente o binding `custom-element` compilado e exige que o tag
+esteja registrado em `customElements`.
+
+Na montagem, o adapter:
+
+- constrói toda a árvore fora do DOM e só faz o commit depois de aplicar props, locale,
+  atributos, IDs e slots com sucesso;
+- projeta cada filho de slot como nó real, sem wrapper artificial;
+- materializa sections, headings e textos nativos, com `aria-labelledby` e hierarquia
+  calculada pelo compilador;
+- aplica `lang` ao root de conteúdo e a cada host de componente, além do locale efetivo;
+- marca somente hosts físicos com `data-koba-scenario-node`;
+- aguarda `componentOnReady()` de todos os hosts Tangerina e um frame de render antes de
+  emitir `koba:scenario-ready` e `koba:scenario-settled` correlacionados pelo ledger; em
+  documento oculto, uma barreira temporizada evita depender de `requestAnimationFrame`
+  suspenso e o timeout de falha permanece pausado até a aba voltar a ficar visível; em
+  documento visível, um fallback curto também evita travar em WebViews com frame throttled.
+
+Uma atualização válida de ambiente usa o evento
+`koba:scenario-execution-request`, atualiza locale, texto e props na árvore existente e
+preserva identidade de nó e foco. Brand, theme e locale ficam registrados no mesmo root
+estável. Requisições disparadas de forma reentrante por um setter são verificadas e copiadas
+antes de entrar na fila; o adapter nunca aguarda um microtask mantendo uma referência do
+emissor. A maior revisão válida para a mesma execução invalida o settlement pendente: a
+revisão substituída não emite `ready`, `settled` ou eventos de componente. Se a transação
+atual falhar, a requisição mais nova é tratada como retry. A árvore tocada por uma revisão
+substituída é considerada contaminada e descartada por inteiro; a revisão vencedora é
+reconstruída do plano verificado, sem herdar atributos, Shadow DOM ou efeitos laterais de
+setters anteriores.
+
+Os métodos públicos mantêm semântica explícita e independente de timing: `mount`, `update`
+e `retry` nunca são convertidos silenciosamente enquanto aguardam na fila. É o boundary do
+evento de execução que escolhe a operação compatível com o estado observado. No wrapper
+Single-SPA, `application.ready` só resolve quando toda a cadeia iniciada pelo mount estiver
+quiescente; se a revisão inicial for substituída durante hidratação ou por uma chamada
+reentrante, a promise aguarda a revisão válida mais nova, não apenas a primeira tentativa.
+Uma transição pública incompatível com o estado pendente é rejeitada sem cancelar a operação
+válida que já está em andamento.
+
+Falha de validação não toca no DOM. Antes de escrever qualquer prop, o adapter captura todas
+as propriedades gerenciadas. Se um setter ou a espera de render falhar, a árvore inteira é
+descartada e o último request comprometido é reconstruído, hidratado e verificado antes do
+erro tipado; assim efeitos laterais em atributos ou Shadow DOM não permanecem sob o ledger
+anterior. No instante da falha, se o foco ainda estiver em um controle dentro do Shadow DOM,
+o adapter captura sua posição lógica por `nodeId` e restaura o controle equivalente com
+`preventScroll` depois da hidratação. Se o usuário já moveu o foco para o shell ou para fora
+do canvas, nada é restaurado. O próximo evento com revisão maior tenta a execução novamente.
+`dispose` cancela a espera de render, remove listeners, árvore e fila pendente e impede
+sinais ou eventos tardios.
+
+Eventos declarados pelos componentes são publicados como `koba:scenario-event`. O adapter
+usa `composedPath()` para atribuir o evento uma única vez ao primeiro host de cenário que o
+originou, mesmo quando ele atravessa Shadow DOM ou outro componente do cenário. O `detail`
+original é preservado e acompanhado do ledger, `nodeId`, `componentKey` e nome do evento.
+O envelope desses metadados é congelado antes do dispatch para que um consumidor não altere
+a evidência observada pelos demais. Durante mount, update, retry ou estado failed, eventos
+de componente são ignorados; somente uma árvore `active` cujo ledger coincide exatamente
+com o request comprometido pode produzir evidência.
+
+O lifecycle Single-SPA do MFE WC aceita `scenarioExecution` como custom prop, mas essa
+entrada ainda não é fornecida pelo root-config: não existe rota pública nem ação nova para
+QA neste checkpoint. O fluxo de catálogo anterior continua sendo o padrão. O Dev não deve
+ligar o adapter manualmente para uma homologação; essa ativação será feita pelo shell depois
+que os adapters React e Angular e o handoff visual estiverem concluídos. Nenhum ambiente de
+produção é iniciado por este processo.
 
 Valide este checkpoint com comandos que já fazem parte do repositório:
 
 ```bash
 pnpm exec vitest run --project contract packages/contract/src/scenarios/__tests__/scenarioProtocol.test.ts
+pnpm exec vitest run --project mfe-wc packages/mfe-wc/src/__tests__/wcScenarioAdapter.test.ts
+pnpm exec vitest run --project mfe-wc
 pnpm exec vitest run --project contract
 pnpm test
 pnpm build
 ```
 
-O primeiro comando isola o contrato; os demais protegem o monorepo e os quatro builds. Os
-adapters nativos e o handoff visual para QA entram nos próximos checkpoints e serão
-adicionados a esta seção antes das rotas serem ativadas.
+Os dois primeiros comandos isolam contrato e adapter; os demais protegem o pacote, o
+monorepo e os quatro builds. Os adapters React e Angular e o handoff visual para QA entram
+nos próximos checkpoints e serão adicionados a esta seção antes das rotas serem ativadas.
 
 > [!note] Dois significados de profile
 > `ScenarioComponentProfile` descreve regras de integração/acessibilidade de um componente

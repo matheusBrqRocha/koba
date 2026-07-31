@@ -393,7 +393,7 @@ const isPlanNode = (
       return false;
     }
     derivedDomIds.forEach((domId) => context.domIds.add(domId));
-    return value.children.every((child) =>
+    return (value.children as unknown[]).every((child) =>
       isPlanNode(child, runtime, depth + 1, context)
     );
   }
@@ -473,7 +473,9 @@ const isPlanNode = (
     return false;
   }
   context.componentInstances += 1;
-  context.componentKeys.add(value.component.key as string);
+  context.componentKeys.add(
+    (value.component as { readonly key: string }).key
+  );
   context.idReferences.push(
     ...Object.values(value.attributes).flatMap((reference) =>
       (reference as string).split(/\s+/).filter(Boolean)

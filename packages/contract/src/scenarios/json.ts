@@ -237,12 +237,13 @@ const serializeCanonicalScenarioJson = (value: ScenarioJsonValue): string => {
     return `[${value.map(serializeCanonicalScenarioJson).join(',')}]`;
   }
   if (typeof value === 'object' && value !== null) {
+    const record = value as { readonly [key: string]: ScenarioJsonValue };
     const fields = Object.keys(value)
       .sort(compareUnicodeCodePoints)
       .map(
         (key) =>
-          `${JSON.stringify(key)}:${serializeCanonicalScenarioJson(value[key])}`
-    );
+          `${JSON.stringify(key)}:${serializeCanonicalScenarioJson(record[key])}`
+      );
     return `{${fields.join(',')}}`;
   }
   const serialized = JSON.stringify(value);

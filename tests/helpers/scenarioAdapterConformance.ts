@@ -21,8 +21,11 @@ export interface ScenarioAdapterConformanceDriver {
   dispose(): Promise<void> | void;
   element(nodeId: string): HTMLElement | null;
   readComponentProp(nodeId: string, prop: string): unknown;
+  readRootLang(): string | null;
+  readHostLang(nodeId: string): string | null;
   focus(nodeId: string): void;
   activeNodeId(): string | null;
+  activeElementIdentity(): Element | null;
   dispatchDeclaredEvent(
     nodeId: string,
     event: string,
@@ -72,6 +75,17 @@ const expectCommittedTree = (
   request: ScenarioExecutionRequestDetail
 ): void => {
   const nodes = flattenNodes(request.plan.root);
+  expect(driver.readRootLang()).toBe(request.environment.locale);
+  const contentRoot = driver.element(request.plan.root.id);
+  expect(contentRoot?.dataset.kobaScenarioBrand).toBe(
+    request.environment.brand
+  );
+  expect(contentRoot?.dataset.kobaScenarioTheme).toBe(
+    request.environment.theme
+  );
+  expect(contentRoot?.dataset.kobaScenarioLocale).toBe(
+    request.environment.locale
+  );
   expect(
     driver.container.querySelectorAll('[data-koba-scenario-node]')
   ).toHaveLength(nodes.filter((node) => node.kind === 'component').length);
@@ -93,13 +107,53 @@ const expectCommittedTree = (
     const element = driver.element(node.id);
     expect(element, `missing node ${node.id}`).not.toBeNull();
     expect(element?.id).toBe(node.domId);
+    if (node.kind === 'section') {
+      const titleId = `${node.domId}--title`;
+      const descriptionId = `${node.domId}--description`;
+      const title = driver.container.ownerDocument.getElementById(titleId);
+      expect(element?.tagName).toBe('SECTION');
+      expect(element?.getAttribute('aria-labelledby')).toBe(titleId);
+      expect(title?.tagName).toBe(`H${node.headingLevel}`);
+      expect(title?.parentElement).toBe(element);
+      expect(title?.textContent).toBe(node.title[request.environment.locale]);
+      if (node.description) {
+        const description = driver.container.ownerDocument.getElementById(
+          descriptionId
+        );
+        expect(description?.tagName).toBe('P');
+        expect(description?.parentElement).toBe(element);
+        expect(description?.textContent).toBe(
+          node.description[request.environment.locale]
+        );
+      } else {
+        expect(
+          driver.container.ownerDocument.getElementById(descriptionId)
+        ).toBeNull();
+      }
+    } else if (node.kind === 'heading') {
+      expect(element?.tagName).toBe(`H${node.headingLevel}`);
+      expect(element?.textContent).toBe(node.text[request.environment.locale]);
+    } else if (node.kind === 'text') {
+      expect(element?.tagName).toBe(node.as.toUpperCase());
+      expect(element?.textContent).toBe(node.text[request.environment.locale]);
+    }
     if (node.kind !== 'component') {
       return;
     }
     expect(element?.dataset.kobaScenarioNode).toBe(node.id);
+    expect(driver.readHostLang(node.id)).toBe(request.environment.locale);
     Object.entries(node.props).forEach(([name, value]) => {
       expect(driver.readComponentProp(node.id, name)).toEqual(value);
     });
+    if (node.component.localeBinding === 'string-code') {
+      expect(driver.readComponentProp(node.id, 'locale')).toBe(
+        request.environment.locale
+      );
+    } else if (node.component.localeBinding === 'date-fns-object') {
+      expect(
+        (driver.readComponentProp(node.id, 'locale') as { code?: string })?.code
+      ).toBe(request.environment.locale);
+    }
     Object.entries(node.attributes).forEach(([name, value]) => {
       expect(element?.getAttribute(name)).toBe(value);
       value.split(/\s+/).forEach((reference) => {
@@ -167,12 +221,15 @@ export const defineScenarioAdapterConformance = (
       await driver.mount(initial);
       const focusedElement = driver.element(options.focusNodeId);
       driver.focus(options.focusNodeId);
+      const focusedIdentity = driver.activeElementIdentity();
       expect(driver.activeNodeId()).toBe(options.focusNodeId);
+      expect(focusedIdentity).not.toBeNull();
 
       await driver.update(update);
 
       expect(driver.element(options.focusNodeId)).toBe(focusedElement);
       expect(driver.activeNodeId()).toBe(options.focusNodeId);
+      expect(driver.activeElementIdentity()).toBe(focusedIdentity);
       expectCommittedTree(driver, update);
       options.localizedProps.forEach(({ nodeId, prop }) => {
         const node = findNode(update.plan.root, nodeId);
@@ -207,6 +264,7 @@ export const defineScenarioAdapterConformance = (
         event: event.event,
         detail: { clicked: true }
       });
+      expect(Object.isFrozen(driver.eventRecords[0])).toBe(true);
       expect(
         matchesScenarioExecutionLedger(
           driver.eventRecords[0],
