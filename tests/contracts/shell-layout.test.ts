@@ -30,6 +30,17 @@ describe('layout Single-SPA do shell (index.html)', () => {
     expect(layoutTemplate.content.querySelector('single-spa-router')).not.toBeNull();
   });
 
+  it('oferece um atalho de teclado para o conteúdo principal', () => {
+    const skipLink = document.querySelector<HTMLAnchorElement>('.koba-skip-link');
+    const main = layoutTemplate.content.querySelector<HTMLElement>('main');
+
+    expect(skipLink?.textContent?.trim()).toBe('Pular para o conteúdo');
+    expect(skipLink?.getAttribute('href')).toBe('#koba-main-content');
+    expect(document.body.firstElementChild).toBe(skipLink);
+    expect(main?.id).toBe('koba-main-content');
+    expect(main?.tabIndex).toBe(-1);
+  });
+
   it('a rota /react monta exatamente o MFE @koba/mfe-react com o catálogo', () => {
     const applications = queryRoute('react').querySelectorAll('application');
     expect(applications).toHaveLength(1);
@@ -44,20 +55,40 @@ describe('layout Single-SPA do shell (index.html)', () => {
     expect(applications[0].getAttribute('props')).toBe('catalog');
   });
 
-  it('a rota /compare monta os dois MFEs lado a lado com catalog + isCompare', () => {
+  it('a rota /wc monta somente o MFE Web Component puro com o catálogo', () => {
+    const applications = queryRoute('wc').querySelectorAll('application');
+
+    expect(applications).toHaveLength(1);
+    expect(applications[0].getAttribute('name')).toBe('@koba/mfe-wc');
+    expect(applications[0].getAttribute('props')).toBe('catalog');
+  });
+
+  it('a rota /wc oferece lista, detalhe, estágio e painel controlados pelo shell', () => {
+    const wcRoute = queryRoute('wc');
+
+    ['koba-wc-list', 'koba-wc-detail', 'koba-wc-heading', 'koba-wc-stage', 'koba-wc-panel'].forEach(
+      (id) => {
+        expect(wcRoute.querySelector(`#${id}`), `#${id} ausente`).not.toBeNull();
+      }
+    );
+    expect(wcRoute.querySelector('#koba-wc-detail')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('a rota /compare monta WC, React e Angular com catalog + isCompare', () => {
     const applications = Array.from(queryRoute('compare').querySelectorAll('application'));
     const names = applications.map((application) => application.getAttribute('name'));
 
-    expect(names).toEqual(['@koba/mfe-react', '@koba/mfe-angular']);
+    expect(names).toEqual(['@koba/mfe-wc', '@koba/mfe-react', '@koba/mfe-angular']);
     applications.forEach((application) => {
       expect(application.getAttribute('props')).toBe('catalog,isCompare');
     });
   });
 
-  it('o pane React vem antes do pane Angular na comparação', () => {
+  it('o pane WC vem antes dos panes React e Angular na comparação', () => {
     const panes = Array.from(queryRoute('compare').querySelectorAll('.koba-compare__pane'));
-    expect(panes[0].className).toContain('koba-compare__pane--react');
-    expect(panes[1].className).toContain('koba-compare__pane--angular');
+    expect(panes[0].className).toContain('koba-compare__pane--wc');
+    expect(panes[1].className).toContain('koba-compare__pane--react');
+    expect(panes[2].className).toContain('koba-compare__pane--angular');
   });
 
   it('a rota /compare contém todos os containers que compareScreen manipula', () => {
@@ -66,6 +97,13 @@ describe('layout Single-SPA do shell (index.html)', () => {
       expect(compareRoute.querySelector(`#${id}`), `#${id} ausente`).not.toBeNull();
     });
     expect(compareRoute.querySelector('#koba-compare-detail')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('a rota /inventory oferece um container próprio sem montar MFE', () => {
+    const inventoryRoute = queryRoute('inventory');
+
+    expect(inventoryRoute.querySelector('#koba-inventory')).not.toBeNull();
+    expect(inventoryRoute.querySelectorAll('application')).toHaveLength(0);
   });
 
   it('possui rota default (welcome) fora dos MFEs', () => {
@@ -83,11 +121,13 @@ describe('layout Single-SPA do shell (index.html)', () => {
     expect(angularCard?.getAttribute('href')).toBe('/angular');
   });
 
-  it('a navegação do header cobre react, angular e compare com data-koba-nav', () => {
-    const navLinks = Array.from(document.querySelectorAll('.koba-header__nav a[data-koba-route]'));
+  it('a navegação do header cobre wc, react, angular, compare e inventory com data-koba-nav', () => {
+    const nav = document.querySelector('.koba-header__nav')!;
+    const navLinks = Array.from(nav.querySelectorAll('a[data-koba-route]'));
     const routes = navLinks.map((link) => link.getAttribute('data-koba-route'));
 
-    expect(routes).toEqual(['react', 'angular', 'compare']);
+    expect(nav.getAttribute('aria-label')).toBe('Navegação principal');
+    expect(routes).toEqual(['wc', 'react', 'angular', 'compare', 'inventory']);
     navLinks.forEach((link) => {
       expect(link.hasAttribute('data-koba-nav')).toBe(true);
       expect(link.getAttribute('href')).toBe(`/${link.getAttribute('data-koba-route')}`);

@@ -77,4 +77,40 @@ describe('GenericStageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('tgr-inexistente');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('não está nas DIRECTIVES');
   });
+
+  it('respeita indisponibilidade Angular declarada no manifesto', () => {
+    const fixture = createFixture(
+      {
+        ...COMPONENT,
+        runtimes: {
+          wc: {
+            available: true,
+            packageName: '@gol-smiles/tangerina-web-core',
+            kind: 'custom-element',
+            name: COMPONENT.tag
+          },
+          react: {
+            available: true,
+            packageName: '@gol-smiles/tangerina-react',
+            kind: 'named-export',
+            name: COMPONENT.reactExport
+          },
+          angular: {
+            available: false,
+            packageName: '@gol-smiles/tangerina-angular',
+            kind: 'directive',
+            name: COMPONENT.reactExport,
+            reason: 'Selector ausente'
+          }
+        }
+      },
+      {},
+      {}
+    );
+
+    expect(fixture.debugElement.query(By.directive(FakeTgrButtonIcon))).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'não está nas DIRECTIVES'
+    );
+  });
 });

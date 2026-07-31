@@ -1,6 +1,12 @@
 import type { CatalogComponent, ControlSpec, SlotSpec } from '../catalog/types';
 import type { CompareState, CompareStateChange } from './types';
 
+export interface ComparePanelOptions {
+  readonly open?: boolean;
+  readonly title?: string;
+  readonly hint?: string;
+}
+
 const escapeAttr = (value: string): string => value.replace(/"/g, '&quot;');
 
 const buildControlMarkup = (prop: ControlSpec, value: unknown): string => {
@@ -62,7 +68,8 @@ export const renderComparePanel = (
   container: HTMLElement,
   component: CatalogComponent,
   initialState: CompareState,
-  onChange: CompareStateChange
+  onChange: CompareStateChange,
+  options: ComparePanelOptions = {}
 ): void => {
   const state: CompareState = {
     componentKey: component.key,
@@ -70,11 +77,23 @@ export const renderComparePanel = (
     slots: { ...initialState.slots }
   };
 
+  const controlCount = component.props.length + component.slots.length;
+
   container.innerHTML = `
-    <h3 class="koba-compare-panel__title">Propriedades</h3>
-    <p class="koba-compare-panel__hint">Os dois lados recebem exatamente os mesmos valores — qualquer diferença é bug de wrapper.</p>
-    ${component.props.map((prop) => buildControlMarkup(prop, state.props[prop.name])).join('')}
-    ${component.slots.map((slot) => buildSlotMarkup(slot, state.slots[slot.name] ?? '')).join('')}`;
+    <details class="koba-compare-panel__disclosure" ${options.open ? 'open' : ''}>
+      <summary class="koba-compare-panel__summary">
+        <span class="koba-compare-panel__summary-label">
+          <span class="koba-compare-panel__title">${options.title ?? 'Propriedades'}</span>
+          <span class="koba-compare-panel__count">${controlCount}</span>
+        </span>
+        <span class="koba-compare-panel__chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="koba-compare-panel__body">
+        <p class="koba-compare-panel__hint">${options.hint ?? 'Os três consumidores recebem exatamente os mesmos valores; o Web Component puro é o baseline dos wrappers.'}</p>
+        ${component.props.map((prop) => buildControlMarkup(prop, state.props[prop.name])).join('')}
+        ${component.slots.map((slot) => buildSlotMarkup(slot, state.slots[slot.name] ?? '')).join('')}
+      </div>
+    </details>`;
 
   const emit = (): void =>
     onChange({ componentKey: state.componentKey, props: { ...state.props }, slots: { ...state.slots } });

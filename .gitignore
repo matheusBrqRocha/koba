@@ -4,5 +4,12 @@ dist/
 .DS_Store
 .vite/
 .superpowers/
+.pnpm-store/
+.koba/
+test-results/
+playwright-report/
+blob-report/
 
 packages/root-config/public/ds-status.json
+packages/root-config/public/ds-source.json
+packages/root-config/public/koba-manifest.json

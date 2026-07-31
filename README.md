@@ -1,18 +1,48 @@
 # Koba
 
-Orquestrador Single-SPA para validação dos componentes do Design System Tangerina (`tangerina-web-core`) rodando nativamente em micro-frontends React e Angular.
+Orquestrador Single-SPA para validação dos componentes do Design System Tangerina
+(`tangerina-web-core`) como Web Components puros e por meio dos wrappers React e Angular.
+
+O Koba é uma bancada de integração: testa execução, estado, slots e eventos entre runtimes. A
+documentação canônica de componentes, variantes e APIs continua pertencendo ao Storybook.
+Na rota `/compare/:componentKey`, o Web Component puro é exibido primeiro como baseline dos
+consumidores React e Angular; os três recebem o mesmo estado a partir de um único painel.
 
 ## Arquitetura
 
-| Pacote              | Porta | Descrição                                                            |
-| ------------------- | ----- | -------------------------------------------------------------------- |
-| `@koba/root-config` | 9000  | Root config Single-SPA (shell, nav, import maps, CSS global do DS)   |
-| `@koba/mfe-react`   | 9101  | Micro-frontend React 18 consumindo `@gol-smiles/tangerina-react`     |
-| `@koba/mfe-angular` | 9102  | Micro-frontend Angular 20 consumindo `@gol-smiles/tangerina-angular` |
+| Pacote              | Porta | Descrição                                                               |
+| ------------------- | ----- | ----------------------------------------------------------------------- |
+| `@koba/root-config` | 9000  | Root config Single-SPA (shell, nav, import maps, CSS global do DS)      |
+| `@koba/mfe-react`   | 9101  | Micro-frontend React 18 consumindo `@gol-smiles/tangerina-react`        |
+| `@koba/mfe-angular` | 9102  | Micro-frontend Angular 20 consumindo `@gol-smiles/tangerina-angular`    |
+| `@koba/mfe-wc`      | 9103  | Runtime TypeScript/DOM consumindo os Web Components do Tangerina direto |
 
-Os wrappers do DS são consumidos via protocolo `link:` apontando para o checkout local de `../tangerina-web-core`. Módulos nativos ESM com import maps (sem SystemJS).
+No desenvolvimento, o DS pode vir do checkout local ou de um profile publicado com cinco
+pacotes versionados em conjunto. O Koba resolve a origem antes de iniciar os runtimes e usa
+aliases explícitos para impedir mistura entre gerações. Módulos nativos ESM com import maps
+(sem SystemJS).
 
-## Pré-requisito
+O catálogo é uma projeção de `/koba-manifest.json`, documento versionado que identifica a
+origem, os cinco pacotes e a disponibilidade real de cada componente em WC, React e Angular.
+O JSON Schema está em `config/schemas/koba-manifest.schema.json`. Cards e páginas consomem
+essa disponibilidade para nomear runtimes ausentes e não exibem instrumentos de evento para
+bindings que não podem executar.
+
+## Como usar
+
+O fluxo completo para Dev e QA, incluindo profiles, tarballs, troca transacional, build
+somente leitura e solução de problemas, está em
+[docs/how-to-use.md](docs/how-to-use.md).
+
+Comandos principais:
+
+```bash
+pnpm dev                         # origem local e troca de profile pela interface
+pnpm build                       # build somente leitura com a origem local
+pnpm build --profile <profile>   # build somente leitura com origem publicada
+```
+
+## Pré-requisito da origem local
 
 O `tangerina-web-core` precisa estar buildado com componentes (a `main` atual não possui nenhum). Faça checkout de uma branch com componentes e rode:
 
@@ -28,20 +58,25 @@ Observação: o build de types do wrapper React (`tsup --dts`) falha por um conf
 pnpm install
 pnpm dev            # shell em http://localhost:9000
 pnpm test           # suíte de testes unitários e de contrato
+pnpm test:a11y      # Chromium + axe nas jornadas críticas
 pnpm test:watch     # testes em modo watch
-pnpm build
-pnpm serve:prod     # build de produção em http://localhost:9000
+pnpm build          # checkout local
+pnpm build --profile <profile>
+pnpm serve:prod     # serve o build localmente em http://localhost:9000
 ```
 
 ## Testes
 
-Vitest multi-projeto na raiz, com quatro projetos:
+Vitest multi-projeto na raiz, com cinco projetos:
 
-| Projeto       | Escopo                                                                                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `root-config` | Estado da comparação (parse/serialize/debounce da URL), painel de propriedades, sincronização da tela `/compare`, invariantes do catálogo                                       |
-| `mfe-react`   | Hooks e componentes React (Testing Library) com o wrapper `TgrButton` mockado                                                                                                   |
-| `mfe-angular` | Serviços com signals, roteamento interno e `CompareStageComponent` renderizando o wrapper real via TestBed (Analog)                                                             |
-| `contracts`   | Paridade do `parseCompareState` entre shell/React/Angular, layout do `index.html` (cada rota monta o MFE correto com as props corretas) e isolamento dos wrappers por framework |
+| Projeto       | Escopo                                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `root-config` | Estado por URL, painéis de propriedades e sincronização das telas `/compare`, `/wc` e `/inventory`                            |
+| `mfe-wc`      | Criação direta da tag, propriedades DOM, slots, Custom Events, Event Inspector e ciclo de vida da runtime pura                |
+| `mfe-react`   | Hooks e componentes React (Testing Library) com o wrapper `TgrButton` mockado                                                  |
+| `mfe-angular` | Serviços com signals, roteamento interno e `CompareStageComponent` renderizando o wrapper real via TestBed (Analog)            |
+| `contracts`   | Layout Single-SPA, import maps, isolamento por runtime, manifesto normalizado, catálogo e contratos compartilhados             |
 
-Os testes de contrato garantem que cada micro-frontend consome apenas o wrapper do seu framework e que o shell aponta cada rota para a application certa.
+Os testes de contrato garantem que cada micro-frontend consome somente sua integração prevista e
+que o shell aponta cada rota para a application correta. A suíte Playwright/axe cobre o inventário
+e a runtime Web Component em desktop, mobile e navegação assistiva.

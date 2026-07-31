@@ -2,11 +2,15 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, searchForWorkspaceRoot } from 'vite';
 import vitePluginSingleSpa from 'vite-plugin-single-spa';
-import { resolveDsRoot } from '../../vite-plugins/ds-root.mjs';
+import {
+  resolveDsGeneration,
+  toViteDsConfig
+} from '../../vite-plugins/ds-generation.mjs';
 import { serveCatalog } from '../../vite-plugins/serve-catalog.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const designSystemRoot = resolveDsRoot(resolve(HERE, '../..'));
+const generation = resolveDsGeneration(resolve(HERE, '../..'));
+const designSystem = toViteDsConfig(generation);
 
 export default defineConfig({
   plugins: [
@@ -19,13 +23,18 @@ export default defineConfig({
         build: 'src/importMap.json'
       }
     }),
-    serveCatalog({ dsRoot: designSystemRoot })
+    serveCatalog({
+      ...designSystem.catalog
+    })
   ],
+  resolve: {
+    alias: designSystem.aliases
+  },
   server: {
     port: 9000,
     strictPort: true,
     fs: {
-      allow: [searchForWorkspaceRoot(process.cwd()), designSystemRoot]
+      allow: [searchForWorkspaceRoot(process.cwd()), ...designSystem.allow]
     }
   }
 });

@@ -1,9 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { CatalogComponent } from '../types/catalog.types';
-import type { CompareState, EventCounter, EventLogEntry } from '../types/compare.types';
+import type { CompareState, EventInspectorState, EventLogEntry } from '../types/compare.types';
 import { CompareStateService } from '../services/compare-state.service';
-import { defaultCompareState, parseCompareState } from '@koba/contract';
-import { accumulateEvent } from '../utils/event-counters';
+import {
+  defaultCompareState,
+  emptyInspectorState,
+  isRuntimeAvailable,
+  parseCompareState,
+  recordEvent
+} from '@koba/contract';
 import { EventLogComponent } from './event-log.component';
 import { GenericStageComponent } from './generic-stage.component';
 
@@ -26,7 +31,9 @@ import { GenericStageComponent } from './generic-stage.component';
           (eventFired)="onEvent($event)"
         ></koba-generic-stage>
       </div>
-      <koba-event-log [counters]="counters()"></koba-event-log>
+      @if (runtimeAvailable()) {
+        <koba-event-log [state]="inspector()" (clear)="onClear()"></koba-event-log>
+      }
     </div>
   `,
   styles: `
@@ -41,6 +48,7 @@ import { GenericStageComponent } from './generic-stage.component';
       display: flex;
       align-items: center;
       gap: 8px;
+      min-height: 44px;
     }
 
     .koba-angular-compare__dot {
@@ -59,7 +67,7 @@ import { GenericStageComponent } from './generic-stage.component';
     .koba-angular-compare__package {
       font-family: ui-monospace, 'SF Mono', monospace;
       font-size: 11px;
-      color: #8a8a94;
+      color: #686872;
     }
 
     .koba-angular-compare__stage {
@@ -79,10 +87,13 @@ import { GenericStageComponent } from './generic-stage.component';
 })
 export class CompareStageComponent {
   readonly component = input.required<CatalogComponent>();
+  protected readonly runtimeAvailable = computed(() =>
+    isRuntimeAvailable(this.component(), 'angular')
+  );
 
   private readonly compareStateService = inject(CompareStateService);
-  private readonly countersSignal = signal<EventCounter[]>([]);
-  protected readonly counters = this.countersSignal.asReadonly();
+  private readonly inspectorSignal = signal<EventInspectorState>(emptyInspectorState());
+  protected readonly inspector = this.inspectorSignal.asReadonly();
 
   private readonly fallbackState = computed<CompareState>(() => defaultCompareState(this.component()));
 
@@ -97,11 +108,15 @@ export class CompareStageComponent {
   constructor() {
     effect(() => {
       this.component();
-      untracked(() => this.countersSignal.set([]));
+      untracked(() => this.inspectorSignal.set(emptyInspectorState()));
     });
   }
 
   protected onEvent(entry: EventLogEntry): void {
-    this.countersSignal.update((current) => accumulateEvent(current, entry));
+    this.inspectorSignal.update((current) => recordEvent(current, entry, Date.now()));
+  }
+
+  protected onClear(): void {
+    this.inspectorSignal.set(emptyInspectorState());
   }
 }

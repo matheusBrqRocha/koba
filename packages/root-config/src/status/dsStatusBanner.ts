@@ -62,7 +62,12 @@ const paintBanner = (report: DsStatusReport): void => {
     banner = document.createElement('aside');
     banner.id = BANNER_ID;
     banner.setAttribute('aria-live', 'polite');
-    document.body.prepend(banner);
+    const skipLink = document.querySelector('.koba-skip-link');
+    if (skipLink) {
+      skipLink.insertAdjacentElement('afterend', banner);
+    } else {
+      document.body.prepend(banner);
+    }
   }
 
   banner.className = `koba-ds-status koba-ds-status--${severity}`;

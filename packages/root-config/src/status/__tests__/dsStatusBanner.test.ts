@@ -47,6 +47,18 @@ describe('mountDsStatusBanner', () => {
     expect(banner?.textContent).toContain('build atualizado');
   });
 
+  it('mantém o skip link como primeiro controle mesmo após montar a faixa', async () => {
+    document.body.innerHTML = `
+      <a class="koba-skip-link" href="#koba-main-content">Pular para o conteúdo</a>
+      <header></header>`;
+    mockFetch(buildReport({ infos: ['4 componentes disponíveis'] }));
+
+    await mountDsStatusBanner();
+
+    expect(document.body.firstElementChild?.classList.contains('koba-skip-link')).toBe(true);
+    expect(document.querySelector('.koba-skip-link')?.nextElementSibling).toBe(queryBanner());
+  });
+
   it('renderiza severidade "error" e lista as divergências', async () => {
     mockFetch(
       buildReport({

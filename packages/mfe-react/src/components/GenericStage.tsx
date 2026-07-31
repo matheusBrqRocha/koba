@@ -1,7 +1,7 @@
 import { createElement, useLayoutEffect, useRef } from 'react';
 import type { ComponentType } from 'react';
 import * as TangerinaReact from '@gol-smiles/tangerina-react';
-import { buildSlotMarkup } from '@koba/contract';
+import { buildSlotMarkup, isRuntimeAvailable } from '@koba/contract';
 import type { CatalogComponent } from '../types/catalog.types';
 
 interface GenericStageProps {
@@ -16,6 +16,7 @@ const WRAPPER_EXPORTS = TangerinaReact as unknown as Record<string, ComponentTyp
 export const GenericStage = ({ component, props, slots, onEvent }: GenericStageProps) => {
   const hostRef = useRef<HTMLElement | null>(null);
   const Cmp = WRAPPER_EXPORTS[component.reactExport];
+  const declaredAvailable = isRuntimeAvailable(component, 'react');
 
   useLayoutEffect(() => {
     if (hostRef.current) {
@@ -23,11 +24,11 @@ export const GenericStage = ({ component, props, slots, onEvent }: GenericStageP
     }
   }, [component, slots]);
 
-  if (!Cmp) {
+  if (!declaredAvailable || !Cmp) {
     return (
-      <p className="koba-react-stage__missing">
+      <p className="koba-react-stage__missing" role="status">
         <code>{component.reactExport}</code> não é exportado por <code>@gol-smiles/tangerina-react</code> nesta
-        branch do DS.
+        origem do DS.
       </p>
     );
   }

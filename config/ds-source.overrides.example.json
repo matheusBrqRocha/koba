@@ -1,0 +1,11 @@
+{
+  "$schema": "./schemas/ds-source-overrides.schema.json",
+  "schemaVersion": 1,
+  "tarballs": {
+    "web-core-alpha-4": "/caminho/local/tangerina-web-core-0.1.0-alpha.4.tgz",
+    "react-alpha-4": "/caminho/local/tangerina-react-0.0.2-alpha.4.tgz",
+    "angular-alpha-4": "/caminho/local/tangerina-angular-0.0.2-alpha.4.tgz",
+    "fonts-alpha-1": "/caminho/local/tangerina-fonts-0.0.1-alpha.1.tgz",
+    "tokens-alpha-2": "/caminho/local/tangerina-token-0.0.1-alpha.2.tgz"
+  }
+}

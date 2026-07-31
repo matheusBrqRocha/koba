@@ -105,4 +105,38 @@ describe('CompareStageComponent', () => {
     const buttonIcon = queryButtonIcon(fixture);
     expect(buttonIcon.label).toBe('Ação');
   });
+
+  it('não anuncia um inspetor sem eventos quando o wrapper está indisponível', () => {
+    const fixture = TestBed.createComponent(CompareStageComponent);
+    fixture.componentRef.setInput('component', {
+      ...COMPONENT,
+      runtimes: {
+        wc: {
+          available: true,
+          packageName: '@gol-smiles/tangerina-web-core',
+          kind: 'custom-element',
+          name: COMPONENT.tag
+        },
+        react: {
+          available: true,
+          packageName: '@gol-smiles/tangerina-react',
+          kind: 'named-export',
+          name: COMPONENT.reactExport
+        },
+        angular: {
+          available: false,
+          packageName: '@gol-smiles/tangerina-angular',
+          kind: 'directive',
+          name: COMPONENT.reactExport,
+          reason: 'Directive ausente'
+        }
+      }
+    });
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('não está nas DIRECTIVES');
+    expect(element.textContent).not.toContain('Nenhum evento disparado ainda');
+    expect(element.querySelector('[data-event-inspector]')).toBeNull();
+  });
 });

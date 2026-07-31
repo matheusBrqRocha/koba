@@ -6,6 +6,7 @@ const readSource = (relativePath: string): string =>
   readFileSync(resolve(__dirname, '../../packages', relativePath), 'utf-8');
 
 const REACT_STYLES = readSource('mfe-react/src/styles/mfe-react.css');
+const WC_STYLES = readSource('mfe-wc/src/styles/mfe-wc.css');
 const ANGULAR_PLAYGROUND = readSource('mfe-angular/src/app/pages/generic-playground.component.ts');
 const ANGULAR_COMPARE = readSource('mfe-angular/src/app/components/compare-stage.component.ts');
 
@@ -67,5 +68,17 @@ describe('paridade de estilo dos stages entre React e Angular', () => {
     expect(REACT_STYLES).not.toContain('--container');
     expect(ANGULAR_PLAYGROUND).not.toContain('--container');
     expect(ANGULAR_COMPARE).not.toContain('--container');
+  });
+
+  it('alinha a altura mínima dos cabeçalhos na comparação tripla', () => {
+    const headers = [
+      extractRuleBody(WC_STYLES, '.koba-wc-compare__header'),
+      extractRuleBody(REACT_STYLES, '.koba-react-compare__header'),
+      extractRuleBody(ANGULAR_COMPARE, '.koba-angular-compare__header')
+    ].map(normalizeDeclarations);
+
+    headers.forEach((header) => {
+      expect(header).toContain('min-height: 44px');
+    });
   });
 });

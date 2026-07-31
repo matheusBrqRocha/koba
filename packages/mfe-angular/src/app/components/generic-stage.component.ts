@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import type { ComponentRef, OnDestroy } from '@angular/core';
 import { DIRECTIVES } from '@gol-smiles/tangerina-angular';
-import { buildSlotMarkup } from '@koba/contract';
+import { buildSlotMarkup, isRuntimeAvailable } from '@koba/contract';
 import type { CatalogComponent } from '../types/catalog.types';
 import type { EventLogEntry } from '../types/compare.types';
 
@@ -45,9 +45,9 @@ const resolveByTag = (tag: string): DynamicComponentClass | null =>
   template: `
     <ng-container #outlet></ng-container>
     @if (!componentClass()) {
-      <p class="koba-angular-stage__missing">
+      <p class="koba-angular-stage__missing" role="status">
         <code>{{ component().tag }}</code> não está nas DIRECTIVES de <code>&#64;gol-smiles/tangerina-angular</code>
-        nesta branch do DS.
+        nesta origem do DS.
       </p>
     }
   `
@@ -61,7 +61,11 @@ export class GenericStageComponent implements OnDestroy {
 
   private readonly outletRef = viewChild.required('outlet', { read: ViewContainerRef });
 
-  protected readonly componentClass = computed(() => resolveByTag(this.component().tag));
+  protected readonly componentClass = computed(() =>
+    isRuntimeAvailable(this.component(), 'angular')
+      ? resolveByTag(this.component().tag)
+      : null
+  );
 
   private activeRef: DynamicComponentRef | null = null;
   private subscriptions: Array<{ unsubscribe: () => void }> = [];

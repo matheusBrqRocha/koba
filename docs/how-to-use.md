@@ -1,0 +1,310 @@
+# Como usar o Koba
+
+O Koba é a bancada de integração e validação do Tangerina Design System para
+desenvolvimento e QA. Ele exercita o mesmo componente como Web Component puro e pelos
+wrappers React e Angular, com estado, eventos e propriedades comparáveis.
+
+O Koba não substitui nem concorre com o Storybook:
+
+- **Storybook:** documentação canônica do componente, API, variantes e exemplos isolados.
+- **Koba:** validação integrada entre runtimes, navegação, eventos, acessibilidade e
+  comportamento próximo do consumo real.
+
+## Papéis no fluxo
+
+| Papel | Responsabilidade |
+| --- | --- |
+| Dev | Prepara o checkout ou profile, inicia o Koba, confere a origem ativa e produz o build. |
+| QA | Recebe o Koba já iniciado ou publicado, confere a origem exibida e executa a homologação. |
+
+QA não precisa escolher, instalar ou trocar a origem. Em um build, a barra de origem é
+somente leitura e funciona como evidência do conjunto de pacotes que está em teste.
+
+## Pré-requisitos
+
+- Node.js 24 ou superior;
+- pnpm 9 ou superior;
+- dependências do Koba instaladas com `pnpm install`;
+- para a origem local, um checkout válido do Tangerina já buildado;
+- para uma origem publicada, acesso ao registry configurado ou aos tarballs definidos
+  localmente.
+
+Por padrão, o checkout local é procurado em `../tangerina-web-core`. Em outra estrutura,
+informe o caminho absoluto:
+
+```bash
+DS_ROOT=/caminho/para/tangerina-web-core pnpm dev
+```
+
+O checkout precisa conter os cinco pacotes esperados e os artefatos de build, incluindo
+o manifesto `docs.json`, os Custom Elements, CSS, fontes, tokens e wrappers compatíveis
+com React 18 e Angular 20.
+
+## Desenvolvimento com o checkout local
+
+Prepare o Tangerina e inicie o Koba:
+
+```bash
+pnpm ds:build
+pnpm dev
+```
+
+O supervisor prepara e valida a origem antes de iniciar as quatro superfícies:
+
+| Superfície | Endereço |
+| --- | --- |
+| Shell | `http://localhost:9000` |
+| React | `http://localhost:9101` |
+| Angular | `http://localhost:9102` |
+| Web Component | `http://localhost:9103` |
+
+A barra **Origem do Design System**, logo abaixo do cabeçalho, mostra:
+
+- `Local` ou `Publicado`;
+- nome da origem;
+- branch, commit e estado limpo/sujo para o checkout local;
+- fingerprint imutável da geração;
+- quantidade de componentes e cobertura WC/React/Angular;
+- versões e procedência dos cinco pacotes em **Ver detalhes**.
+
+`Sujo` significa que o checkout do Tangerina contém alterações não commitadas. A barra
+serve como evidência; ela não modifica o checkout.
+
+## Como ler o manifesto normalizado
+
+O Koba gera um manifesto próprio para a origem ativa:
+
+```text
+http://localhost:9000/koba-manifest.json
+```
+
+No build entregue a QA, o mesmo arquivo fica congelado junto dos bundles. Seu contrato
+está em `config/schemas/koba-manifest.schema.json` e possui:
+
+- identidade sanitizada da origem e versões dos cinco pacotes;
+- contagem total de componentes;
+- disponibilidade comprovada em WC, React e Angular;
+- tag, nome, categoria e rotas de validação;
+- tipos, enums, defaults e atributos das propriedades;
+- detail e características dos eventos;
+- slots e conteúdo inicial;
+- presets de teste derivados das stories quando disponíveis;
+- link de referência para o Storybook;
+- diagnósticos de wrapper ou metadata ausente.
+
+Os estados de componente são:
+
+| Estado | Significado |
+| --- | --- |
+| `ready` | WC, React e Angular estão disponíveis. |
+| `partial` | O componente existe, mas ao menos um runtime está ausente. |
+| `unavailable` | Nenhum dos três runtimes possui binding executável. |
+
+O Koba usa essa informação para montar o catálogo e explicar indisponibilidades. A
+existência de props, presets e links no JSON não transforma o manifesto em documentação:
+o Storybook continua sendo a referência canônica de API, variantes e uso.
+
+Nos cards, a cobertura aparece como `3/3 runtimes · WC, React e Angular`. Quando ela é
+parcial, o texto nomeia explicitamente o runtime ausente. Na página do componente, uma
+runtime indisponível recebe uma mensagem própria e não monta um Event Inspector vazio:
+sem binding executável, não há evento real para inspecionar.
+
+Para WC, uma declaração `.d.ts` sozinha não comprova execução. O manifesto exige um
+entrypoint JavaScript em `dist/components` (`.js`, `.mjs` ou `.cjs`). Nos wrappers, a
+disponibilidade é comprovada pelos exports React e pelas declarações de selector Angular.
+
+Para profiles publicados que não distribuem os arquivos `.stories.ts`, o manifesto usa
+`Sem categoria`, cria somente o preset inicial e não inventa link específico. Essa
+limitação aparece em `diagnostics` sem impedir a validação dos runtimes disponíveis.
+
+Quando há metadata de story, o Koba oferece um link externo de 48 px com indicação visual
+e acessível de nova aba. O destino serve apenas como ponte para a documentação canônica;
+o conteúdo do Storybook não é copiado para o Koba.
+
+## O que é um profile
+
+Um **profile** não é uma conta de usuário. É um arquivo JSON versionado que fixa, como uma
+única unidade, a origem exata dos cinco pacotes do Tangerina:
+
+1. `@gol-smiles/tangerina-web-core`
+2. `@gol-smiles/tangerina-react`
+3. `@gol-smiles/tangerina-angular`
+4. `@gol-smiles/tangerina-fonts`
+5. `@gol-smiles/tangerina-token`
+
+Os profiles ficam em `config/ds-profiles/`. Todos os cinco pacotes são obrigatórios, não
+podem existir pacotes extras e versões de registry precisam ser SemVer exatas. Tags e
+ranges como `latest`, `next`, `^1.2.3` ou `~1.2.3` são rejeitados.
+
+Exemplo com registry:
+
+```json
+{
+  "$schema": "../schemas/ds-profile.schema.json",
+  "schemaVersion": 1,
+  "id": "release-2026-07-30",
+  "label": "Release 2026-07-30",
+  "description": "Conjunto homologável do Tangerina.",
+  "packages": {
+    "@gol-smiles/tangerina-web-core": {
+      "kind": "registry",
+      "version": "1.2.3"
+    },
+    "@gol-smiles/tangerina-react": {
+      "kind": "registry",
+      "version": "1.2.3"
+    },
+    "@gol-smiles/tangerina-angular": {
+      "kind": "registry",
+      "version": "1.2.3"
+    },
+    "@gol-smiles/tangerina-fonts": {
+      "kind": "registry",
+      "version": "1.2.3"
+    },
+    "@gol-smiles/tangerina-token": {
+      "kind": "registry",
+      "version": "1.2.3"
+    }
+  }
+}
+```
+
+`config/ds-profiles/example-alpha-registry.json` é apenas um exemplo de estrutura. As
+versões nele não são garantia de publicação no registry público; substitua-as por versões
+reais e configure o registry da organização antes de ativá-lo.
+
+## Profiles com tarballs
+
+Um artefato `tarball` usa uma referência lógica no profile. O caminho da máquina fica fora
+do Git, em `.koba/ds-source.overrides.json`.
+
+Trecho do profile:
+
+```json
+{
+  "kind": "tarball",
+  "ref": "web-core-release-candidate",
+  "version": "1.2.3-rc.1",
+  "integrity": "sha512-BASE64_DO_SHA512_COMPLETO=="
+}
+```
+
+Crie o arquivo local a partir do modelo:
+
+```bash
+cp config/ds-source.overrides.example.json .koba/ds-source.overrides.json
+```
+
+Depois, associe cada `ref` a um caminho absoluto. O arquivo `.koba/` é ignorado pelo Git,
+portanto caminhos da máquina e caches não são versionados.
+
+Para calcular a integridade SRI de um `.tgz` no macOS:
+
+```bash
+openssl dgst -sha512 -binary /caminho/pacote.tgz | openssl base64 -A
+```
+
+Prefixe o resultado com `sha512-` e use o valor completo no profile. O Koba recusa o
+tarball se o conteúdo não corresponder à integridade declarada.
+
+## Trocar a origem durante o desenvolvimento
+
+1. Abra `http://localhost:9000`.
+2. Escolha uma origem no campo **Usar origem**.
+3. Confira a mensagem de seleção pendente.
+4. Acione **Aplicar origem e recarregar Koba**.
+5. Aguarde preparação, validação, reinício e health check.
+
+Escolher um item não reinicia o Koba. A troca só começa após a ação explícita. Quando
+concluída, a página é recarregada preservando rota, query string e fragmento, e o foco
+retorna à mensagem de status.
+
+A operação é transacional:
+
+1. resolve os cinco artefatos;
+2. verifica integridade e versões;
+3. valida manifesto, entrypoints, assets e peers;
+4. materializa uma geração imutável em cache;
+5. reinicia as quatro superfícies;
+6. promove a origem somente após todos os health checks.
+
+Se a candidata falhar, o supervisor tenta restaurar a origem anterior e informa se ela
+foi preservada. Use **Tentar novamente** apenas depois de corrigir a causa exibida.
+
+## Build para QA
+
+Build usando o checkout local:
+
+```bash
+pnpm build
+```
+
+Build usando um profile publicado:
+
+```bash
+pnpm build --profile release-2026-07-30
+```
+
+O build valida e fixa a origem antes de compilar. Ele inclui no shell um snapshot público,
+sem caminhos locais, com o fingerprint, as versões exatas e a cobertura do manifesto. O
+arquivo `koba-manifest.json` é gerado antes dos bundles e consumido em modo somente
+leitura. Ao servir o resultado, a barra fica em modo somente leitura:
+
+```bash
+pnpm serve:prod
+```
+
+Antes de iniciar uma rodada, QA deve conferir na barra:
+
+- label e tipo da origem;
+- fingerprint esperado;
+- os cinco nomes e versões em **Ver detalhes**.
+
+Este fluxo prepara o artefato para QA, mas não cria nem publica um ambiente de produção.
+
+## Arquivos locais e cache
+
+O supervisor mantém estado operacional em `.koba/ds-source/`:
+
+- `active.json`: última origem promovida;
+- `journal.json`: transição em andamento, quando existir;
+- `local/`: descritor validado do checkout;
+- `generations/`: gerações publicadas imutáveis por fingerprint.
+
+Não edite esses arquivos enquanto o Koba estiver iniciado. Para descartar uma geração
+corrompida, encerre o Koba e mova somente o diretório exato do fingerprint para uma pasta
+de backup; na próxima tentativa ele será reconstruído. Não apague toda a pasta `.koba`
+como procedimento de rotina.
+
+## Solução de problemas
+
+| Sintoma ou código | O que conferir |
+| --- | --- |
+| `PROFILE_NOT_FOUND` | O arquivo existe em `config/ds-profiles/` e o `id` está correto. |
+| `PROFILE_INVALID` | Schema, cinco pacotes, versões exatas e integridade dos tarballs. |
+| `TARBALL_OVERRIDE_MISSING` | A `ref` possui caminho absoluto no arquivo local de overrides. |
+| `INTEGRITY_MISMATCH` | O `.tgz` é o mesmo usado para calcular o SHA-512. |
+| `RESOLUTION_FAILED` | Registry, autenticação, rede e existência das versões declaradas. |
+| `VALIDATION_FAILED` | Build do DS, `docs.json`, entrypoints, CSS, fontes, tokens e peers. |
+| Componente `partial` | Abra os detalhes do manifesto e confira o export ausente em WC, React ou Angular. |
+| Categoria `Sem categoria` | O pacote não distribuiu metadata de story; a validação técnica continua disponível. |
+| `HEALTH_CHECK_FAILED` | As portas 9000, 9101, 9102 e 9103 estão livres e respondendo. |
+| `STALE_REVISION` | A origem mudou em outra aba; atualize a página e tente novamente. |
+| `BUSY` | Aguarde a troca atual terminar. |
+| `ROLLBACK_FAILED` | Interrompa a validação e peça ao Dev para reiniciar o supervisor. |
+
+Se o profile de exemplo retornar `404` no registry público, isso é esperado: ele é
+ilustrativo. Use um profile real e a configuração de registry da organização.
+
+## Verificações antes de entregar para QA
+
+```bash
+pnpm test
+pnpm test:a11y
+pnpm build --profile <id-do-profile>
+pnpm serve:prod
+```
+
+O Dev deve registrar o `id` do profile, fingerprint exibido e URL do Koba entregue. O QA
+usa esses três dados para confirmar que está validando a geração correta.

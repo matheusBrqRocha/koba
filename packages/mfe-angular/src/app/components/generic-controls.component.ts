@@ -123,7 +123,7 @@ import type { CatalogComponent } from '../types/catalog.types';
       margin: -8px 0 0;
       font-size: 13px;
       line-height: 1.5;
-      color: #8a8a94;
+      color: #686872;
     }
 
     .koba-angular-control {
@@ -195,7 +195,7 @@ import type { CatalogComponent } from '../types/catalog.types';
     .koba-angular-control__description {
       font-size: 12px;
       line-height: 1.5;
-      color: #8a8a94;
+      color: #686872;
     }
 
     @media (max-width: 820px) {

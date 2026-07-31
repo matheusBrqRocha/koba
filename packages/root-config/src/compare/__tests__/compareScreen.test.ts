@@ -92,7 +92,9 @@ describe('syncCompareScreen', () => {
     expect(detail.dataset.kobaComponent).toBe('button-icon');
     expect(heading.textContent).toContain('Button Icon');
     expect(heading.textContent).toContain('tgr-button-icon');
+    expect(heading.textContent).toContain('Web Component puro é o baseline');
     expect(panel.querySelector('[data-compare-prop="label"]')).not.toBeNull();
+    expect(panel.textContent).toContain('Os três consumidores');
   });
 
   it('publica o estado inicial lido da URL ao abrir o detalhe', () => {

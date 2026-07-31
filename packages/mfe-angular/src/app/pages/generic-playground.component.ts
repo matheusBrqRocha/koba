@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component, input, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 import { EventLogComponent } from '../components/event-log.component';
 import { GenericControlsComponent } from '../components/generic-controls.component';
 import { GenericStageComponent } from '../components/generic-stage.component';
 import type { CatalogComponent } from '../types/catalog.types';
-import type { EventCounter, EventLogEntry } from '../types/compare.types';
-import { accumulateEvent } from '../utils/event-counters';
+import type { EventInspectorState, EventLogEntry } from '../types/compare.types';
+import { emptyInspectorState, isRuntimeAvailable, recordEvent } from '@koba/contract';
 
 @Component({
   selector: 'koba-generic-playground',
@@ -22,7 +22,9 @@ import { accumulateEvent } from '../utils/event-counters';
             (eventFired)="onEvent($event)"
           ></koba-generic-stage>
         </div>
-        <koba-event-log [counters]="counters()"></koba-event-log>
+        @if (runtimeAvailable()) {
+          <koba-event-log [state]="inspector()" (clear)="onClear()"></koba-event-log>
+        }
       </div>
       <koba-generic-controls
         [component]="component()"
@@ -57,7 +59,7 @@ import { accumulateEvent } from '../utils/event-counters';
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 1.2px;
-      color: #8a8a94;
+      color: #686872;
     }
 
     .koba-angular-playground__stage {
@@ -83,6 +85,9 @@ import { accumulateEvent } from '../utils/event-counters';
 })
 export class GenericPlaygroundComponent {
   readonly component = input.required<CatalogComponent>();
+  protected readonly runtimeAvailable = computed(() =>
+    isRuntimeAvailable(this.component(), 'angular')
+  );
 
   protected readonly props = linkedSignal<CatalogComponent, Record<string, unknown>>({
     source: this.component,
@@ -94,11 +99,11 @@ export class GenericPlaygroundComponent {
     computation: (component) => Object.fromEntries(component.slots.map((slot) => [slot.name, slot.defaultContent]))
   });
 
-  private readonly countersSignal = linkedSignal<CatalogComponent, EventCounter[]>({
+  private readonly inspectorSignal = linkedSignal<CatalogComponent, EventInspectorState>({
     source: this.component,
-    computation: () => []
+    computation: () => emptyInspectorState()
   });
-  protected readonly counters = this.countersSignal.asReadonly();
+  protected readonly inspector = this.inspectorSignal.asReadonly();
 
   protected onPropChange({ name, value }: { name: string; value: unknown }): void {
     this.props.update((current) => ({ ...current, [name]: value }));
@@ -109,6 +114,10 @@ export class GenericPlaygroundComponent {
   }
 
   protected onEvent(entry: EventLogEntry): void {
-    this.countersSignal.update((current) => accumulateEvent(current, entry));
+    this.inspectorSignal.update((current) => recordEvent(current, entry, Date.now()));
+  }
+
+  protected onClear(): void {
+    this.inspectorSignal.set(emptyInspectorState());
   }
 }

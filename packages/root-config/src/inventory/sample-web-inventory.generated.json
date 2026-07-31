@@ -1,0 +1,1038 @@
+{
+  "schemaVersion": 1,
+  "source": "golsmiles-web-tangerina-ds-sample",
+  "sourceDigest": "f8b30490a47be498d0b8490f86b6cca6304351e1bb6ba2b1f7c8d42c795e8d99",
+  "entries": [
+    {
+      "tag": "tgr-accordion",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-alert",
+      "categories": [
+        "Feedback"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/FeedbackSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-avatar",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-badge",
+      "categories": [
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-banner",
+      "categories": [
+        "Container"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-banner-content",
+      "categories": [
+        "Container"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-brand",
+      "categories": [
+        "Container",
+        "Content",
+        "Fluxos"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/components/StepsFlow/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-breadcrumb",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-breadcrumb-item",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-button-group",
+      "categories": [
+        "Action",
+        "Container",
+        "Fluxos"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/components/StepsFlow/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-button-group-item-primary",
+      "categories": [
+        "Action",
+        "Container",
+        "Fluxos"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/components/StepsFlow/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-button-group-item-secondary",
+      "categories": [
+        "Action",
+        "Container",
+        "Fluxos"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/components/StepsFlow/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-button-icon",
+      "categories": [
+        "Action"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx",
+        "src/components/HeaderMobile/components/ConfigurationButton.tsx",
+        "src/components/HeaderMobile/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-button-icon-container",
+      "categories": [
+        "Action",
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx",
+        "src/components/MobileWrapper/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-button-mini",
+      "categories": [
+        "Action",
+        "Carousel",
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/CarouselSection/index.tsx",
+        "src/components/SideMenu/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-button-primary",
+      "categories": [
+        "Action",
+        "Container",
+        "Detalhes",
+        "Empty State",
+        "Feedback",
+        "Fluxos",
+        "Formulário",
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/FeedbackSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/DetailsSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/EmptyStateSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/components/StepsFlow/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/ContactForm/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/LoginForm/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/NewsletterForm/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-button-secondary",
+      "categories": [
+        "Action",
+        "Feedback"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/FeedbackSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-card-container",
+      "categories": [
+        "Container"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-card-image",
+      "categories": [
+        "Carousel",
+        "Container"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/CarouselSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-card-image-full",
+      "categories": [
+        "Container"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-card-outline",
+      "categories": [
+        "Container"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-carousel",
+      "categories": [
+        "Carousel",
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/CarouselSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-checkbox",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-chip-filter",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-chip-filter-group",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-chip-select",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-chip-select-group",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-credit-card",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-currency",
+      "categories": [
+        "Container",
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-datepicker",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-divider",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-drawer",
+      "categories": [
+        "Container",
+        "Detalhes"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/DetailsSection/index.tsx",
+        "src/components/HeaderMobile/components/ConfigurationButton.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-drawer-fixed-bar",
+      "categories": [
+        "Container",
+        "Detalhes"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/DetailsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-drawer-nav-bar",
+      "categories": [
+        "Container",
+        "Detalhes"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/DetailsSection/index.tsx",
+        "src/components/HeaderMobile/components/ConfigurationButton.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-dropdown",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/Header/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-dropdown-menu",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/Header/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-dropdown-menu-item",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/Header/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-fixed-bar",
+      "categories": [
+        "Container",
+        "Fluxos"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/components/StepsFlow/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-flag",
+      "categories": [
+        "Detalhes",
+        "Feedback"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/FeedbackSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/DetailsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-icon",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-illustration",
+      "categories": [
+        "Content",
+        "Detalhes",
+        "Empty State"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/DetailsSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/EmptyStateSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-image",
+      "categories": [
+        "Container",
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-input-card",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-input-code",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-input-password",
+      "categories": [
+        "Formulário",
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/LoginForm/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-input-select",
+      "categories": [
+        "Formulário",
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/ContactForm/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-input-text",
+      "categories": [
+        "Formulário",
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/ContactForm/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/LoginForm/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/NewsletterForm/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-input-text-area",
+      "categories": [
+        "Formulário",
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/ContactForm/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-link",
+      "categories": [
+        "Action"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-content",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-content-button",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-content-button-icon",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-content-label",
+      "categories": [
+        "Content",
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/HeaderMobile/components/ConfigurationButton.tsx",
+        "src/components/MobileMenu/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-content-type",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-content-value",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-navigation",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx",
+        "src/components/MobileMenu/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-navigation-currency",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-navigation-label",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-navigation-tag",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-navigation-type",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-select",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/HeaderMobile/components/ConfigurationButton.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-select-checkbox",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-select-label",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-select-radio",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/HeaderMobile/components/ConfigurationButton.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-select-switch",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/HeaderMobile/components/ConfigurationButton.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-list-select-type",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-loading",
+      "categories": [
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-modal",
+      "categories": [
+        "Container"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-modal-fixed-bar",
+      "categories": [
+        "Container"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-modal-nav-bar",
+      "categories": [
+        "Container"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-nav-control",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-popover",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-popover-menu-item",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-progress-line",
+      "categories": [
+        "Fluxos",
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/components/TreeStepFlow/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-radio-button",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-rate",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-rate-input",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-search",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-shortcut-icon",
+      "categories": [
+        "Action"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-shortcut-image",
+      "categories": [
+        "Action"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-skeleton",
+      "categories": [
+        "Loading",
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/LoadingSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-stepper",
+      "categories": [
+        "Fluxos",
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/components/DefinedStepFlow/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-stepper-item",
+      "categories": [
+        "Fluxos",
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/components/DefinedStepFlow/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-switch",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/Header/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-tab",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx",
+        "src/components/Header/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-tab-item",
+      "categories": [
+        "Navigation"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx",
+        "src/components/Header/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-tag",
+      "categories": [
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx",
+        "src/components/Header/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-tag-tax",
+      "categories": [
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-tag-tier",
+      "categories": [
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-text-description",
+      "categories": [
+        "Action",
+        "Carousel",
+        "Container",
+        "Content",
+        "Feedback",
+        "Inputs",
+        "Navigation",
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/FeedbackSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/CarouselSection/index.tsx",
+        "src/components/HeaderMobile/index.tsx",
+        "src/components/SideMenu/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-text-heading",
+      "categories": [
+        "Action",
+        "Carousel",
+        "Container",
+        "Content",
+        "Detalhes",
+        "Empty State",
+        "Feedback",
+        "Fluxos",
+        "Formulário",
+        "Inputs",
+        "Loading",
+        "Navigation",
+        "Status"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ActionSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContainerSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/FeedbackSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/NavigationSection/index.tsx",
+        "src/components/ComponentsTabWrapper/components/StatusSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/CarouselSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/DetailsSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/EmptyStateSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/LoadingSection/index.tsx",
+        "src/components/Header/index.tsx",
+        "src/components/HeaderMobile/components/ConfigurationButton.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-text-label",
+      "categories": [
+        "Carousel"
+      ],
+      "sourceFiles": [
+        "src/components/CompositionsTabWrapper/components/CarouselSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-text-paragraph",
+      "categories": [
+        "Content",
+        "Detalhes",
+        "Empty State"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/DetailsSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/EmptyStateSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-toast",
+      "categories": [
+        "Detalhes",
+        "Empty State",
+        "Feedback",
+        "Fluxos",
+        "Formulário"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/FeedbackSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/DetailsSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/EmptyStateSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FlowSection/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/ContactForm/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/LoginForm/index.tsx",
+        "src/components/CompositionsTabWrapper/components/FormSection/components/NewsletterForm/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-tooltip",
+      "categories": [
+        "Feedback"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/FeedbackSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-topic",
+      "categories": [
+        "Content"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/ContentSection/index.tsx"
+      ]
+    },
+    {
+      "tag": "tgr-uploader",
+      "categories": [
+        "Inputs"
+      ],
+      "sourceFiles": [
+        "src/components/ComponentsTabWrapper/components/InputsSection/index.tsx"
+      ]
+    }
+  ]
+}

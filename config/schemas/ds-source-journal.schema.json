@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koba.local/schemas/ds-source-journal.schema.json",
+  "title": "Koba Design System source transition journal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "transitionId",
+    "startedAt",
+    "phase",
+    "previous",
+    "candidate"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "transitionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "phase": {
+      "enum": ["preparing", "restarting", "rolling-back"]
+    },
+    "previous": {
+      "$ref": "./ds-source-active.schema.json"
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selection", "fingerprint"],
+      "properties": {
+        "selection": {
+          "$ref": "./ds-source-active.schema.json#/$defs/selection"
+        },
+        "fingerprint": {
+          "$ref": "./ds-source-active.schema.json#/$defs/fingerprint"
+        }
+      }
+    }
+  }
+}

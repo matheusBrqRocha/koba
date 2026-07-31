@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koba.local/schemas/ds-source-active.schema.json",
+  "title": "Koba active Design System source",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "revision",
+    "selection",
+    "fingerprint",
+    "packages",
+    "activatedAt"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "selection": { "$ref": "#/$defs/selection" },
+    "fingerprint": { "$ref": "#/$defs/fingerprint" },
+    "packages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "@gol-smiles/tangerina-web-core",
+        "@gol-smiles/tangerina-react",
+        "@gol-smiles/tangerina-angular",
+        "@gol-smiles/tangerina-fonts",
+        "@gol-smiles/tangerina-token"
+      ],
+      "properties": {
+        "@gol-smiles/tangerina-web-core": {
+          "$ref": "#/$defs/resolvedPackage",
+          "properties": {
+            "packageName": { "const": "@gol-smiles/tangerina-web-core" }
+          }
+        },
+        "@gol-smiles/tangerina-react": {
+          "$ref": "#/$defs/resolvedPackage",
+          "properties": {
+            "packageName": { "const": "@gol-smiles/tangerina-react" }
+          }
+        },
+        "@gol-smiles/tangerina-angular": {
+          "$ref": "#/$defs/resolvedPackage",
+          "properties": {
+            "packageName": { "const": "@gol-smiles/tangerina-angular" }
+          }
+        },
+        "@gol-smiles/tangerina-fonts": {
+          "$ref": "#/$defs/resolvedPackage",
+          "properties": {
+            "packageName": { "const": "@gol-smiles/tangerina-fonts" }
+          }
+        },
+        "@gol-smiles/tangerina-token": {
+          "$ref": "#/$defs/resolvedPackage",
+          "properties": {
+            "packageName": { "const": "@gol-smiles/tangerina-token" }
+          }
+        }
+      }
+    },
+    "activatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$defs": {
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "selection": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "const": "local" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "profileId"],
+          "properties": {
+            "kind": { "const": "published" },
+            "profileId": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+            }
+          }
+        }
+      ]
+    },
+    "resolvedPackage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["packageName", "resolved", "integrity"],
+      "properties": {
+        "packageName": { "type": "string", "minLength": 1 },
+        "resolved": { "type": "string", "minLength": 1 },
+        "integrity": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

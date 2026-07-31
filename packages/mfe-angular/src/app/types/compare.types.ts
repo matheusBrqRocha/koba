@@ -1,13 +1,1 @@
-export type { CompareState } from '@koba/contract';
-
-export interface EventLogEntry {
-  event: string;
-  detail: unknown;
-}
-
-export interface EventCounter {
-  event: string;
-  count: number;
-  lastDetail: unknown;
-  lastAt: number;
-}
+export type { CompareState, EventLogEntry, EventCounter, EventFire, EventInspectorState } from '@koba/contract';

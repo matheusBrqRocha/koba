@@ -1,4 +1,5 @@
 import type { CatalogListProps } from '../types/catalog.types';
+import { runtimeCoverageText } from '@koba/contract';
 
 export const CatalogList = ({ catalog, basePath, actionText }: CatalogListProps) => {
   if (catalog.length === 0) {
@@ -21,6 +22,9 @@ export const CatalogList = ({ catalog, basePath, actionText }: CatalogListProps)
           <span className="koba-react-catalog__tag">{component.tag}</span>
           <span className="koba-react-catalog__name">{component.name}</span>
           <span className="koba-react-catalog__description">{component.description}</span>
+          <span className="koba-react-catalog__coverage">
+            {runtimeCoverageText(component)}
+          </span>
           <span className="koba-react-catalog__action">{actionText} →</span>
         </a>
       ))}

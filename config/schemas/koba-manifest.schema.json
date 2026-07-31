@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koba.local/schemas/koba-manifest.schema.json",
+  "title": "Koba normalized Design System manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "artifact", "summary", "components", "diagnostics"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "artifact": { "$ref": "#/$defs/artifact" },
+    "summary": { "$ref": "#/$defs/summary" },
+    "components": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/component" }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/diagnostic" }
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "source"],
+      "properties": {
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "version": { "$ref": "#/$defs/nonEmptyString" },
+        "source": { "enum": ["local", "registry", "tarball"] },
+        "integrity": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "label", "packages"],
+      "properties": {
+        "kind": { "enum": ["local", "published"] },
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "label": { "$ref": "#/$defs/nonEmptyString" },
+        "fingerprint": { "$ref": "#/$defs/nonEmptyString" },
+        "branch": { "$ref": "#/$defs/nonEmptyString" },
+        "commit": { "$ref": "#/$defs/nonEmptyString" },
+        "dirty": { "type": "boolean" },
+        "buildFresh": { "type": "boolean" },
+        "builtAt": { "$ref": "#/$defs/nonEmptyString" },
+        "packages": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/package" }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "missing"],
+      "properties": {
+        "available": { "type": "integer", "minimum": 0 },
+        "missing": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["componentCount", "ready", "partial", "unavailable", "runtimes"],
+      "properties": {
+        "componentCount": { "type": "integer", "minimum": 0 },
+        "ready": { "type": "integer", "minimum": 0 },
+        "partial": { "type": "integer", "minimum": 0 },
+        "unavailable": { "type": "integer", "minimum": 0 },
+        "runtimes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["wc", "react", "angular"],
+          "properties": {
+            "wc": { "$ref": "#/$defs/coverage" },
+            "react": { "$ref": "#/$defs/coverage" },
+            "angular": { "$ref": "#/$defs/coverage" }
+          }
+        }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "default",
+        "type",
+        "resolvedType",
+        "required",
+        "mutable",
+        "reflect"
+      ],
+      "properties": {
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "kind": { "enum": ["toggle", "select", "number", "text", "json"] },
+        "default": {},
+        "options": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        },
+        "docs": { "type": "string" },
+        "attribute": { "$ref": "#/$defs/nonEmptyString" },
+        "type": { "$ref": "#/$defs/nonEmptyString" },
+        "resolvedType": { "$ref": "#/$defs/nonEmptyString" },
+        "required": { "type": "boolean" },
+        "mutable": { "type": "boolean" },
+        "reflect": { "type": "boolean" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event",
+        "reactProp",
+        "detail",
+        "bubbles",
+        "cancelable",
+        "composed"
+      ],
+      "properties": {
+        "event": { "$ref": "#/$defs/nonEmptyString" },
+        "reactProp": { "$ref": "#/$defs/nonEmptyString" },
+        "detail": { "$ref": "#/$defs/nonEmptyString" },
+        "bubbles": { "type": "boolean" },
+        "cancelable": { "type": "boolean" },
+        "composed": { "type": "boolean" },
+        "docs": { "type": "string" }
+      }
+    },
+    "slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "defaultContent"],
+      "properties": {
+        "name": { "type": "string" },
+        "docs": { "type": "string" },
+        "defaultContent": { "type": "string" }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "packageName", "kind", "name"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "packageName": { "$ref": "#/$defs/nonEmptyString" },
+        "kind": { "enum": ["custom-element", "named-export", "directive"] },
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "selector": { "$ref": "#/$defs/nonEmptyString" },
+        "collectionExport": { "$ref": "#/$defs/nonEmptyString" },
+        "reason": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "routes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["wc", "react", "angular", "compare"],
+      "properties": {
+        "wc": { "type": "string", "pattern": "^/wc/" },
+        "react": { "type": "string", "pattern": "^/react/" },
+        "angular": { "type": "string", "pattern": "^/angular/" },
+        "compare": { "type": "string", "pattern": "^/compare/" }
+      }
+    },
+    "preset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "args"],
+      "properties": {
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "args": { "type": "object" }
+      }
+    },
+    "storybook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "url", "referenceKind"],
+      "properties": {
+        "title": { "$ref": "#/$defs/nonEmptyString" },
+        "url": { "type": "string", "format": "uri" },
+        "referenceKind": { "const": "canonical" }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "tag",
+        "name",
+        "description",
+        "reactExport",
+        "props",
+        "events",
+        "slots",
+        "initialArgs",
+        "status",
+        "category",
+        "routes",
+        "runtimes",
+        "presets"
+      ],
+      "properties": {
+        "key": { "$ref": "#/$defs/nonEmptyString" },
+        "tag": { "type": "string", "pattern": "^tgr-[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "description": { "type": "string" },
+        "reactExport": { "$ref": "#/$defs/nonEmptyString" },
+        "props": { "type": "array", "items": { "$ref": "#/$defs/control" } },
+        "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
+        "slots": { "type": "array", "items": { "$ref": "#/$defs/slot" } },
+        "initialArgs": { "type": "object" },
+        "status": { "enum": ["ready", "partial", "unavailable"] },
+        "category": { "$ref": "#/$defs/nonEmptyString" },
+        "routes": { "$ref": "#/$defs/routes" },
+        "runtimes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["wc", "react", "angular"],
+          "properties": {
+            "wc": { "$ref": "#/$defs/binding" },
+            "react": { "$ref": "#/$defs/binding" },
+            "angular": { "$ref": "#/$defs/binding" }
+          }
+        },
+        "presets": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/preset" } },
+        "storybook": { "$ref": "#/$defs/storybook" }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "code", "componentKey", "message"],
+      "properties": {
+        "severity": { "const": "warning" },
+        "code": { "enum": ["RUNTIME_MISSING", "STORY_METADATA_UNAVAILABLE"] },
+        "componentKey": { "$ref": "#/$defs/nonEmptyString" },
+        "runtime": { "enum": ["wc", "react", "angular"] },
+        "message": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    }
+  }
+}

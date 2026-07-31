@@ -1,4 +1,6 @@
 import type { CatalogComponent } from '../catalog/types';
+import { storybookReferenceMarkup } from '../catalog/presentation';
+import { runtimeCoverageText } from '@koba/contract';
 import type { CompareState } from './types';
 import {
   cancelPendingUrlWrite,
@@ -28,6 +30,7 @@ const buildCatalogCardMarkup = (component: CatalogComponent): string => `
     <span class="koba-catalog-card__tag">${component.tag}</span>
     <span class="koba-catalog-card__name">${component.name}</span>
     <span class="koba-catalog-card__description">${component.description}</span>
+    <span class="koba-catalog-card__coverage">${runtimeCoverageText(component)}</span>
     <span class="koba-catalog-card__action">Comparar lado a lado →</span>
   </a>`;
 
@@ -37,8 +40,8 @@ const renderCatalogList = (container: HTMLElement, catalog: readonly CatalogComp
       <p class="koba-compare__badge">Comparação lado a lado</p>
       <h1 class="koba-compare__title">Escolha um componente para comparar</h1>
       <p class="koba-compare__subtitle">
-        O componente selecionado será renderizado simultaneamente em React e Angular, e os dois
-        lados receberão exatamente as mesmas propriedades a partir de um único painel.
+        O componente selecionado será renderizado simultaneamente como Web Component puro, React e
+        Angular. Os três consumidores recebem exatamente o mesmo estado a partir de um único painel.
       </p>
     </header>
     <div class="koba-catalog">${catalog.map(buildCatalogCardMarkup).join('')}</div>`;
@@ -49,9 +52,10 @@ const renderHeading = (container: HTMLElement, component: CatalogComponent): voi
     <a href="/compare" data-koba-nav class="koba-compare__back">← Todos os componentes</a>
     <h1 class="koba-compare__title">${component.name} <code>${component.tag}</code></h1>
     <p class="koba-compare__subtitle">
-      Mesmo Web Component, mesmos valores — qualquer diferença visual ou de comportamento entre os
-      lados indica bug de wrapper.
-    </p>`;
+      O Web Component puro é o baseline. React e Angular recebem os mesmos valores por seus wrappers,
+      tornando divergências visuais, comportamentais e de eventos diretamente observáveis.
+    </p>
+    ${storybookReferenceMarkup(component)}`;
 };
 
 const mountCompareDetail = (

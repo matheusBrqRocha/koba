@@ -1,4 +1,5 @@
 import type { CatalogComponent } from '../types/catalog.types';
+import { isRuntimeAvailable } from '@koba/contract';
 import { useEventLog } from '../hooks/useEventLog';
 import { useGenericPlayground } from '../hooks/useGenericPlayground';
 import { EventLog } from './EventLog';
@@ -11,7 +12,8 @@ interface GenericPlaygroundProps {
 
 export const GenericPlayground = ({ component }: GenericPlaygroundProps) => {
   const { state, handlers } = useGenericPlayground(component);
-  const { counters, logEvent } = useEventLog();
+  const { state: eventState, logEvent, clear: clearEvents } = useEventLog();
+  const runtimeAvailable = isRuntimeAvailable(component, 'react');
 
   return (
     <section className="koba-react-playground">
@@ -20,7 +22,7 @@ export const GenericPlayground = ({ component }: GenericPlaygroundProps) => {
         <div className="koba-react-playground__stage">
           <GenericStage component={component} props={state.props} slots={state.slots} onEvent={logEvent} />
         </div>
-        <EventLog counters={counters} />
+        {runtimeAvailable ? <EventLog state={eventState} onClear={clearEvents} /> : null}
       </div>
       <GenericControls
         component={component}

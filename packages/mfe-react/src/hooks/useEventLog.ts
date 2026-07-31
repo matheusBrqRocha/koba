@@ -1,27 +1,14 @@
 import { useCallback, useState } from 'react';
-
-export interface EventCounter {
-  event: string;
-  count: number;
-  lastDetail: unknown;
-  lastAt: number;
-}
+import { emptyInspectorState, recordEvent, type EventInspectorState } from '@koba/contract';
 
 export const useEventLog = () => {
-  const [counters, setCounters] = useState<readonly EventCounter[]>([]);
+  const [state, setState] = useState<EventInspectorState>(emptyInspectorState);
 
   const logEvent = useCallback((event: string, detail: unknown) => {
-    setCounters((current) => {
-      const firedAt = Date.now();
-      const index = current.findIndex((counter) => counter.event === event);
-      if (index === -1) {
-        return [...current, { event, count: 1, lastDetail: detail, lastAt: firedAt }];
-      }
-      const next = current.slice();
-      next[index] = { ...next[index], count: next[index].count + 1, lastDetail: detail, lastAt: firedAt };
-      return next;
-    });
+    setState((current) => recordEvent(current, { event, detail }, Date.now()));
   }, []);
 
-  return { counters, logEvent };
+  const clear = useCallback(() => setState(emptyInspectorState), []);
+
+  return { state, logEvent, clear };
 };

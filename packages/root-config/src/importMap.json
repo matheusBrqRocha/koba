@@ -1,6 +1,7 @@
 {
   "imports": {
     "@koba/mfe-react": "/mfe/react/spa.js",
-    "@koba/mfe-angular": "/mfe/angular/spa.js"
+    "@koba/mfe-angular": "/mfe/angular/spa.js",
+    "@koba/mfe-wc": "/mfe/wc/spa.js"
   }
 }

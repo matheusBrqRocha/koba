@@ -88,7 +88,38 @@ describe('buildCatalog (derivação do manifest do DS)', () => {
 
   it('deriva reactProp do evento como "on" + PascalCase', () => {
     const [component] = buildCatalog(DOCS_JSON_NO_STORY, FIXTURES_DIR);
-    expect(component.events).toEqual([{ event: 'tgrClick', reactProp: 'onTgrClick' }]);
+    expect(component.events).toEqual([
+      expect.objectContaining({
+        event: 'tgrClick',
+        reactProp: 'onTgrClick',
+        detail: '{ clicked: true }'
+      })
+    ]);
+  });
+
+  it('deriva múltiplos eventos além de click, cada um com seu reactProp', () => {
+    const docsMultiEvent = {
+      components: [
+        {
+          tag: 'tgr-input',
+          docs: '',
+          readme: '',
+          props: [],
+          events: [
+            { event: 'tgrChange', detail: 'string' },
+            { event: 'tgrFocus', detail: 'void' },
+            { event: 'tgrBlur', detail: 'void' }
+          ],
+          slots: []
+        }
+      ]
+    };
+    const [component] = buildCatalog(docsMultiEvent, FIXTURES_DIR);
+    expect(component.events).toEqual([
+      expect.objectContaining({ event: 'tgrChange', reactProp: 'onTgrChange', detail: 'string' }),
+      expect.objectContaining({ event: 'tgrFocus', reactProp: 'onTgrFocus', detail: 'void' }),
+      expect.objectContaining({ event: 'tgrBlur', reactProp: 'onTgrBlur', detail: 'void' })
+    ]);
   });
 
   it('sem .stories.ts, initialArgs cai para os defaults do manifesto e slot fica vazio', () => {

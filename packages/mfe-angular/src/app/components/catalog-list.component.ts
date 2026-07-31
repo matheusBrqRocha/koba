@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { runtimeCoverageText } from '@koba/contract';
 import type { CatalogComponent } from '../types/catalog.types';
 
 @Component({
@@ -16,6 +17,7 @@ import type { CatalogComponent } from '../types/catalog.types';
             <span class="koba-angular-catalog__tag">{{ component.tag }}</span>
             <span class="koba-angular-catalog__name">{{ component.name }}</span>
             <span class="koba-angular-catalog__description">{{ component.description }}</span>
+            <span class="koba-angular-catalog__coverage">{{ runtimeCoverage(component) }}</span>
             <span class="koba-angular-catalog__action">{{ actionText() }} →</span>
           </a>
         }
@@ -32,7 +34,7 @@ import type { CatalogComponent } from '../types/catalog.types';
     .koba-angular-catalog__empty {
       margin: 0;
       font-size: 14px;
-      color: #8a8a94;
+      color: #686872;
     }
 
     .koba-angular-catalog__card {
@@ -62,7 +64,7 @@ import type { CatalogComponent } from '../types/catalog.types';
       background-color: #fdf0e7;
       font-family: ui-monospace, 'SF Mono', monospace;
       font-size: 12px;
-      color: #c05a1a;
+      color: #8f3d0c;
     }
 
     .koba-angular-catalog__name {
@@ -76,11 +78,29 @@ import type { CatalogComponent } from '../types/catalog.types';
       color: #5c5c66;
     }
 
+    .koba-angular-catalog__coverage {
+      font-size: 12px;
+      line-height: 1.5;
+      font-weight: 700;
+      color: #5c5c66;
+    }
+
     .koba-angular-catalog__action {
       margin-top: 10px;
       font-size: 14px;
       font-weight: 700;
-      color: #1da669;
+      color: #16663f;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .koba-angular-catalog__card {
+        animation: none !important;
+        transition: none;
+      }
+
+      .koba-angular-catalog__card:hover {
+        transform: none;
+      }
     }
   `
 })
@@ -88,4 +108,5 @@ export class CatalogListComponent {
   readonly catalog = input.required<readonly CatalogComponent[]>();
   readonly basePath = input.required<string>();
   readonly actionText = input.required<string>();
+  protected readonly runtimeCoverage = runtimeCoverageText;
 }

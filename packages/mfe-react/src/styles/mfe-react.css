@@ -1,7 +1,7 @@
 .koba-react-stage__missing {
   margin: 0;
   font-size: 14px;
-  color: #8a8a94;
+  color: #686872;
 }
 
 .koba-react-mfe {
@@ -66,7 +66,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1.2px;
-  color: #8a8a94;
+  color: #686872;
 }
 
 .koba-react-playground__stage {
@@ -84,74 +84,157 @@
 }
 
 .koba-react-eventlog {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   padding: 12px 0 0;
+}
+
+.koba-react-eventlog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .koba-react-eventlog__title {
   margin: 0;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1.2px;
-  color: #8a8a94;
+  color: #686872;
+}
+
+.koba-react-eventlog__clear {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #d5d5de;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #460e78;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.koba-react-eventlog__clear:hover {
+  border-color: #460e78;
+  background-color: #f3ecfa;
+}
+
+.koba-react-eventlog__clear:focus-visible {
+  outline: 3px solid #460e78;
+  outline-offset: 2px;
+}
+
+.koba-react-eventlog__content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
 }
 
 .koba-react-eventlog__empty {
   margin: 0;
   font-size: 13px;
-  color: #8a8a94;
+  color: #686872;
 }
 
 .koba-react-eventlog__counters {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 168px;
-  overflow-y: auto;
 }
 
 .koba-react-eventlog__counter {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid #e4e4ea;
+  border-radius: 7px;
+  background-color: #fafafc;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.koba-react-eventlog__event {
+  color: #460e78;
+  font-weight: 800;
+}
+
+.koba-react-eventlog__count {
+  flex-shrink: 0;
+  padding: 0;
+  background-color: transparent;
+  color: #8f3d0c;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.koba-react-eventlog__detail {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  color: #44444d;
+  font-family: ui-monospace, 'SF Mono', monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  text-overflow: clip;
+  white-space: pre-wrap;
+}
+
+.koba-react-eventlog__last {
+  margin: 0;
+  font-size: 12px;
+  color: #686872;
+}
+
+.koba-react-eventlog__stream {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0 0;
+  list-style: none;
+  border-top: 1px solid #ececf1;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.koba-react-eventlog__fire {
+  min-width: 0;
+  padding: 10px 12px;
+  border-left: 3px solid #ee7c38;
+  border-radius: 0 7px 7px 0;
+  background-color: #f9f7fb;
+}
+
+.koba-react-eventlog__fire-summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: baseline;
   gap: 8px;
   font-size: 12px;
   min-width: 0;
 }
 
-.koba-react-eventlog__event {
-  font-weight: 700;
-}
-
-.koba-react-eventlog__count {
+.koba-react-eventlog__seq {
   flex-shrink: 0;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background-color: #fdf0e7;
-  color: #ee7c38;
-  font-weight: 800;
+  color: #777780;
   font-variant-numeric: tabular-nums;
 }
 
-.koba-react-eventlog__detail {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  color: #8a8a94;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.koba-react-eventlog__fire-event {
+  color: #460e78;
+  font-weight: 800;
 }
 
-.koba-react-eventlog__last {
-  margin: 0;
-  font-size: 11px;
-  color: #8a8a94;
+.koba-react-eventlog__time {
+  color: #777780;
+  font-variant-numeric: tabular-nums;
 }
 
 .koba-react-playground__controls {
@@ -176,7 +259,7 @@
   margin: -8px 0 0;
   font-size: 13px;
   line-height: 1.5;
-  color: #8a8a94;
+  color: #686872;
 }
 
 .koba-react-control {
@@ -256,7 +339,7 @@
 .koba-react-control__description {
   font-size: 12px;
   line-height: 1.5;
-  color: #8a8a94;
+  color: #686872;
 }
 
 .koba-react-mfe__back {
@@ -271,6 +354,33 @@
   text-decoration: underline;
 }
 
+.koba-react-mfe__reference {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5c5c66;
+}
+
+.koba-react-mfe__reference a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  color: #3a62a3;
+  font-weight: 700;
+  outline-offset: 3px;
+}
+
+.koba-react-mfe__reference a:focus-visible {
+  border-radius: 4px;
+  outline: 3px solid #3a62a3;
+}
+
+.koba-external-link__icon {
+  font-size: 1.1em;
+  line-height: 1;
+}
+
 .koba-react-catalog {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -280,7 +390,7 @@
 .koba-react-catalog__empty {
   margin: 0;
   font-size: 14px;
-  color: #8a8a94;
+  color: #686872;
 }
 
 .koba-react-catalog__card {
@@ -324,11 +434,18 @@
   color: #5c5c66;
 }
 
+.koba-react-catalog__coverage {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 700;
+  color: #5c5c66;
+}
+
 .koba-react-catalog__action {
   margin-top: 10px;
   font-size: 14px;
   font-weight: 700;
-  color: #1da669;
+  color: #16663f;
 }
 
 .koba-react-compare {
@@ -342,6 +459,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
 }
 
 .koba-react-compare__dot {
@@ -360,7 +478,7 @@
 .koba-react-compare__package {
   font-family: ui-monospace, 'SF Mono', monospace;
   font-size: 11px;
-  color: #8a8a94;
+  color: #686872;
 }
 
 .koba-react-compare__stage {
@@ -385,5 +503,16 @@
   .koba-react-playground__controls {
     border-left: none;
     border-top: 1px solid #e4e4ea;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koba-react-catalog__card {
+    animation: none !important;
+    transition: none;
+  }
+
+  .koba-react-catalog__card:hover {
+    transform: none;
   }
 }

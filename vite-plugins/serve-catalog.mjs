@@ -1,37 +1,57 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildCatalog } from './catalog/manifest.mjs';
+import { buildKobaManifest } from './catalog/manifest.mjs';
 
 /**
- * Serves GET /catalog.json by deriving it live from the DS build output
- * (docs.json + .stories.ts). No snapshot, no codegen step — switch the DS
- * branch, rebuild it, refresh the browser.
+ * Serves GET /koba-manifest.json by deriving it live from the active DS
+ * generation. No snapshot in Dev: switch the DS branch, rebuild it and refresh.
  */
-export const serveCatalog = ({ dsRoot }) => {
-  const docsJsonPath = join(dsRoot, 'packages/components/dist/docs.json');
-  const storiesDir = join(dsRoot, 'packages/components/src/components');
+export const serveCatalog = ({
+  dsRoot,
+  docsJsonPath = join(dsRoot, 'packages/components/dist/docs.json'),
+  storiesDir = join(dsRoot, 'packages/components/src/components'),
+  generation
+}) => {
+  const responseHeaders = {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+    ...(generation?.fingerprint
+      ? { 'X-Koba-Ds-Fingerprint': generation.fingerprint }
+      : {})
+  };
 
   const respond = (res) => {
     if (!existsSync(docsJsonPath)) {
-      res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ error: `Manifesto do DS ausente em ${docsJsonPath}. Rode: pnpm ds:build` }));
+      res.writeHead(503, responseHeaders);
+      res.end(
+        JSON.stringify({
+          error: 'Manifesto do DS ausente na origem ativa. Verifique os detalhes da origem no Koba.'
+        })
+      );
       return;
     }
     try {
       const docsJson = JSON.parse(readFileSync(docsJsonPath, 'utf-8'));
-      const catalog = buildCatalog(docsJson, storiesDir);
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(catalog));
+      const manifest = buildKobaManifest(docsJson, {
+        generation,
+        storiesDir
+      });
+      res.writeHead(200, responseHeaders);
+      res.end(JSON.stringify(manifest));
     } catch (error) {
-      res.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ error: String(error?.message ?? error) }));
+      res.writeHead(500, responseHeaders);
+      res.end(
+        JSON.stringify({
+          error: 'Não foi possível construir o manifesto normalizado da origem ativa.'
+        })
+      );
     }
   };
 
   return {
-    name: 'koba-serve-catalog',
+    name: 'koba-serve-normalized-manifest',
     configureServer(server) {
-      server.middlewares.use('/catalog.json', (_req, res) => respond(res));
+      server.middlewares.use('/koba-manifest.json', (_req, res) => respond(res));
     }
   };
 };

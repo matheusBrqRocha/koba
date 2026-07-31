@@ -69,6 +69,18 @@ export const RootComponent = (props: KobaMfeProps) => {
           componente React nativo, por meio do wrapper <code>@gol-smiles/tangerina-react</code>. Use o painel de
           propriedades para experimentar todas as variações.
         </p>
+        {component.storybook ? (
+          <p className="koba-react-mfe__reference">
+            Documentação canônica:{' '}
+            <a href={component.storybook.url} target="_blank" rel="noreferrer">
+              <span>abrir {component.name} no Storybook</span>
+              <span className="koba-external-link__icon" aria-hidden="true">
+                ↗
+              </span>
+              <span className="koba-visually-hidden">(abre em nova aba)</span>
+            </a>
+          </p>
+        ) : null}
       </header>
       <GenericPlayground key={component.key} component={component} />
     </article>

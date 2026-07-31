@@ -1,0 +1,29 @@
+{
+  "$schema": "../schemas/ds-profile.schema.json",
+  "schemaVersion": 1,
+  "id": "example-alpha-registry",
+  "label": "Exemplo alpha — registry",
+  "description": "Profile ilustrativo; substitua as versões e configure o registry da organização antes de usar.",
+  "packages": {
+    "@gol-smiles/tangerina-web-core": {
+      "kind": "registry",
+      "version": "0.1.0-alpha.4"
+    },
+    "@gol-smiles/tangerina-react": {
+      "kind": "registry",
+      "version": "0.0.2-alpha.4"
+    },
+    "@gol-smiles/tangerina-angular": {
+      "kind": "registry",
+      "version": "0.0.2-alpha.4"
+    },
+    "@gol-smiles/tangerina-fonts": {
+      "kind": "registry",
+      "version": "0.0.1-alpha.1"
+    },
+    "@gol-smiles/tangerina-token": {
+      "kind": "registry",
+      "version": "0.0.1-alpha.2"
+    }
+  }
+}

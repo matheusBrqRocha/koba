@@ -72,4 +72,41 @@ describe('CompareStage', () => {
     expect(buttonIcon).toHaveAttribute('data-label', 'Publicado');
     expect(buttonIcon).toHaveAttribute('data-variant', 'container');
   });
+
+  it('usa o manifesto para explicar wrapper React ausente antes de tentar renderizar', () => {
+    render(
+      <CompareStage
+        component={{
+          ...COMPONENT,
+          runtimes: {
+            wc: {
+              available: true,
+              packageName: '@gol-smiles/tangerina-web-core',
+              kind: 'custom-element',
+              name: 'tgr-button-icon'
+            },
+            react: {
+              available: false,
+              packageName: '@gol-smiles/tangerina-react',
+              kind: 'named-export',
+              name: 'TgrButtonIcon',
+              reason: 'Export ausente'
+            },
+            angular: {
+              available: true,
+              packageName: '@gol-smiles/tangerina-angular',
+              kind: 'directive',
+              name: 'TgrButtonIcon'
+            }
+          }
+        }}
+      />
+    );
+
+    expect(screen.queryByTestId('tgr-button-icon')).not.toBeInTheDocument();
+    expect(screen.getByText(/não é exportado por/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Event Inspector' })
+    ).not.toBeInTheDocument();
+  });
 });

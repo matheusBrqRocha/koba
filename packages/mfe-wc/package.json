@@ -1,0 +1,19 @@
+{
+  "name": "@koba/mfe-wc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@koba/contract": "workspace:*",
+    "@gol-smiles/tangerina-web-core": "link:../../../tangerina-web-core/packages/components"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^8.1.4",
+    "vite-plugin-single-spa": "^2.1.1"
+  }
+}

@@ -58,6 +58,16 @@ import type { CatalogComponent, MfeView } from './types/catalog.types';
                 as diretivas nativas do wrapper <code>&#64;gol-smiles/tangerina-angular</code>. Use o painel de
                 propriedades para experimentar todas as variações.
               </p>
+              @if (component.storybook; as storybook) {
+                <p class="koba-angular-mfe__reference">
+                  Documentação canônica:
+                  <a [href]="storybook.url" target="_blank" rel="noreferrer">
+                    <span>abrir {{ component.name }} no Storybook</span>
+                    <span class="koba-external-link__icon" aria-hidden="true">↗</span>
+                    <span class="koba-visually-hidden">(abre em nova aba)</span>
+                  </a>
+                </p>
+              }
             </header>
             <koba-generic-playground [component]="component"></koba-generic-playground>
           </article>
@@ -84,7 +94,7 @@ import type { CatalogComponent, MfeView } from './types/catalog.types';
       padding: 5px 12px;
       border-radius: 999px;
       background-color: #fdf0e7;
-      color: #c05a1a;
+      color: #8f3d0c;
       font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
@@ -118,12 +128,39 @@ import type { CatalogComponent, MfeView } from './types/catalog.types';
       align-self: flex-start;
       font-size: 13px;
       font-weight: 700;
-      color: #c05a1a;
+      color: #8f3d0c;
       text-decoration: none;
     }
 
     .koba-angular-mfe__back:hover {
       text-decoration: underline;
+    }
+
+    .koba-angular-mfe__reference {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #5c5c66;
+    }
+
+    .koba-angular-mfe__reference a {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 48px;
+      color: #8f3d0c;
+      font-weight: 700;
+      outline-offset: 3px;
+    }
+
+    .koba-angular-mfe__reference a:focus-visible {
+      border-radius: 4px;
+      outline: 3px solid #8f3d0c;
+    }
+
+    .koba-external-link__icon {
+      font-size: 1.1em;
+      line-height: 1;
     }
   `
 })

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koba.local/schemas/ds-profile.schema.json",
+  "title": "Koba Design System source profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "label", "packages"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "packages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "@gol-smiles/tangerina-web-core",
+        "@gol-smiles/tangerina-react",
+        "@gol-smiles/tangerina-angular",
+        "@gol-smiles/tangerina-fonts",
+        "@gol-smiles/tangerina-token"
+      ],
+      "properties": {
+        "@gol-smiles/tangerina-web-core": { "$ref": "#/$defs/artifact" },
+        "@gol-smiles/tangerina-react": { "$ref": "#/$defs/artifact" },
+        "@gol-smiles/tangerina-angular": { "$ref": "#/$defs/artifact" },
+        "@gol-smiles/tangerina-fonts": { "$ref": "#/$defs/artifact" },
+        "@gol-smiles/tangerina-token": { "$ref": "#/$defs/artifact" }
+      }
+    }
+  },
+  "$defs": {
+    "exactVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"
+    },
+    "registryArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "version"],
+      "properties": {
+        "kind": { "const": "registry" },
+        "version": { "$ref": "#/$defs/exactVersion" }
+      }
+    },
+    "tarballArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref", "version", "integrity"],
+      "properties": {
+        "kind": { "const": "tarball" },
+        "ref": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+        },
+        "version": { "$ref": "#/$defs/exactVersion" },
+        "integrity": {
+          "type": "string",
+          "pattern": "^sha512-[A-Za-z0-9+/]{86}==$"
+        }
+      }
+    },
+    "artifact": {
+      "oneOf": [
+        { "$ref": "#/$defs/registryArtifact" },
+        { "$ref": "#/$defs/tarballArtifact" }
+      ]
+    }
+  }
+}
