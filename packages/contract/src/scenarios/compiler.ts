@@ -29,6 +29,7 @@ import {
 } from './json';
 import { sortScenarioDiagnostics } from './parser';
 import { scenarioProfileProblems } from './profileValidation';
+import { visitScenarioNodes } from './nodeTraversal';
 import {
   SCENARIO_COMPILER_VERSION,
   SCENARIO_COMPONENT_PROFILES,
@@ -1242,22 +1243,11 @@ const collectReferencedComponentKeys = (
   definition: ParsedScenarioDefinition
 ): readonly string[] => {
   const keys = new Set<string>();
-  const visit = (node: ScenarioNode): void => {
+  visitScenarioNodes(definition.root, (node) => {
     if (node.kind === 'component') {
       keys.add(node.componentKey);
-      node.slots?.forEach((slot) => slot.children.forEach(visit));
-      return;
     }
-    if (
-      node.kind === 'section' ||
-      node.kind === 'stack' ||
-      node.kind === 'row' ||
-      node.kind === 'grid'
-    ) {
-      node.children.forEach(visit);
-    }
-  };
-  visit(definition.root);
+  });
   return [...keys].sort(compareUnicodeCodePoints);
 };
 

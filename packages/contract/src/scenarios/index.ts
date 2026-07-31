@@ -8,3 +8,9 @@ export {
   SCENARIO_PROFILE_VERSION
 } from './profiles';
 export { compileScenario } from './compiler';
+export {
+  scenarioComponentCoverage,
+  scenarioRuntimeCoverage,
+  type ScenarioComponentCoverage,
+  type ScenarioRuntimeCoverage
+} from './coverage';

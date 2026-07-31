@@ -404,6 +404,33 @@ muda, compilar os três runtimes e corrigir todos os bloqueios antes de iniciar 
 QA. QA recebe a aplicação pronta, alterna runtime/ambiente e coleta evidências; não edita
 definition, profile ou manifesto.
 
+### Catálogo Koba-owned atual
+
+As definitions ficam em `packages/root-config/src/scenarios/definitions`, fora de
+`koba-manifest.json`. O manifesto descreve o artefato do Design System; o catálogo de
+cenários descreve conteúdo de validação do Koba. Não mova uma definition para o manifesto e
+não apresente seus cenários como variantes do componente.
+
+O primeiro cenário é `card-action-smoke`. Ele valida um card não interativo com conteúdo
+real no slot padrão, stack, heading, texto, duas instâncias de button com identidades
+distintas e um loading com nome acessível. Todos os textos existem em `pt-BR`, `en-US` e
+`es`. O fixture prova composição, slots, eventos, locale e nomes acessíveis; não representa
+uma das nove composições do sample ainda pendentes de migração.
+
+`loadKobaScenarioCatalog()` só compila depois que `fetchKobaManifest()` retorna um envelope
+normalizado. O resultado informa:
+
+- definitions totais e quantas estão integralmente ready/blocked;
+- cobertura ready/blocked de WC, React e Angular;
+- componentes únicos e número de instâncias por cenário;
+- o `ScenarioCompileResult` imutável de cada runtime;
+- `manifest-unavailable` quando o artefato não pode ser carregado, sem fabricar cenário.
+
+O catálogo vazio é um resultado imutável válido, com todas as contagens em zero. Uma
+definition com componente ou binding ausente permanece blocked no runtime correspondente e
+nunca recebe um plano parcial. As rotas e adapters continuam desativados até os próximos
+checkpoints.
+
 Valide este checkpoint com comandos que já fazem parte do repositório:
 
 ```bash
@@ -412,9 +439,9 @@ pnpm test
 pnpm build
 ```
 
-O primeiro comando isola o contrato; os demais protegem o monorepo e os quatro builds. A
-criação do catálogo de cenários, os adapters nativos e o handoff visual para QA entram nos
-próximos checkpoints e serão adicionados a esta seção antes das rotas serem ativadas.
+O primeiro comando isola o contrato; os demais protegem o monorepo e os quatro builds. Os
+adapters nativos e o handoff visual para QA entram nos próximos checkpoints e serão
+adicionados a esta seção antes das rotas serem ativadas.
 
 > [!note] Dois significados de profile
 > `ScenarioComponentProfile` descreve regras de integração/acessibilidade de um componente
