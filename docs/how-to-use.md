@@ -303,6 +303,72 @@ Quando há metadata de story, o Koba oferece um link externo de 48 px com indica
 e acessível de nova aba. O destino serve apenas como ponte para a documentação canônica;
 o conteúdo do Storybook não é copiado para o Koba.
 
+## Cenários declarativos: contrato de autoria
+
+> [!important] Fundação em implementação
+> O contrato e o parser imutável já existem no `@koba/contract`, mas as rotas
+> `/scenarios` ainda não estão públicas. Este checkpoint serve para o Dev validar a
+> definition antes da integração visual; QA continua usando apenas as superfícies já
+> iniciadas e não precisa editar arquivos.
+
+Um cenário é conteúdo de validação mantido pelo Koba, separado do manifesto do Design
+System. Ele descreve uma composição reproduzível para WC, React e Angular; não é uma story,
+não oferece Controls e não documenta variantes ou API do componente.
+
+O Dev começa por um `ScenarioDefinition` com:
+
+- `schemaVersion: 1`, chave canônica em kebab-case, nome, descrição e categoria;
+- tags não vazias e sem duplicação por diferença de maiúsculas/minúsculas;
+- uma `root` obrigatoriamente do tipo `section`;
+- todo texto autorado nos três idiomas exatos: `pt-BR`, `en-US` e `es`;
+- IDs únicos em lowercase kebab-case para todos os nós, inclusive slots.
+
+O vocabulário fechado permite `section`, `heading`, `text`, `stack`, `row`, `grid` e
+`component`. `slot` só pode existir dentro de `component.slots` e projeta filhos reais. O
+grid aceita `span.md` e `span.lg` de 1 a 12 apenas nos filhos diretos. O limite é de 12
+níveis e 200 nós; slots participam das duas contagens.
+
+O parser rejeita campos extras, árvore vazia, locales ausentes/extras, IDs duplicados,
+funções, ciclos, `undefined`, `NaN`, infinitos, objetos não JSON e props de autoria como
+`on*`, `role`, `tabIndex`, `className`, `style` ou `innerHTML`. Ele nunca corrige um cenário
+inválido parcialmente: o resultado é `blocked` com diagnostics estáveis por path/código.
+
+Use somente a interface pública:
+
+```ts
+import { parseScenario } from '@koba/contract';
+
+const result = parseScenario(definition);
+if (result.status === 'blocked') {
+  console.table(result.diagnostics);
+  throw new Error('Corrija a definition antes de entregar o Koba.');
+}
+
+const parsedDefinition = result.definition;
+```
+
+Em sucesso, `parsedDefinition` é uma cópia plain JSON normalizada e recursivamente
+congelada. Alterar o objeto autor depois do parse não muda a definition validada. Não tente
+montar componentes a partir do input original.
+
+Valide este checkpoint com comandos que já fazem parte do repositório:
+
+```bash
+pnpm exec vitest run --project contract
+pnpm test
+pnpm build
+```
+
+O primeiro comando isola o contrato; os demais protegem o monorepo e os quatro builds. A
+criação de `ScenarioComponentProfile`, compilação contra o manifesto e handoff visual para
+QA entram nos próximos checkpoints e serão adicionados a esta seção antes das rotas serem
+ativadas.
+
+> [!note] Dois significados de profile
+> O futuro `ScenarioComponentProfile` descreverá regras de integração/acessibilidade de um
+> componente dentro de cenários. Ele não é o profile JSON de origem dos cinco pacotes
+> descrito na próxima seção.
+
 ## O que é um profile
 
 Um **profile** não é uma conta de usuário. É um arquivo JSON versionado que fixa, como uma
