@@ -6,6 +6,7 @@ import {
   isLocaleControl,
   resolveDateFnsLocale,
   withEnvironmentLocale,
+  withScenarioEnvironmentLocale,
   withoutEnvironmentLocaleProp
 } from '../environmentLocale';
 
@@ -118,5 +119,21 @@ describe('environmentLocale', () => {
       withoutEnvironmentLocaleProp(component, { locale: 'legado', label: 'X' })
     ).toEqual({ label: 'X' });
     expect(environmentVisibleControls(withLabel)).toEqual([label]);
+  });
+
+  it('aplica o binding fechado do plano sem consultar o catálogo novamente', () => {
+    const props = { label: 'Data' };
+    expect(
+      (
+        withScenarioEnvironmentLocale('date-fns-object', props, 'en-US')
+          .locale as { code: string }
+      ).code
+    ).toBe('en-US');
+    expect(
+      withScenarioEnvironmentLocale('string-code', props, 'es')
+    ).toEqual({ label: 'Data', locale: 'es' });
+    expect(
+      withScenarioEnvironmentLocale('unsupported', props, 'pt-BR')
+    ).toBe(props);
   });
 });

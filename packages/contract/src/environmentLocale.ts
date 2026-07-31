@@ -48,8 +48,18 @@ export const withEnvironmentLocale = (
   component: Pick<CatalogComponent, 'props'>,
   props: Readonly<Record<string, unknown>>,
   locale: KobaLocale
+): Readonly<Record<string, unknown>> =>
+  withScenarioEnvironmentLocale(
+    environmentLocaleBinding(component),
+    props,
+    locale
+  );
+
+export const withScenarioEnvironmentLocale = (
+  binding: EnvironmentLocaleBinding,
+  props: Readonly<Record<string, unknown>>,
+  locale: KobaLocale
 ): Readonly<Record<string, unknown>> => {
-  const binding = environmentLocaleBinding(component);
   if (binding === 'unsupported') {
     return props;
   }

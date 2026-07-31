@@ -306,10 +306,10 @@ o conteúdo do Storybook não é copiado para o Koba.
 ## Cenários declarativos: contrato de autoria
 
 > [!important] Fundação em implementação
-> O contrato e o parser imutável já existem no `@koba/contract`, mas as rotas
-> `/scenarios` ainda não estão públicas. Este checkpoint serve para o Dev validar a
-> definition antes da integração visual; QA continua usando apenas as superfícies já
-> iniciadas e não precisa editar arquivos.
+> O contrato, o parser imutável, os profiles v1 e o compilador renderer-neutral já existem
+> no `@koba/contract`, mas as rotas `/scenarios` ainda não estão públicas. Estes checkpoints
+> servem para o Dev validar e compilar a definition antes da integração visual; QA continua
+> usando apenas as superfícies já iniciadas e não precisa editar arquivos.
 
 Um cenário é conteúdo de validação mantido pelo Koba, separado do manifesto do Design
 System. Ele descreve uma composição reproduzível para WC, React e Angular; não é uma story,
@@ -351,6 +351,59 @@ Em sucesso, `parsedDefinition` é uma cópia plain JSON normalizada e recursivam
 congelada. Alterar o objeto autor depois do parse não muda a definition validada. Não tente
 montar componentes a partir do input original.
 
+### Profiles de autoria e compilação
+
+Cada componente usado em um cenário precisa de um `ScenarioComponentProfile` mantido pelo
+Koba. O profile registra somente regras necessárias à validação integrada que o manifesto
+do Design System não expressa: quando o componente é interativo, como recebe nome
+acessível, quais relações de texto são aceitas, quais props são localizadas ou URLs e quando
+descendentes interativos são proibidos.
+
+O catálogo v1 começa fechado com `button`, `button-icon`, `card` e `loading`. Não crie um
+profile por semelhança de nome. A chave do registro, `profile.componentKey` e a chave do
+componente no manifesto precisam ser idênticas, e toda prop referenciada pelo profile deve
+continuar existindo como `ControlSpec` compatível. Profile ausente ou stale bloqueia a
+compilação para impedir evidência baseada em suposições antigas do artefato.
+
+Depois de carregar e normalizar o manifesto, o Dev compila a mesma definition uma vez para
+cada runtime:
+
+```ts
+import { compileScenario, parseScenario } from '@koba/contract';
+
+const parsed = parseScenario(definition);
+if (parsed.status === 'blocked') {
+  throw new Error('A autoria do cenário está inválida.');
+}
+
+const results = (['wc', 'react', 'angular'] as const).map((runtime) => ({
+  runtime,
+  result: compileScenario(parsed.definition, manifest.components, runtime, {
+    artifact: manifest.artifact
+  })
+}));
+```
+
+`ready` contém um plano nativo, renderer-neutral, recursivamente congelado e com fingerprint
+canônico. `blocked` nunca contém plano parcial: seus diagnostics indicam componente, prop,
+slot, binding, URL, IDREF, heading ou regra de acessibilidade que precisa ser corrigida. Um
+runtime indisponível bloqueia somente a compilação daquele runtime.
+
+A identidade completa de `manifest.artifact` habilita o cache pela tupla normativa. Sem
+essa identidade, a compilação continua válida e determinística, mas o resultado não é
+reutilizado entre chamadas para evitar misturar evidências de builds diferentes.
+
+A precedência efetiva é `ControlSpec.default` → `component.initialArgs` → override do
+cenário. Props localizadas ficam em `localizedProps` e não entram em `props`; locale
+gerenciado também não entra no plano porque é aplicado em execução pelo ambiente global.
+Autores não podem passar ID/IDREF bruto, event handlers ou atributos ARIA de referência
+para contornar o namespace e as relações declarativas.
+
+O Dev é responsável por preparar definitions, revisar profiles quando o Design System
+muda, compilar os três runtimes e corrigir todos os bloqueios antes de iniciar o Koba para
+QA. QA recebe a aplicação pronta, alterna runtime/ambiente e coleta evidências; não edita
+definition, profile ou manifesto.
+
 Valide este checkpoint com comandos que já fazem parte do repositório:
 
 ```bash
@@ -360,14 +413,13 @@ pnpm build
 ```
 
 O primeiro comando isola o contrato; os demais protegem o monorepo e os quatro builds. A
-criação de `ScenarioComponentProfile`, compilação contra o manifesto e handoff visual para
-QA entram nos próximos checkpoints e serão adicionados a esta seção antes das rotas serem
-ativadas.
+criação do catálogo de cenários, os adapters nativos e o handoff visual para QA entram nos
+próximos checkpoints e serão adicionados a esta seção antes das rotas serem ativadas.
 
 > [!note] Dois significados de profile
-> O futuro `ScenarioComponentProfile` descreverá regras de integração/acessibilidade de um
-> componente dentro de cenários. Ele não é o profile JSON de origem dos cinco pacotes
-> descrito na próxima seção.
+> `ScenarioComponentProfile` descreve regras de integração/acessibilidade de um componente
+> dentro de cenários. Ele não é o profile JSON de origem dos cinco pacotes descrito na
+> próxima seção.
 
 ## O que é um profile
 
