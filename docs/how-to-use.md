@@ -306,10 +306,11 @@ o conteúdo do Storybook não é copiado para o Koba.
 ## Cenários declarativos: contrato de autoria
 
 > [!important] Fundação em implementação
-> O contrato, o parser imutável, os profiles v1 e o compilador renderer-neutral já existem
-> no `@koba/contract`, mas as rotas `/scenarios` ainda não estão públicas. Estes checkpoints
-> servem para o Dev validar e compilar a definition antes da integração visual; QA continua
-> usando apenas as superfícies já iniciadas e não precisa editar arquivos.
+> O contrato, o parser imutável, os profiles v1, o compilador renderer-neutral e o protocolo
+> de execução correlacionado já existem no `@koba/contract`, mas as rotas `/scenarios` ainda
+> não estão públicas. Estes checkpoints servem para o Dev validar e compilar a definition
+> antes da integração visual; QA continua usando apenas as superfícies já iniciadas e não
+> precisa editar arquivos.
 
 Um cenário é conteúdo de validação mantido pelo Koba, separado do manifesto do Design
 System. Ele descreve uma composição reproduzível para WC, React e Angular; não é uma story,
@@ -327,6 +328,13 @@ O vocabulário fechado permite `section`, `heading`, `text`, `stack`, `row`, `gr
 `component`. `slot` só pode existir dentro de `component.slots` e projeta filhos reais. O
 grid aceita `span.md` e `span.lg` de 1 a 12 apenas nos filhos diretos. O limite é de 12
 níveis e 200 nós; slots participam das duas contagens.
+
+O conteúdo JSON de cenário também usa um orçamento defensivo comum ao parser, compilador e
+protocolo: profundidade máxima 64, até 20.000 valores e até 1.000.000 de caracteres somando
+chaves e strings. O envelope de execução reserva apenas a margem adicional necessária para
+ledger e fingerprints duplicados. Esses limites incluem props JSON aninhadas e impedem que
+um payload excessivo seja copiado antes da validação. Reduza o fixture em vez de usar o Koba
+como transporte de massa de dados.
 
 O parser rejeita campos extras, árvore vazia, locales ausentes/extras, IDs duplicados,
 funções, ciclos, `undefined`, `NaN`, infinitos, objetos não JSON e props de autoria como
@@ -431,9 +439,52 @@ definition com componente ou binding ausente permanece blocked no runtime corres
 nunca recebe um plano parcial. As rotas e adapters continuam desativados até os próximos
 checkpoints.
 
+### Protocolo de execução e integridade
+
+Uma execução usa um ledger completo e imutável: `sessionId`, `revision`, `scenarioKey`,
+`runtime`, fingerprint do ambiente e fingerprint do plano. O mount recebe esse conjunto em
+`ScenarioRuntimeCustomProps`; atualizações futuras usarão o mesmo
+`ScenarioExecutionRequestDetail` no evento `koba:scenario-execution-request`.
+
+Antes de um adapter poder tocar o DOM, `verifyScenarioExecutionRequest()`:
+
+- exige o formato fechado do request, ambiente e plano, sem getters, funções, ciclos,
+  campos extras ou objetos com protótipo arbitrário;
+- cria uma cópia plain própria e nunca retém arrays ou objetos enviados pelo shell,
+  inclusive `environment.runtimes`;
+- confere versões de schema/compiler/profile, runtime, scenario, bindings, IDs/IDREFs,
+  contagens, eventos e props seguras;
+- recalcula os fingerprints canônicos do ambiente e de todo o plano sem confiar no valor
+  declarado;
+- congela recursivamente somente a cópia integralmente verificada.
+
+Falha de validação não autoriza commit parcial. Quando existe um ledger seguro para
+correlação, o protocolo produz `settled:error` com `INVALID_EXECUTION_REQUEST` e mensagem
+fixa para o usuário; não inclui stack, valor lançado ou conteúdo bruto do DOM.
+
+O state machine puro diferencia valor solicitado e valor já comprometido. O primeiro
+commit bem-sucedido gera `koba:scenario-ready` e `koba:scenario-settled`; uma atualização
+in-place gera somente `settled`, evitando refoco e anúncio de prontidão duplicado. Revisões
+precisam avançar monotonicamente. Retry usa uma revisão nova, atualização com falha mantém
+a última árvore comprometida, uma revisão mais nova invalida trabalho pendente anterior e
+`dispose` impede sinais ou eventos tardios.
+
+Eventos de componente usarão `ScenarioEventDetail`, que acrescenta ao ledger o `nodeId`,
+`componentKey`, nome do evento e `detail` original. O contrato DOM exige
+`data-koba-scenario-node` no host físico para que um evento bubbling/composed seja atribuído
+uma vez ao primeiro componente de origem. O harness compartilhado em
+`tests/helpers/scenarioAdapterConformance.ts` fixa as mesmas expectativas de plano, locale,
+slots, IDs, foco, eventos e cleanup para WC, React e Angular; cada adapter ainda precisa
+passar por ele antes de qualquer rota pública ser ativada.
+
+Neste checkpoint não há ação nova para QA e nenhum ambiente de produção é iniciado. O Dev
+continua preparando o catálogo e o ambiente; os adapters permanecem inativos até seus
+checkpoints próprios.
+
 Valide este checkpoint com comandos que já fazem parte do repositório:
 
 ```bash
+pnpm exec vitest run --project contract packages/contract/src/scenarios/__tests__/scenarioProtocol.test.ts
 pnpm exec vitest run --project contract
 pnpm test
 pnpm build

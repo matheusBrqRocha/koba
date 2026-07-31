@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalScenarioJson,
   compileScenario,
+  defaultEnvironmentState,
+  fingerprintScenarioEnvironment,
   parseScenario,
   SCENARIO_COMPONENT_PROFILES,
+  verifyScenarioExecutionRequest,
   withScenarioEnvironmentLocale,
   type NormalizedCatalogComponent,
   type ManifestArtifact,
@@ -385,8 +388,84 @@ describe('scenario compiler', () => {
       expect(canonicalScenarioJson(JSON.parse(JSON.stringify(projection)))).toBe(
         plan.fingerprint
       );
+      const environment = defaultEnvironmentState();
+      expect(
+        verifyScenarioExecutionRequest({
+          sessionId: 'compiler-contract',
+          revision: 1,
+          scenarioKey: plan.scenarioKey,
+          runtime,
+          environmentFingerprint:
+            fingerprintScenarioEnvironment(environment),
+          planFingerprint: plan.fingerprint,
+          plan,
+          environment
+        }).status
+      ).toBe('verified');
     }
   );
+
+  it('blocks catalog props and duplicate events that execution would reject', () => {
+    const unsafeCatalog = catalog().map((component) =>
+      component.key === 'button'
+        ? {
+            ...component,
+            props: [
+              ...component.props,
+              { name: 'outerHTML', kind: 'text' as const, default: '<p>x</p>' }
+            ],
+            events: [...component.events, ...component.events]
+          }
+        : component
+    );
+    const result = compileScenario(
+      parsedScenario([buttonNode()]),
+      unsafeCatalog,
+      'wc'
+    );
+    expect(result.status).toBe('blocked');
+    if (result.status === 'blocked') {
+      expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(
+        expect.arrayContaining(['INVALID_PROP', 'INVALID_RUNTIME_BINDING'])
+      );
+    }
+  });
+
+  it('keeps escaped canonical fingerprint expansion executable within envelope headroom', () => {
+    const escapedPayload = '\0'.repeat(400_000);
+    const escapedCatalog = catalog().map((component) =>
+      component.key === 'button'
+        ? {
+            ...component,
+            props: [
+              ...component.props,
+              {
+                name: 'payload',
+                kind: 'text' as const,
+                default: escapedPayload
+              }
+            ]
+          }
+        : component
+    );
+    const plan = expectReady(
+      compileScenario(parsedScenario([buttonNode()]), escapedCatalog, 'wc')
+    );
+    expect(plan.fingerprint.length).toBeGreaterThan(2_000_000);
+    const environment = defaultEnvironmentState();
+    expect(
+      verifyScenarioExecutionRequest({
+        sessionId: 'escaped-fingerprint-contract',
+        revision: 1,
+        scenarioKey: plan.scenarioKey,
+        runtime: plan.runtime,
+        environmentFingerprint: fingerprintScenarioEnvironment(environment),
+        planFingerprint: plan.fingerprint,
+        plan,
+        environment
+      }).status
+    ).toBe('verified');
+  });
 
   it('applies control default, initialArgs and scenario override in exact order', () => {
     const plan = expectReady(
@@ -1232,6 +1311,25 @@ describe('scenario compiler', () => {
         : 'INVALID_RUNTIME_BINDING'
     );
   });
+
+  it.each(['wc', 'react', 'angular'] as const)(
+    'blocks a non-Custom-Element tag before producing a %s ready plan',
+    (runtime) => {
+      const invalidCatalog = catalog().map((component) =>
+        component.key === 'button'
+          ? {
+              ...component,
+              tag: 'button',
+              runtimes: runtimeBindings('button', component.reactExport)
+            }
+          : component
+      );
+      expectBlocked(
+        compileScenario(parsedScenario([buttonNode()]), invalidCatalog, runtime),
+        'INVALID_RUNTIME_BINDING'
+      );
+    }
+  );
 
   it.each([
     ['react', { packageName: '@gol-smiles/tangerina-web-core' }],

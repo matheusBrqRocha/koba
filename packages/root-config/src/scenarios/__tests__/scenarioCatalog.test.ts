@@ -4,6 +4,11 @@ import type {
   ScenarioPlanNode,
   ScenarioRenderPlan
 } from '@koba/contract';
+import {
+  defaultEnvironmentState,
+  fingerprintScenarioEnvironment,
+  verifyScenarioExecutionRequest
+} from '@koba/contract';
 import manifestJson from '../../../public/koba-manifest.json';
 import { resetManifestCacheForTests } from '../../catalog/fetchCatalog';
 import {
@@ -106,6 +111,20 @@ describe('Koba scenario catalog', () => {
 
     (['wc', 'react', 'angular'] as const).forEach((runtime) => {
       const plan = readyPlan(entry.runtimes[runtime]);
+      const environment = defaultEnvironmentState();
+      expect(
+        verifyScenarioExecutionRequest({
+          sessionId: 'catalog-contract',
+          revision: 1,
+          scenarioKey: plan.scenarioKey,
+          runtime,
+          environmentFingerprint:
+            fingerprintScenarioEnvironment(environment),
+          planFingerprint: plan.fingerprint,
+          plan,
+          environment
+        }).status
+      ).toBe('verified');
       expect(plan).toMatchObject({
         runtime,
         uniqueComponentCount: 3,

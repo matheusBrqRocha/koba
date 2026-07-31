@@ -20,11 +20,66 @@ export class ScenarioJsonProjectionError extends TypeError {
   }
 }
 
-export const projectScenarioJson = (
+export interface ScenarioJsonProjectionLimits {
+  readonly maxDepth: number;
+  readonly maxEntries: number;
+  readonly maxTotalStringLength: number;
+}
+
+export const SCENARIO_JSON_PROJECTION_LIMITS: ScenarioJsonProjectionLimits =
+  Object.freeze({
+    maxDepth: 64,
+    maxEntries: 20_000,
+    maxTotalStringLength: 1_000_000
+  });
+
+interface ScenarioJsonProjectionState {
+  readonly limits?: ScenarioJsonProjectionLimits;
+  readonly seen: Set<object>;
+  entries: number;
+  totalStringLength: number;
+}
+
+const consumeProjectionBudget = (
+  state: ScenarioJsonProjectionState,
   value: unknown,
-  seen: Set<object> = new Set(),
-  path: string = '$'
+  path: string,
+  depth: number
+): void => {
+  if (!state.limits) {
+    return;
+  }
+  state.entries += 1;
+  if (state.entries > state.limits.maxEntries) {
+    throw new ScenarioJsonProjectionError(
+      path,
+      `Scenario JSON exceeds ${state.limits.maxEntries} entries.`
+    );
+  }
+  if (depth > state.limits.maxDepth) {
+    throw new ScenarioJsonProjectionError(
+      path,
+      `Scenario JSON exceeds depth ${state.limits.maxDepth}.`
+    );
+  }
+  if (typeof value === 'string') {
+    state.totalStringLength += value.length;
+    if (state.totalStringLength > state.limits.maxTotalStringLength) {
+      throw new ScenarioJsonProjectionError(
+        path,
+        `Scenario JSON exceeds ${state.limits.maxTotalStringLength} string characters.`
+      );
+    }
+  }
+};
+
+const projectScenarioJsonValue = (
+  value: unknown,
+  state: ScenarioJsonProjectionState,
+  path: string,
+  depth: number
 ): ScenarioJsonValue => {
+  consumeProjectionBudget(state, value, path, depth);
   if (
     value === null ||
     typeof value === 'string' ||
@@ -47,10 +102,10 @@ export const projectScenarioJson = (
       'Scenario JSON accepts only JSON values.'
     );
   }
-  if (seen.has(value)) {
+  if (state.seen.has(value)) {
     throw new ScenarioJsonProjectionError(path, 'Scenario JSON cannot contain cycles.');
   }
-  seen.add(value);
+  state.seen.add(value);
   try {
     if (Array.isArray(value)) {
       if (Object.getOwnPropertySymbols(value).length > 0) {
@@ -80,7 +135,14 @@ export const projectScenarioJson = (
             'Scenario JSON arrays must be dense data arrays.'
           );
         }
-        result.push(projectScenarioJson(descriptor.value, seen, `${path}[${index}]`));
+        result.push(
+          projectScenarioJsonValue(
+            descriptor.value,
+            state,
+            `${path}[${index}]`,
+            depth + 1
+          )
+        );
       }
       return result;
     }
@@ -99,19 +161,55 @@ export const projectScenarioJson = (
     const descriptors = Object.getOwnPropertyDescriptors(value);
     return Object.fromEntries(
       Object.entries(descriptors).map(([key, descriptor]) => {
+        if (state.limits) {
+          state.totalStringLength += key.length;
+          if (state.totalStringLength > state.limits.maxTotalStringLength) {
+            throw new ScenarioJsonProjectionError(
+              `${path}.${key}`,
+              `Scenario JSON exceeds ${state.limits.maxTotalStringLength} string characters.`
+            );
+          }
+        }
         if (!descriptor.enumerable || !('value' in descriptor)) {
           throw new ScenarioJsonProjectionError(
             `${path}.${key}`,
             'Scenario JSON objects must contain only enumerable data properties.'
           );
         }
-        return [key, projectScenarioJson(descriptor.value, seen, `${path}.${key}`)];
+        return [
+          key,
+          projectScenarioJsonValue(
+            descriptor.value,
+            state,
+            `${path}.${key}`,
+            depth + 1
+          )
+        ];
       })
     );
   } finally {
-    seen.delete(value);
+    state.seen.delete(value);
   }
 };
+
+export const projectScenarioJson = (value: unknown): ScenarioJsonValue =>
+  projectScenarioJsonValue(
+    value,
+    { seen: new Set(), entries: 0, totalStringLength: 0 },
+    '$',
+    0
+  );
+
+export const projectScenarioJsonWithLimits = (
+  value: unknown,
+  limits: ScenarioJsonProjectionLimits = SCENARIO_JSON_PROJECTION_LIMITS
+): ScenarioJsonValue =>
+  projectScenarioJsonValue(
+    value,
+    { limits, seen: new Set(), entries: 0, totalStringLength: 0 },
+    '$',
+    0
+  );
 
 export const deepFreezeScenarioValue = <T>(value: T): T => {
   if (typeof value !== 'object' || value === null) {

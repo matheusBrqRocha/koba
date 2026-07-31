@@ -24,7 +24,7 @@ import {
   canonicalScenarioJson,
   compareUnicodeCodePoints,
   deepFreezeScenarioValue,
-  projectScenarioJson,
+  projectScenarioJsonWithLimits,
   ScenarioJsonProjectionError
 } from './json';
 import { sortScenarioDiagnostics } from './parser';
@@ -45,27 +45,13 @@ import type {
   ScenarioSectionNode,
   ScenarioSlotNode
 } from './types';
+import {
+  isScenarioCustomElementTag,
+  isScenarioIdRefAlias as isIdRefAlias,
+  isUnsafeScenarioPropName
+} from './safety';
 
 const INSTANCE_ID = 'primary';
-const IDREF_ALIASES = new Set([
-  'id',
-  'for',
-  'htmlfor',
-  'list',
-  'arialabelledby',
-  'ariadescribedby',
-  'ariacontrols',
-  'ariaowns',
-  'ariaactivedescendant',
-  'ariadetails',
-  'ariaerrormessage',
-  'ariaflowto',
-  'form',
-  'headers',
-  'itemref',
-  'popovertarget',
-  'commandfor'
-]);
 
 interface LogicalTarget {
   readonly kind: ScenarioNode['kind'] | 'slot';
@@ -196,12 +182,6 @@ const indexNode = (
   }
 };
 
-const normalizeAlias = (value: string): string =>
-  value.replace(/[-_]/g, '').toLowerCase();
-
-const isIdRefAlias = (value: string | undefined): boolean =>
-  typeof value === 'string' && IDREF_ALIASES.has(normalizeAlias(value));
-
 const isNonEmptyNormalized = (value: unknown): value is string =>
   typeof value === 'string' &&
   value.trim().length > 0 &&
@@ -269,7 +249,7 @@ const copyPropValue = (
   node: ScenarioComponentNode
 ): ScenarioJsonValue | undefined => {
   try {
-    return projectScenarioJson(value);
+    return projectScenarioJsonWithLimits(value);
   } catch (error) {
     diagnostic(
       context,
@@ -387,6 +367,16 @@ const resolveComponentProps = (
       }
       return;
     }
+    if (isUnsafeScenarioPropName(name)) {
+      diagnostic(
+        context,
+        'INVALID_PROP',
+        valuePath,
+        `Prop "${name}" is not safe for scenario execution.`,
+        { nodeId: node.id, componentKey: node.componentKey }
+      );
+      return;
+    }
     if (name === managedLocale || localizedNames.has(name)) {
       return;
     }
@@ -445,6 +435,16 @@ const resolveComponentProps = (
       );
       return;
     }
+    if (isUnsafeScenarioPropName(name)) {
+      diagnostic(
+        context,
+        'INVALID_PROP',
+        propPath,
+        `Prop "${name}" is not safe for scenario execution.`,
+        { nodeId: node.id, componentKey: node.componentKey }
+      );
+      return;
+    }
     if (localizedNames.has(name)) {
       diagnostic(
         context,
@@ -491,6 +491,16 @@ const resolveComponentProps = (
         'INVALID_IDREF',
         propPath,
         `Localized prop "${name}" cannot contain a raw ID reference.`,
+        { nodeId: node.id, componentKey: node.componentKey }
+      );
+      return;
+    }
+    if (isUnsafeScenarioPropName(name)) {
+      diagnostic(
+        context,
+        'INVALID_PROP',
+        propPath,
+        `Localized prop "${name}" is not safe for scenario execution.`,
         { nodeId: node.id, componentKey: node.componentKey }
       );
       return;
@@ -714,9 +724,10 @@ const validateBinding = (
   }
 
   let ready: ScenarioReadyRuntimeBinding | null = null;
+  const hasValidTag = isScenarioCustomElementTag(component.tag);
   if (
     runtime === 'wc' &&
-    isNonEmptyNormalized(component.tag) &&
+    hasValidTag &&
     isNonEmptyNormalized(binding.name) &&
     isNonEmptyNormalized(binding.selector) &&
     binding.packageName === '@gol-smiles/tangerina-web-core' &&
@@ -735,6 +746,7 @@ const validateBinding = (
     };
   } else if (
     runtime === 'react' &&
+    hasValidTag &&
     isNonEmptyNormalized(component.reactExport) &&
     isNonEmptyNormalized(binding.name) &&
     binding.packageName === '@gol-smiles/tangerina-react' &&
@@ -752,7 +764,7 @@ const validateBinding = (
     };
   } else if (
     runtime === 'angular' &&
-    isNonEmptyNormalized(component.tag) &&
+    hasValidTag &&
     isNonEmptyNormalized(component.reactExport) &&
     isNonEmptyNormalized(binding.name) &&
     isNonEmptyNormalized(binding.selector) &&
@@ -793,6 +805,7 @@ const projectEvents = (
   context: CompileContext
 ): readonly ScenarioPlanEvent[] => {
   const events: ScenarioPlanEvent[] = [];
+  const eventNames = new Set<string>();
   component.events.forEach((event, index) => {
     if (
       typeof event.event !== 'string' ||
@@ -809,8 +822,20 @@ const projectEvents = (
       );
       return;
     }
+    const eventName = event.event.trim();
+    if (eventNames.has(eventName)) {
+      diagnostic(
+        context,
+        'INVALID_RUNTIME_BINDING',
+        `${path}.events[${index}].event`,
+        `Component event "${eventName}" is duplicated.`,
+        { nodeId: node.id, componentKey: node.componentKey }
+      );
+      return;
+    }
+    eventNames.add(eventName);
     events.push({
-      event: event.event.trim(),
+      event: eventName,
       reactProp: event.reactProp.trim(),
       bubbles: event.bubbles === true,
       cancelable: event.cancelable === true,
@@ -1251,6 +1276,9 @@ const collectReferencedComponentKeys = (
   return [...keys].sort(compareUnicodeCodePoints);
 };
 
+const canonicalBoundedScenarioJson = (value: unknown): string =>
+  canonicalScenarioJson(projectScenarioJsonWithLimits(value));
+
 const compilerCacheKey = (
   definition: ParsedScenarioDefinition,
   catalog: readonly NormalizedCatalogComponent[],
@@ -1270,12 +1298,12 @@ const compilerCacheKey = (
     (key) => catalogByKey.get(key) ?? null
   );
   try {
-    return canonicalScenarioJson({
+    return canonicalBoundedScenarioJson({
       compilerVersion: SCENARIO_COMPILER_VERSION,
       profileVersion: SCENARIO_PROFILE_VERSION,
-      profileFingerprint: canonicalScenarioJson(profileProjection),
-      definitionFingerprint: canonicalScenarioJson(definition),
-      manifestProjectionFingerprint: canonicalScenarioJson({
+      profileFingerprint: canonicalBoundedScenarioJson(profileProjection),
+      definitionFingerprint: canonicalBoundedScenarioJson(definition),
+      manifestProjectionFingerprint: canonicalBoundedScenarioJson({
         artifact: options.artifact,
         components: manifestProjection
       }),
@@ -1348,9 +1376,22 @@ export const compileScenarioWithProfiles = (
     root: compiled.node,
     warnings
   };
+  try {
+    projectScenarioJsonWithLimits(projection);
+  } catch (error) {
+    diagnostic(
+      context,
+      'INVALID_VALUE',
+      '$.plan',
+      error instanceof Error
+        ? error.message
+        : 'Compiled scenario plan exceeds its JSON safety budget.'
+    );
+    return blockedResult(context.diagnostics);
+  }
   const plan: ScenarioRenderPlan = deepFreezeScenarioValue({
     ...projection,
-    fingerprint: canonicalScenarioJson(projection)
+    fingerprint: canonicalBoundedScenarioJson(projection)
   });
   const result: ScenarioCompileResult = deepFreezeScenarioValue({
     status: 'ready' as const,

@@ -2,7 +2,7 @@ import {
   compareUnicodeCodePoints,
   deepFreezeScenarioValue,
   isScenarioPlainRecord as isRecord,
-  projectScenarioJson,
+  projectScenarioJsonWithLimits,
   ScenarioJsonProjectionError
 } from './json';
 import { SCENARIO_V1_LOCALES } from './types';
@@ -31,6 +31,7 @@ import type {
   ScenarioStackNode,
   ScenarioTextNode
 } from './types';
+import { isUnsafeScenarioPropName } from './safety';
 
 const SCENARIO_ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const MAX_SCENARIO_DEPTH = 12;
@@ -39,15 +40,6 @@ const GAPS = new Set<ScenarioGap>(['none', 'xs', 'sm', 'md', 'lg', 'xl']);
 const ALIGNS = new Set<ScenarioAlign>(['start', 'center', 'end', 'stretch']);
 const JUSTIFY = new Set(['start', 'center', 'end', 'between'] as const);
 const TEXT_ELEMENTS = new Set(['p', 'span', 'strong', 'small'] as const);
-const UNSAFE_PROP_NAMES = new Set([
-  'class',
-  'classname',
-  'dangerouslysetinnerhtml',
-  'innerhtml',
-  'role',
-  'style',
-  'tabindex'
-]);
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -180,7 +172,15 @@ const parseSpan = (
   }
   rejectUnknownFields(value, ['md', 'lg'], path, context);
   const result: { md?: ScenarioSpan; lg?: ScenarioSpan } = {};
-  let valid = true;
+  let valid = Object.hasOwn(value, 'md') || Object.hasOwn(value, 'lg');
+  if (!valid) {
+    diagnostic(
+      context,
+      'INVALID_VALUE',
+      path,
+      'Expected at least one responsive span value.'
+    );
+  }
   (['md', 'lg'] as const).forEach((breakpoint) => {
     if (!Object.hasOwn(value, breakpoint)) {
       return;
@@ -396,14 +396,6 @@ const parseLayout = (
   };
 };
 
-const normalizedUnsafePropName = (name: string): string =>
-  name.replace(/[-_]/g, '').toLowerCase();
-
-const isUnsafePropName = (name: string): boolean => {
-  const normalized = normalizedUnsafePropName(name);
-  return normalized.startsWith('on') || UNSAFE_PROP_NAMES.has(normalized);
-};
-
 const parseProps = (
   value: unknown,
   path: string,
@@ -416,7 +408,7 @@ const parseProps = (
   const entries: Array<readonly [string, ScenarioJsonValue]> = [];
   let valid = true;
   Object.entries(value).forEach(([name, propValue]) => {
-    if (name.trim().length === 0 || isUnsafePropName(name)) {
+    if (isUnsafeScenarioPropName(name)) {
       diagnostic(
         context,
         'INVALID_PROP',
@@ -427,7 +419,7 @@ const parseProps = (
       return;
     }
     try {
-      entries.push([name, projectScenarioJson(propValue)]);
+      entries.push([name, projectScenarioJsonWithLimits(propValue)]);
     } catch (error) {
       diagnostic(
         context,
@@ -453,7 +445,7 @@ const parseLocalizedProps = (
   const entries: Array<readonly [string, ScenarioLocalizedText]> = [];
   let valid = true;
   Object.entries(value).forEach(([name, localizedValue]) => {
-    if (name.trim().length === 0 || isUnsafePropName(name)) {
+    if (isUnsafeScenarioPropName(name)) {
       diagnostic(
         context,
         'INVALID_PROP',
@@ -714,7 +706,7 @@ export const parseScenario = (value: unknown): ScenarioParseResult => {
   };
   let projected: ScenarioJsonValue;
   try {
-    projected = projectScenarioJson(value);
+    projected = projectScenarioJsonWithLimits(value);
   } catch (error) {
     const path = error instanceof ScenarioJsonProjectionError ? error.path : '$';
     diagnostic(

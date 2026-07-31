@@ -1,5 +1,6 @@
 export * from './types';
 export * from './compilerTypes';
+export * from './protocolTypes';
 export { canonicalScenarioJson } from './json';
 export { parseScenario, sortScenarioDiagnostics } from './parser';
 export {
@@ -8,6 +9,20 @@ export {
   SCENARIO_PROFILE_VERSION
 } from './profiles';
 export { compileScenario } from './compiler';
+export {
+  completeScenarioExecution,
+  createScenarioExecutionState,
+  disposeScenarioExecution,
+  extractScenarioExecutionLedger,
+  failScenarioExecution,
+  fingerprintScenarioEnvironment,
+  fingerprintScenarioRenderPlan,
+  matchesScenarioExecutionLedger,
+  scenarioExecutionLedger,
+  startScenarioExecution,
+  verifyScenarioExecutionRequest,
+  type ScenarioExecutionRequestVerification
+} from './protocol';
 export {
   scenarioComponentCoverage,
   scenarioRuntimeCoverage,

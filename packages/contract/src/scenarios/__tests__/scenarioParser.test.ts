@@ -336,6 +336,17 @@ describe('parseScenario', () => {
         })
       ])
     );
+
+    const empty = definition();
+    const emptyGrid = empty.root.children[0] as {
+      children: Array<{ span: unknown }>;
+    };
+    emptyGrid.children[0].span = {};
+    expectBlockedWith(
+      empty,
+      'INVALID_VALUE',
+      '$.root.children[0].children[0].span'
+    );
   });
 
   it('requires exactly pt-BR, en-US and es with non-empty values', () => {
@@ -374,7 +385,17 @@ describe('parseScenario', () => {
     expectBlockedWith(source, 'INVALID_VALUE', '$.tags[1]');
   });
 
-  it.each(['onClick', 'on-click', 'role', 'tabIndex', 'className', 'style', 'innerHTML'])(
+  it.each([
+    'onClick',
+    'on-click',
+    'role',
+    'tabIndex',
+    'className',
+    'style',
+    'innerHTML',
+    'outerHTML',
+    'srcdoc'
+  ])(
     'blocks unsafe author prop %s',
     (propName) => {
       const source = definition();
