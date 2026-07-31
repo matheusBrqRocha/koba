@@ -1,0 +1,719 @@
+.koba-content:has(.koba-scenario-screen) {
+  max-width: 1440px;
+  padding-inline: 24px;
+}
+
+.koba-scenario-screen {
+  --koba-scenario-ink: #0d0d12;
+  --koba-scenario-surface: #ffffff;
+  --koba-scenario-control: #460e78;
+  --koba-scenario-ready: #16663f;
+  --koba-scenario-blocked: #78500f;
+  --koba-scenario-error: #8a2330;
+  width: 100%;
+  max-width: 1360px;
+  min-width: 0;
+  margin: 0 auto;
+  color: var(--koba-scenario-ink);
+}
+
+.koba-scenario-screen *,
+.koba-scenario-screen *::before,
+.koba-scenario-screen *::after {
+  box-sizing: border-box;
+}
+
+.koba-scenario-screen__header {
+  display: grid;
+  max-width: 840px;
+  min-width: 0;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.koba-scenario-screen__eyebrow {
+  width: fit-content;
+  margin: 0;
+  color: var(--koba-scenario-control);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.koba-scenario-screen__title {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 46px);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-screen__description {
+  max-width: 760px;
+  margin: 0;
+  color: var(--koba-text-muted);
+  font-size: 17px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-screen__back {
+  width: fit-content;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--koba-scenario-control);
+  font-weight: 800;
+  text-underline-offset: 4px;
+}
+
+.koba-scenario-screen__back:focus-visible,
+.koba-scenario-card:focus-visible,
+.koba-scenario-runtime-field__select:focus-visible,
+.koba-scenario-state-panel__retry:focus-visible,
+.koba-scenario-inspector__summary:focus-visible,
+.koba-scenario-inspector__clear:focus-visible,
+.koba-scenario-canvas__title:focus-visible,
+.koba-scenario-inspector__title:focus-visible {
+  outline: 3px solid var(--koba-scenario-control);
+  outline-offset: 3px;
+}
+
+.koba-scenario-canvas__title:focus,
+.koba-scenario-inspector__title:focus {
+  outline: 3px solid var(--koba-scenario-control);
+  outline-offset: 3px;
+}
+
+.koba-scenario-catalog__summary,
+.koba-scenario-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+  border-block: 1px solid var(--koba-border);
+  background: rgba(255, 255, 255, 0.76);
+}
+
+.koba-scenario-catalog__summary {
+  margin-bottom: 32px;
+}
+
+.koba-scenario-metadata {
+  margin-bottom: 28px;
+}
+
+.koba-scenario-metadata__item {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 14px 16px;
+}
+
+.koba-scenario-metadata__item dt {
+  margin: 0 0 4px;
+  color: var(--koba-text-muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.koba-scenario-metadata__item dd {
+  min-width: 0;
+  margin: 0;
+  font-family: ui-monospace, 'SF Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-catalog__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.koba-scenario-catalog__item {
+  min-width: 0;
+}
+
+.koba-scenario-card {
+  min-height: 48px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid var(--koba-border);
+  border-left: 6px solid var(--koba-scenario-control);
+  border-radius: 12px;
+  background: var(--koba-scenario-surface);
+  color: var(--koba-scenario-ink);
+  text-decoration: none;
+  box-shadow: var(--koba-shadow);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.koba-scenario-card:hover {
+  border-color: var(--koba-scenario-control);
+  box-shadow: var(--koba-shadow-hover);
+  transform: translateY(-2px);
+}
+
+.koba-scenario-card__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.koba-scenario-card__category {
+  color: var(--koba-scenario-control);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.koba-scenario-card__key {
+  padding: 0;
+  background: transparent;
+  color: var(--koba-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-card__name {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-card__description {
+  margin: 0;
+  color: var(--koba-text-muted);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-card__evidence {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--koba-border);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.koba-scenario-card__component-list {
+  color: var(--koba-text-muted);
+  font-family: ui-monospace, 'SF Mono', monospace;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-card__coverage {
+  color: var(--koba-scenario-blocked);
+  font-weight: 800;
+}
+
+.koba-scenario-card__coverage[data-coverage-status='ready'] {
+  color: var(--koba-scenario-ready);
+}
+
+.koba-scenario-card__action {
+  color: var(--koba-scenario-control);
+  font-weight: 800;
+}
+
+.koba-scenario-catalog__empty {
+  padding: 32px;
+  border: 1px dashed var(--koba-border);
+  border-radius: 12px;
+  background: var(--koba-scenario-surface);
+}
+
+.koba-scenario-catalog__empty h2,
+.koba-scenario-catalog__empty p {
+  margin: 0;
+}
+
+.koba-scenario-catalog__empty p {
+  margin-top: 8px;
+  color: var(--koba-text-muted);
+}
+
+.koba-scenario-runtime-field {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.koba-scenario-runtime-field__label {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.koba-scenario-runtime-field__select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 40px 10px 12px;
+  border: 1px solid #6d6d78;
+  border-radius: 8px;
+  background: var(--koba-scenario-surface);
+  color: var(--koba-scenario-ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+.koba-scenario-runtime-field__help {
+  margin: 0;
+  color: var(--koba-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.koba-scenario-execution {
+  min-width: 0;
+}
+
+.koba-scenario-canvas {
+  position: relative;
+  min-width: 0;
+  min-height: 360px;
+  padding: 20px;
+  border: 1px solid var(--koba-border);
+  border-left: 7px solid var(--koba-scenario-control);
+  border-radius: 12px;
+  background: var(--koba-scenario-surface);
+  box-shadow: var(--koba-shadow);
+}
+
+.koba-scenario-canvas[data-scenario-state='ready'] {
+  border-left-color: var(--koba-scenario-ready);
+}
+
+.koba-scenario-canvas[data-scenario-state='blocked'] {
+  border-left-color: var(--koba-scenario-blocked);
+}
+
+.koba-scenario-canvas[data-scenario-state='error'] {
+  border-left-color: var(--koba-scenario-error);
+}
+
+.koba-scenario-canvas__title {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 24px;
+  font-size: clamp(20px, 3vw, 26px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-mount {
+  min-width: 0;
+}
+
+.koba-scenario-state-panel {
+  min-width: 0;
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--koba-border);
+  border-left: 5px solid var(--koba-scenario-control);
+  border-radius: 8px;
+  background: #f8f7fa;
+}
+
+.koba-scenario-state-panel[hidden] {
+  display: none;
+}
+
+.koba-scenario-state-panel[data-scenario-panel-state='ready'] {
+  border-left-color: var(--koba-scenario-ready);
+  background: #eff8f3;
+}
+
+.koba-scenario-state-panel[data-scenario-panel-state='blocked'] {
+  border-left-color: var(--koba-scenario-blocked);
+  background: #fff8e8;
+}
+
+.koba-scenario-state-panel[data-scenario-panel-state='error'] {
+  border-left-color: var(--koba-scenario-error);
+  background: #fff1f2;
+}
+
+.koba-scenario-state-panel__title,
+.koba-scenario-state-panel__message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-state-panel__title {
+  font-size: 18px;
+}
+
+.koba-scenario-state-panel__message {
+  margin-top: 8px;
+  color: #3d3d47;
+  line-height: 1.55;
+}
+
+.koba-scenario-state-panel__diagnostics {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.koba-scenario-diagnostic {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid currentColor;
+}
+
+.koba-scenario-diagnostic__message {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-diagnostic__technical,
+.koba-scenario-diagnostic__context {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-family: ui-monospace, 'SF Mono', monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-state-panel__retry,
+.koba-scenario-inspector__clear {
+  min-width: 48px;
+  min-height: 48px;
+  margin-top: 18px;
+  padding: 10px 16px;
+  border: 1px solid var(--koba-scenario-control);
+  border-radius: 8px;
+  background: var(--koba-scenario-control);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.koba-scenario-state-panel__retry[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.72;
+}
+
+.koba-scenario-execution__status {
+  min-height: 28px;
+  margin: 12px 0 0;
+  color: #3d3d47;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-inspector {
+  min-width: 0;
+  margin-top: 28px;
+  border: 1px solid var(--koba-border);
+  border-radius: 10px;
+  background: var(--koba-scenario-surface);
+}
+
+.koba-scenario-inspector__summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  color: var(--koba-scenario-control);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.koba-scenario-inspector__body {
+  min-width: 0;
+  padding: 4px 16px 20px;
+  border-top: 1px solid var(--koba-border);
+}
+
+.koba-scenario-inspector__title {
+  margin: 16px 0 0;
+  font-size: 20px;
+}
+
+.koba-scenario-inspector__hint,
+.koba-scenario-inspector__empty {
+  margin: 8px 0 0;
+  color: var(--koba-text-muted);
+  line-height: 1.5;
+}
+
+.koba-scenario-inspector__stream {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.koba-scenario-inspector__event {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--koba-border);
+  border-radius: 8px;
+  background: #fafafd;
+}
+
+.koba-scenario-inspector__event-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.koba-scenario-inspector__event-name,
+.koba-scenario-inspector__event-detail {
+  padding: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.koba-scenario-inspector__event-sequence,
+.koba-scenario-inspector__event-origin {
+  color: var(--koba-text-muted);
+  font-family: ui-monospace, 'SF Mono', monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.koba-scenario-node--section,
+.koba-scenario-node--stack,
+.koba-scenario-node--row,
+.koba-scenario-node--grid,
+.koba-scenario-node--component,
+.koba-scenario-node--heading,
+.koba-scenario-node--text {
+  min-width: 0;
+}
+
+.koba-scenario-node--section,
+.koba-scenario-node--stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.koba-scenario-node--section {
+  gap: 16px;
+}
+
+.koba-scenario-node--row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.koba-scenario-node--grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-koba-scenario-gap='none'] {
+  --koba-scenario-node-gap: 0;
+  gap: 0;
+}
+
+[data-koba-scenario-gap='xs'] {
+  --koba-scenario-node-gap: 8px;
+  gap: 8px;
+}
+
+[data-koba-scenario-gap='sm'] {
+  --koba-scenario-node-gap: 16px;
+  gap: 16px;
+}
+
+[data-koba-scenario-gap='md'] {
+  --koba-scenario-node-gap: 24px;
+  gap: 24px;
+}
+
+[data-koba-scenario-gap='lg'] {
+  --koba-scenario-node-gap: 32px;
+  gap: 32px;
+}
+
+[data-koba-scenario-gap='xl'] {
+  --koba-scenario-node-gap: 40px;
+  gap: 40px;
+}
+
+[data-koba-scenario-align='start'] {
+  align-items: flex-start;
+}
+
+[data-koba-scenario-align='center'] {
+  align-items: center;
+}
+
+[data-koba-scenario-align='end'] {
+  align-items: flex-end;
+}
+
+[data-koba-scenario-align='stretch'] {
+  align-items: stretch;
+}
+
+[data-koba-scenario-justify='start'] {
+  justify-content: flex-start;
+}
+
+[data-koba-scenario-justify='center'] {
+  justify-content: center;
+}
+
+[data-koba-scenario-justify='end'] {
+  justify-content: flex-end;
+}
+
+[data-koba-scenario-justify='between'] {
+  justify-content: space-between;
+}
+
+@media (max-width: 479px) {
+  .koba-scenario-node--row > * {
+    flex: 1 1 100%;
+  }
+}
+
+@media (min-width: 768px) {
+  .koba-content:has(.koba-scenario-screen) {
+    padding-inline: 40px;
+  }
+
+  .koba-scenario-catalog__grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .koba-scenario-catalog__item {
+    grid-column: span 6;
+  }
+
+  .koba-scenario-runtime-field {
+    width: min(100%, 360px);
+  }
+
+  .koba-scenario-canvas {
+    padding: 28px;
+  }
+
+  .koba-scenario-node--grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    row-gap: var(--koba-scenario-node-gap, 16px);
+    column-gap: 16px;
+  }
+
+  .koba-scenario-node--grid > * {
+    min-width: 0;
+    grid-column: span 12;
+  }
+
+  [data-koba-scenario-span-md='1'] { grid-column: span 1; }
+  [data-koba-scenario-span-md='2'] { grid-column: span 2; }
+  [data-koba-scenario-span-md='3'] { grid-column: span 3; }
+  [data-koba-scenario-span-md='4'] { grid-column: span 4; }
+  [data-koba-scenario-span-md='5'] { grid-column: span 5; }
+  [data-koba-scenario-span-md='6'] { grid-column: span 6; }
+  [data-koba-scenario-span-md='7'] { grid-column: span 7; }
+  [data-koba-scenario-span-md='8'] { grid-column: span 8; }
+  [data-koba-scenario-span-md='9'] { grid-column: span 9; }
+  [data-koba-scenario-span-md='10'] { grid-column: span 10; }
+  [data-koba-scenario-span-md='11'] { grid-column: span 11; }
+  [data-koba-scenario-span-md='12'] { grid-column: span 12; }
+}
+
+@media (min-width: 1024px) {
+  .koba-scenario-catalog__grid {
+    gap: 24px;
+  }
+
+  .koba-scenario-catalog__item {
+    grid-column: span 4;
+  }
+
+  .koba-scenario-node--grid {
+    row-gap: var(--koba-scenario-node-gap, 24px);
+    column-gap: 24px;
+  }
+
+  [data-koba-scenario-span-lg='1'] { grid-column: span 1; }
+  [data-koba-scenario-span-lg='2'] { grid-column: span 2; }
+  [data-koba-scenario-span-lg='3'] { grid-column: span 3; }
+  [data-koba-scenario-span-lg='4'] { grid-column: span 4; }
+  [data-koba-scenario-span-lg='5'] { grid-column: span 5; }
+  [data-koba-scenario-span-lg='6'] { grid-column: span 6; }
+  [data-koba-scenario-span-lg='7'] { grid-column: span 7; }
+  [data-koba-scenario-span-lg='8'] { grid-column: span 8; }
+  [data-koba-scenario-span-lg='9'] { grid-column: span 9; }
+  [data-koba-scenario-span-lg='10'] { grid-column: span 10; }
+  [data-koba-scenario-span-lg='11'] { grid-column: span 11; }
+  [data-koba-scenario-span-lg='12'] { grid-column: span 12; }
+}
+
+@media (forced-colors: active) {
+  .koba-scenario-card,
+  .koba-scenario-canvas,
+  .koba-scenario-state-panel,
+  .koba-scenario-inspector,
+  .koba-scenario-inspector__event,
+  .koba-scenario-runtime-field__select {
+    border-color: CanvasText;
+  }
+
+  .koba-scenario-screen__back:focus-visible,
+  .koba-scenario-card:focus-visible,
+  .koba-scenario-runtime-field__select:focus-visible,
+  .koba-scenario-state-panel__retry:focus-visible,
+  .koba-scenario-inspector__summary:focus-visible,
+  .koba-scenario-inspector__clear:focus-visible,
+  .koba-scenario-canvas__title:focus,
+  .koba-scenario-inspector__title:focus {
+    outline-color: Highlight;
+  }
+
+  .koba-scenario-state-panel__retry,
+  .koba-scenario-inspector__clear {
+    border: 2px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koba-scenario-card {
+    transition: none;
+  }
+}

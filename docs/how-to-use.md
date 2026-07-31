@@ -631,7 +631,53 @@ host. O caminho anterior do MFE Angular permanece inalterado quando a custom pro
 
 Este checkpoint continua inativo para QA: o root-config não envia `scenarioExecution`, não
 há rota ou activity pública nova e nenhum ambiente de produção é iniciado. O próximo
-checkpoint é o handoff visual no shell, com foco, estados e rotas acessíveis.
+checkpoint integra o protocolo de foco e announcements ao shell ainda sem rota pública.
+
+### Shell visual de cenários (checkpoint inativo)
+
+O root-config possui views parametrizadas para o futuro catálogo e detalhe de cenários.
+Elas são testadas diretamente, mas ainda não foram conectadas ao header, ao roteamento ou
+às activities Single-SPA. Dev e QA não devem ativá-las manualmente: o fluxo publicado do
+Koba continua inalterado até a ativação atômica de rota, shell e runtime.
+
+O catálogo é uma bancada operacional, não uma galeria de variantes. Cada cenário usa um
+único link nativo para a URL canônica em Web Component e mostra nome, descrição,
+categoria, componentes, instâncias e cobertura das três runtimes. A cobertura integral usa
+estado visual de pronto; cobertura parcial ou bloqueada usa estado de atenção. O Koba não
+repete API, Controls, exemplos isolados ou documentação que pertence ao Storybook.
+
+O detalhe fornece:
+
+- um único `h1`, metadata operacional em `dl` e o select nativo **Runtime em execução**;
+- um canvas nomeado e estável, com `aria-busy` somente durante trabalho pendente;
+- um único status `polite`, irmão imediato e externo ao canvas ocupado;
+- painéis persistentes não-live para loading, avisos, bloqueio e erro;
+- retry conectado e desabilitado semanticamente durante uma nova tentativa;
+- Event Inspector não-sticky, limitado aos 50 eventos mais recentes, sem live region e
+  com payload formatado como texto inerte;
+- estados diretos para catálogo vazio, runtime indisponível, chave desconhecida, erro e
+  descarte.
+
+A API `setRuntime()` troca runtime, resultado de compilação, metadata, select, título,
+readiness e status no mesmo DOM. Select, canvas, `h2`, mount point e status não são
+recriados; uma runtime indisponível solicitada por URL permanece selecionada e apresenta os
+diagnósticos bloqueantes. O futuro controlador deve seguir esta ordem no switch: descartar
+o adapter anterior, limpar os eventos observados, chamar `setRuntime()` e montar somente o
+novo adapter. Controles sem handler ficam desabilitados ou ocultos para não simular uma
+operação inexistente.
+
+O CSS do checkpoint fica isolado em `scenario-layout.css`. A página usa limites de
+1440/1360 px, padding horizontal de 24 px em SM e 40 px a partir de MD, cards 12/6/4
+colunas e gutters de 16/24 px. Os layouts declarativos mantêm spans e gap vertical, fazem
+reflow das rows abaixo de 480 px, usam `min-width: 0`, targets mínimos de 48 px, foco
+programático visível, forced colors e reduced motion. O stylesheet não alcança os
+internals ou Shadow DOM do Tangerina e não seleciona tags Tangerina genericamente; apenas
+os hosts e layouts normativos declarados pelo plano recebem classes do Koba.
+
+O retorno de foco do clear do Inspector vai ao seu heading persistente com scroll normal.
+O settlement de rota, switch e retry ainda não move foco por conta própria: ownership,
+cancelamento por interação/revisão e watchdog entram no próximo checkpoint antes de as
+rotas se tornarem públicas.
 
 Valide este checkpoint com comandos que já fazem parte do repositório:
 
@@ -640,17 +686,19 @@ pnpm exec vitest run --project contract packages/contract/src/scenarios/__tests_
 pnpm exec vitest run --project mfe-wc packages/mfe-wc/src/__tests__/wcScenarioAdapter.test.ts
 pnpm exec vitest run --project mfe-react packages/mfe-react/src/__tests__/reactScenarioAdapter.test.tsx packages/mfe-react/src/__tests__/spaScenarioBoundary.test.tsx
 pnpm exec vitest run --project mfe-angular packages/mfe-angular/src/app/__tests__/angularScenarioAdapter.test.ts packages/mfe-angular/src/app/__tests__/angularScenarioLifecycle.test.ts packages/mfe-angular/src/app/__tests__/spaScenarioBoundary.test.ts
+pnpm exec vitest run --project root-config packages/root-config/src/scenarios/__tests__/scenarioShellState.test.ts packages/root-config/src/scenarios/__tests__/scenarioEventInspector.test.ts packages/root-config/src/scenarios/__tests__/scenarioScreen.test.ts packages/root-config/src/scenarios/__tests__/scenarioLayout.test.ts
 pnpm exec vitest run --project mfe-wc
 pnpm exec vitest run --project mfe-react
 pnpm exec vitest run --project mfe-angular
+pnpm exec vitest run --project root-config
 pnpm exec vitest run --project contract
 pnpm test
 pnpm build
 ```
 
-Os quatro primeiros comandos isolam contrato e adapters; os demais protegem os pacotes, o
-monorepo e os quatro builds. O handoff visual para QA entra no próximo checkpoint e será
-adicionado a esta seção antes das rotas serem ativadas.
+Os cinco primeiros comandos isolam contrato, adapters e shell; os demais protegem os
+pacotes, o monorepo e os quatro builds. Foco/announcements e ativação de rota permanecem
+checkpoints separados e serão adicionados a esta seção antes da entrega para QA.
 
 > [!note] Dois significados de profile
 > `ScenarioComponentProfile` descreve regras de integração/acessibilidade de um componente
