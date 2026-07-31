@@ -1,6 +1,11 @@
 import {
   buildSlotMarkup,
+  KOBA_ENVIRONMENT_STATE_EVENT,
+  KOBA_RUNTIME_ENVIRONMENT_APPLIED_EVENT,
   isRuntimeAvailable,
+  normalizeEnvironmentState,
+  parseEnvironmentState,
+  withEnvironmentLocale,
   type CatalogComponent,
   type CompareState
 } from '@koba/contract';
@@ -56,6 +61,8 @@ export const createWcStage = (
 
   const host = document.createElement(component.tag);
   let assignedPropertyNames = new Set<string>();
+  let currentState = initialState;
+  let environment = parseEnvironmentState(window.location.search);
 
   const eventListeners = component.events.map(({ event: eventName }) => {
     const listener: EventListener = (event) => {
@@ -66,13 +73,46 @@ export const createWcStage = (
     return { eventName, listener };
   });
 
+  const applyEnvironment = (): void => {
+    host.lang = environment.locale;
+    host.dataset.kobaLocale = environment.locale;
+    assignedPropertyNames = assignProperties(
+      host,
+      assignedPropertyNames,
+      withEnvironmentLocale(component, currentState.props, environment.locale)
+    );
+    window.dispatchEvent(
+      new CustomEvent(KOBA_RUNTIME_ENVIRONMENT_APPLIED_EVENT, {
+        detail: { runtime: 'wc', locale: environment.locale }
+      })
+    );
+  };
+
+  const renderState = (): void => {
+    host.innerHTML = buildSlotMarkup(component, currentState.slots);
+    applyEnvironment();
+  };
+
   const update = (state: CompareState): void => {
     if (state.componentKey !== component.key) {
       return;
     }
-    host.innerHTML = buildSlotMarkup(component, state.slots);
-    assignedPropertyNames = assignProperties(host, assignedPropertyNames, state.props);
+    currentState = state;
+    renderState();
   };
+
+  const onEnvironmentChange = (event: Event): void => {
+    environment = normalizeEnvironmentState(
+      (event as CustomEvent<unknown>).detail,
+      environment
+    );
+    applyEnvironment();
+  };
+
+  window.addEventListener(
+    KOBA_ENVIRONMENT_STATE_EVENT,
+    onEnvironmentChange
+  );
 
   update(initialState);
   container.replaceChildren(host);
@@ -80,6 +120,10 @@ export const createWcStage = (
   return {
     update,
     dispose: () => {
+      window.removeEventListener(
+        KOBA_ENVIRONMENT_STATE_EVENT,
+        onEnvironmentChange
+      );
       eventListeners.forEach(({ eventName, listener }) => {
         host.removeEventListener(eventName, listener);
       });

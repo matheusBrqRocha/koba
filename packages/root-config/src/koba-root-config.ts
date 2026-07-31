@@ -31,6 +31,10 @@ import {
   syncEnvironmentContext
 } from './environment/environmentController';
 import {
+  validationRuntimesForPath,
+  waitForRuntimeEnvironmentCommit
+} from './environment/runtimeEnvironmentCommit';
+import {
   flushPendingUrlWrites,
   syncGlobalNavigationHrefs,
   withGlobalUrlState
@@ -134,6 +138,7 @@ const bootstrap = async (): Promise<void> => {
 
   const layoutEngine = constructLayoutEngine({ routes, applications });
   let activePath = window.location.pathname;
+  let activeEnvironmentCommit: AbortController | undefined;
 
   const syncShellScreens = (): void => {
     const nextPath = window.location.pathname;
@@ -160,6 +165,38 @@ const bootstrap = async (): Promise<void> => {
     }
   };
 
+  const applyEmbeddedSnapshot = async (
+    snapshot: NonNullable<typeof initialSnapshot>
+  ): Promise<void> => {
+    activeEnvironmentCommit?.abort();
+    const controller = new AbortController();
+    activeEnvironmentCommit = controller;
+    const committed = waitForRuntimeEnvironmentCommit(
+      snapshot.environment.locale,
+      validationRuntimesForPath(
+        window.location.pathname,
+        catalog,
+        snapshot.environment
+      ),
+      5_000,
+      controller.signal
+    );
+    applyEnvironmentStateFromParent(snapshot.environment);
+    await triggerAppChange();
+    if (controller.signal.aborted) {
+      return;
+    }
+    syncShellScreens();
+    // O primeiro evento pode anteceder o listener de uma runtime que acabou de
+    // montar. A reaplicação após o sync é idempotente e garante que
+    // todas as runtimes tenham a oportunidade de confirmar o mesmo snapshot.
+    applyEnvironmentStateFromParent(snapshot.environment);
+    await committed;
+    if (activeEnvironmentCommit === controller) {
+      activeEnvironmentCommit = undefined;
+    }
+  };
+
   bindShellNavigation();
   mountEnvironmentController(catalog, { renderBar: !embedded });
   window.addEventListener('single-spa:routing-event', syncShellScreens);
@@ -170,18 +207,20 @@ const bootstrap = async (): Promise<void> => {
   start({ urlRerouteOnly: true });
   if (!embedded) {
     viewportController = mountViewportController(catalog);
-  } else {
-    setEmbeddedSnapshotHandler(async (snapshot) => {
-      applyEnvironmentStateFromParent(snapshot.environment);
-      await triggerAppChange();
-      syncShellScreens();
-    });
   }
   syncShellScreens();
   if (embedded) {
     await triggerAppChange();
     syncShellScreens();
+    if (initialSnapshot) {
+      try {
+        await applyEmbeddedSnapshot(initialSnapshot);
+      } catch {
+        return;
+      }
+    }
     markEmbeddedFrameBootstrapped();
+    setEmbeddedSnapshotHandler(applyEmbeddedSnapshot);
   }
   if (!embedded) {
     void mountDsSourceBar({ manifestSummary: manifest?.summary });

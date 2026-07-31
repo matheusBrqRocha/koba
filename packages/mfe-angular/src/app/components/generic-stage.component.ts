@@ -6,15 +6,22 @@ import {
   ViewContainerRef,
   computed,
   effect,
+  inject,
   input,
   untracked,
   viewChild
 } from '@angular/core';
 import type { ComponentRef, OnDestroy } from '@angular/core';
 import { DIRECTIVES } from '@gol-smiles/tangerina-angular';
-import { buildSlotMarkup, isRuntimeAvailable } from '@koba/contract';
+import {
+  buildSlotMarkup,
+  isRuntimeAvailable,
+  KOBA_RUNTIME_ENVIRONMENT_APPLIED_EVENT,
+  withEnvironmentLocale
+} from '@koba/contract';
 import type { CatalogComponent } from '../types/catalog.types';
 import type { EventLogEntry } from '../types/compare.types';
+import { EnvironmentStateService } from '../services/environment-state.service';
 
 type DynamicComponentClass = new (...args: never[]) => unknown;
 type DynamicComponentRef = ComponentRef<Record<string, unknown>>;
@@ -60,6 +67,7 @@ export class GenericStageComponent implements OnDestroy {
   @Output() readonly eventFired = new EventEmitter<EventLogEntry>();
 
   private readonly outletRef = viewChild.required('outlet', { read: ViewContainerRef });
+  private readonly environmentState = inject(EnvironmentStateService);
 
   protected readonly componentClass = computed(() =>
     isRuntimeAvailable(this.component(), 'angular')
@@ -75,6 +83,7 @@ export class GenericStageComponent implements OnDestroy {
       const ComponentClass = this.componentClass();
       const container = this.outletRef();
       untracked(() => {
+        const locale = this.environmentState.state().locale;
         this.teardown();
         container.clear();
         this.activeRef = null;
@@ -84,7 +93,7 @@ export class GenericStageComponent implements OnDestroy {
         const ref = container.createComponent(ComponentClass as never) as DynamicComponentRef;
         this.activeRef = ref;
         this.bindEvents(ref, this.component());
-        this.setInputs(ref, this.props());
+        this.setInputs(ref, this.props(), locale);
         this.applySlots(ref, this.component(), this.slots());
         ref.changeDetectorRef.detectChanges();
       });
@@ -92,9 +101,10 @@ export class GenericStageComponent implements OnDestroy {
 
     effect(() => {
       const props = this.props();
+      const locale = this.environmentState.state().locale;
       untracked(() => {
         if (this.activeRef) {
-          this.setInputs(this.activeRef, props);
+          this.setInputs(this.activeRef, props, locale);
         }
       });
     });
@@ -110,8 +120,28 @@ export class GenericStageComponent implements OnDestroy {
     });
   }
 
-  private setInputs(componentRef: DynamicComponentRef, props: Record<string, unknown>): void {
-    Object.entries(props).forEach(([key, value]) => componentRef.setInput(key, value));
+  private setInputs(
+    componentRef: DynamicComponentRef,
+    props: Record<string, unknown>,
+    locale: import('@koba/contract').KobaLocale
+  ): void {
+    const effectiveProps = withEnvironmentLocale(
+      this.component(),
+      props,
+      locale
+    );
+    Object.entries(effectiveProps).forEach(([key, value]) =>
+      componentRef.setInput(key, value)
+    );
+    const host = componentRef.location.nativeElement as HTMLElement;
+    host.lang = locale;
+    host.dataset.kobaLocale = locale;
+    componentRef.changeDetectorRef.detectChanges();
+    window.dispatchEvent(
+      new CustomEvent(KOBA_RUNTIME_ENVIRONMENT_APPLIED_EVENT, {
+        detail: { runtime: 'angular', locale }
+      })
+    );
   }
 
   private bindEvents(componentRef: DynamicComponentRef, component: CatalogComponent): void {

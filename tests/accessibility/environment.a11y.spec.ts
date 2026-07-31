@@ -13,11 +13,46 @@ const formatViolations = (
 
 test.describe('ambiente global de validação', () => {
   test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/compare/button');
     await expect(
       page.getByRole('region', { name: 'Ambiente de validação' })
     ).toBeVisible();
     await expect(page.locator('.koba-wc-compare')).toBeVisible();
+  });
+
+  test('aplica locale nos hosts sem alterar o idioma do shell e persiste na URL', async ({
+    page
+  }) => {
+    const environment = page.getByRole('region', {
+      name: 'Ambiente de validação'
+    });
+
+    await environment
+      .getByRole('combobox', { name: 'Locale do componente' })
+      .selectOption('es');
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+    await expect(page.locator('html')).toHaveAttribute('data-koba-locale', 'es');
+    for (const runtime of ['wc', 'react', 'angular']) {
+      const host = page.locator(`.koba-compare__pane--${runtime} tgr-button`);
+      await expect(host).toHaveAttribute('lang', 'es');
+      await expect(host).toHaveAttribute('data-koba-locale', 'es');
+    }
+    await expect(environment.locator('[data-locale-support-badge]')).toHaveText(
+      'lang apenas'
+    );
+    await expect(page.getByRole('button', { name: 'Verificar' })).toBeDisabled();
+    await expect
+      .poll(() => {
+        const raw = new URL(page.url()).searchParams.get('env');
+        return raw ? JSON.parse(raw) : null;
+      })
+      .toMatchObject({ version: 3, locale: 'es' });
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+    await expect(page.locator('html')).toHaveAttribute('data-koba-locale', 'es');
   });
 
   test('aplica marca e tema no contrato atual, no legado e na URL', async ({
@@ -104,7 +139,7 @@ test.describe('ambiente global de validação', () => {
           paddingLeft: style.paddingLeft
         };
       })
-    ).toEqual({ columnGap: '24px', paddingLeft: '40px' });
+    ).toEqual({ columnGap: '24px', paddingLeft: '0px' });
     await page.setViewportSize({ width: 800, height: 900 });
     expect(
       await overlays.first().evaluate((element) => {
@@ -227,6 +262,72 @@ test.describe('ambiente global de validação', () => {
     expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
   });
 
+  test('alterna entre layout compacto e inline exatamente em 1440px', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1439, height: 900 });
+    const configure = page.getByRole('button', {
+      name: 'Configurar ambiente'
+    });
+    await expect(configure).toBeVisible();
+    await configure.click();
+    await expect(
+      page.getByRole('button', { name: 'Fechar configurações' })
+    ).toBeFocused();
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(configure).toBeHidden();
+    await expect(
+      page
+        .getByRole('region', { name: 'Ambiente de validação' })
+        .getByRole('combobox', { name: 'Locale do componente' })
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Ambiente de validação' })
+        .getByRole('combobox', { name: 'Marca' })
+    ).toBeFocused();
+    const localeLayout = await page.evaluate(() => {
+      const select = document.querySelector<HTMLSelectElement>(
+        '#koba-environment select[name="locale"]'
+      )!;
+      const label = document.getElementById('koba-environment-locale-label')!;
+      const inner = document.querySelector<HTMLElement>(
+        '.koba-environment__inner'
+      )!;
+      const form = document.querySelector<HTMLFormElement>(
+        '.koba-environment-form'
+      )!;
+      const angular = form.querySelector<HTMLElement>(
+        '[data-environment-runtime="angular"]'
+      )!;
+      return {
+        selectWidth: select.getBoundingClientRect().width,
+        labelClientWidth: label.clientWidth,
+        labelScrollWidth: label.scrollWidth,
+        formClientWidth: form.clientWidth,
+        formScrollWidth: form.scrollWidth,
+        angularRight: angular.getBoundingClientRect().right,
+        innerRight: inner.getBoundingClientRect().right
+      };
+    });
+    expect(localeLayout.selectWidth).toBeGreaterThanOrEqual(220);
+    expect(localeLayout.labelScrollWidth).toBeLessThanOrEqual(
+      localeLayout.labelClientWidth
+    );
+    expect(localeLayout.formScrollWidth).toBeLessThanOrEqual(
+      localeLayout.formClientWidth
+    );
+    expect(localeLayout.angularRight).toBeLessThanOrEqual(
+      localeLayout.innerRight
+    );
+    const dimensions = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth
+    }));
+    expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
+  });
+
   test('empilha duas runtimes em 320px sem reduzir cada pane pela metade', async ({
     page
   }) => {
@@ -325,6 +426,9 @@ test.describe('ambiente global de validação', () => {
     ).toEqual([]);
 
     await environment.getByRole('combobox', { name: 'Marca' }).selectOption('smiles');
+    await environment
+      .getByRole('combobox', { name: 'Locale do componente' })
+      .selectOption('es');
     await environment.getByRole('checkbox', { name: 'Tema escuro' }).check();
     await environment.getByRole('checkbox', { name: 'Grid' }).check();
     const alternateResults = await new AxeBuilder({ page })

@@ -39,9 +39,10 @@ const COMPONENT: CatalogComponent = {
 };
 
 const state = (runtimes: EnvironmentState['runtimes']): EnvironmentState => ({
-  version: 2,
+  version: 3,
   brand: 'gol',
   theme: 'light',
+  locale: 'pt-BR',
   viewport: 'fluid',
   grid: false,
   runtimes
@@ -68,6 +69,36 @@ describe('environmentLayout', () => {
     expect(runtimeAvailability(COMPONENT).react).toEqual({
       available: false,
       reason: 'Export ausente.'
+    });
+  });
+
+  it('explica honestamente quando o componente não declara locale', () => {
+    expect(runtimeAvailability(COMPONENT).locale).toEqual({
+      binding: 'unsupported',
+      componentSelected: true,
+      message: expect.stringContaining('não declara uma prop locale')
+    });
+  });
+
+  it('reconhece locale date-fns em qualquer rota de detalhe', () => {
+    history.replaceState(null, '', '/wc/date-picker');
+    const localized = {
+      ...COMPONENT,
+      key: 'date-picker',
+      props: [
+        {
+          name: 'locale',
+          kind: 'json' as const,
+          default: null,
+          type: 'Locale',
+          resolvedType: 'import("date-fns").Locale'
+        }
+      ]
+    };
+    expect(syncEnvironmentLayout(state(['wc']), [localized]).locale).toEqual({
+      binding: 'date-fns-object',
+      componentSelected: true,
+      message: expect.stringContaining('objeto date-fns')
     });
   });
 

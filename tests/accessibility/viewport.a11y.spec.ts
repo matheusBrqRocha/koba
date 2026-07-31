@@ -21,7 +21,53 @@ const selectViewport = async (
   }
 };
 
+const selectLocale = async (
+  page: import('@playwright/test').Page,
+  locale: 'pt-BR' | 'en-US' | 'es'
+): Promise<void> => {
+  const environment = page.getByRole('region', {
+    name: 'Ambiente de validação'
+  });
+  const select = environment.getByRole('combobox', {
+    name: 'Locale do componente'
+  });
+  if (!(await select.isVisible())) {
+    await page.getByRole('button', { name: 'Configurar ambiente' }).click();
+  }
+  await page
+    .getByRole('combobox', { name: 'Locale do componente' })
+    .selectOption(locale);
+  const dialog = page.getByRole('dialog', { name: 'Ambiente de validação' });
+  if (await dialog.isVisible()) {
+    await dialog
+      .getByRole('button', { name: 'Fechar configurações' })
+      .click();
+  }
+};
+
+const selectBrand = async (
+  page: import('@playwright/test').Page,
+  brand: 'gol' | 'smiles' | 'clube-smiles'
+): Promise<void> => {
+  const environment = page.getByRole('region', {
+    name: 'Ambiente de validação'
+  });
+  const select = environment.getByRole('combobox', { name: 'Marca' });
+  if (!(await select.isVisible())) {
+    await page.getByRole('button', { name: 'Configurar ambiente' }).click();
+  }
+  await page.getByRole('combobox', { name: 'Marca' }).selectOption(brand);
+  const dialog = page.getByRole('dialog', { name: 'Ambiente de validação' });
+  if (await dialog.isVisible()) {
+    await dialog
+      .getByRole('button', { name: 'Fechar configurações' })
+      .click();
+  }
+};
+
 test.describe('presets de viewport reais', () => {
+  test.describe.configure({ timeout: 60_000 });
+
   test.beforeEach(async ({ page }) => {
     await page.goto('/compare/button');
     await expect(page.locator('.koba-wc-compare')).toBeVisible();
@@ -90,6 +136,63 @@ test.describe('presets de viewport reais', () => {
     ).toEqual([1440, 900]);
   });
 
+  test('sincroniza locale no mesmo frame e nos três hosts reais', async ({
+    page
+  }) => {
+    await selectViewport(page, 'mobile');
+    const iframe = page.locator('#koba-viewport-frame');
+    await expect(
+      page
+        .getByRole('region', { name: 'Viewport de validação' })
+        .getByRole('status')
+    ).toContainText('aplicado');
+    await iframe.evaluate((element) => {
+      element.setAttribute('data-locale-frame', 'preserved');
+    });
+
+    await selectLocale(page, 'en-US');
+
+    await expect(iframe).toHaveAttribute('data-locale-frame', 'preserved');
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const iframe = document.querySelector<HTMLIFrameElement>(
+            '#koba-viewport-frame'
+          );
+          const frameDocument = iframe?.contentDocument;
+          const status = document.querySelector<HTMLElement>(
+            '[data-viewport-status]'
+          );
+          return {
+            statusApplied: status?.textContent?.includes('aplicado') ?? false,
+            shellLang: document.documentElement.lang,
+            frameLang: frameDocument?.documentElement.lang,
+            frameLocale: frameDocument?.documentElement.dataset.kobaLocale,
+            hosts: ['wc', 'react', 'angular'].map((runtime) => {
+              const host = frameDocument?.querySelector<HTMLElement>(
+                `.koba-compare__pane--${runtime} tgr-button`
+              );
+              return {
+                lang: host?.lang,
+                locale: host?.dataset.kobaLocale
+              };
+            })
+          };
+        })
+      )
+      .toEqual({
+        statusApplied: true,
+        shellLang: 'pt-BR',
+        frameLang: 'pt-BR',
+        frameLocale: 'en-US',
+        hosts: [
+          { lang: 'en-US', locale: 'en-US' },
+          { lang: 'en-US', locale: 'en-US' },
+          { lang: 'en-US', locale: 'en-US' }
+        ]
+      });
+  });
+
   test('sincroniza props com a URL pai, bloqueia Anemoi e promove navegação', async ({
     page
   }) => {
@@ -103,10 +206,7 @@ test.describe('presets de viewport reais', () => {
 
     await frame.locator('.koba-compare-panel__summary').click();
     await frame.locator('[data-compare-prop="label"]').fill('Viewport sincronizado');
-    await page
-      .getByRole('region', { name: 'Ambiente de validação' })
-      .getByRole('combobox', { name: 'Marca' })
-      .selectOption('smiles');
+    await selectBrand(page, 'smiles');
     await expect
       .poll(() => new URL(page.url()).searchParams.get('state'))
       .toContain('Viewport sincronizado');

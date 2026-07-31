@@ -8,6 +8,7 @@ import { ChangeDetectorRef, Component, EventEmitter, Input, Output } from '@angu
 export class FakeTgrButtonIcon {
   @Input() label = '';
   @Input() variant = 'default';
+  @Input() locale: unknown = null;
   @Output() tgrClick = new EventEmitter<CustomEvent>();
 
   constructor(changeDetectorRef: ChangeDetectorRef) {

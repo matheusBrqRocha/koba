@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CatalogComponent } from '../types/catalog.types';
 import type { CompareStage, CompareState } from '../types/compare.types';
-import { COMPARE_STATE_EVENT, parseCompareState } from '@koba/contract';
-
-const buildFallbackState = (component: CatalogComponent): CompareState => ({
-  componentKey: component.key,
-  props: { ...component.initialArgs },
-  slots: Object.fromEntries(component.slots.map((slot) => [slot.name, slot.defaultContent]))
-});
+import {
+  COMPARE_STATE_EVENT,
+  defaultCompareState,
+  parseCompareState
+} from '@koba/contract';
 
 export const useCompareStage = (component: CatalogComponent): CompareStage => {
   const [state, setState] = useState<CompareState>(() =>
-    parseCompareState(window.location.search, buildFallbackState(component))
+    parseCompareState(window.location.search, defaultCompareState(component))
   );
 
   useEffect(() => {

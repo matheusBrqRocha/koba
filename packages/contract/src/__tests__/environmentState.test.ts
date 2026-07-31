@@ -10,9 +10,10 @@ import {
 describe('EnvironmentState', () => {
   it('oferece defaults estáveis para o ambiente de validação', () => {
     expect(defaultEnvironmentState()).toEqual({
-      version: 2,
+      version: 3,
       brand: 'gol',
       theme: 'light',
+      locale: 'pt-BR',
       viewport: 'fluid',
       grid: false,
       runtimes: ['wc', 'react', 'angular']
@@ -25,20 +26,22 @@ describe('EnvironmentState', () => {
         version: 99,
         brand: 'clube-smiles',
         theme: 'sepia',
+        locale: 'es',
         grid: true,
         runtimes: ['angular', 'wc', 'angular', 'vue']
       })
     ).toEqual({
-      version: 2,
+      version: 3,
       brand: 'clube-smiles',
       theme: 'light',
+      locale: 'es',
       viewport: 'fluid',
       grid: true,
       runtimes: ['wc', 'angular']
     });
   });
 
-  it('migra URLs v1 para v2 com a janela atual sem perder o ambiente', () => {
+  it('migra URLs v1 para v3 com locale padrão e janela atual', () => {
     const legacy = {
       version: 1,
       brand: 'smiles',
@@ -51,12 +54,34 @@ describe('EnvironmentState', () => {
     }).toString();
 
     expect(parseEnvironmentState(`?${search}`)).toEqual({
-      version: 2,
+      version: 3,
       brand: 'smiles',
       theme: 'dark',
+      locale: 'pt-BR',
       viewport: 'fluid',
       grid: true,
       runtimes: ['react']
+    });
+  });
+
+  it('migra v2 para v3 preservando o viewport e usando pt-BR', () => {
+    expect(
+      normalizeEnvironmentState({
+        version: 2,
+        brand: 'smiles',
+        theme: 'dark',
+        viewport: 'tablet',
+        grid: false,
+        runtimes: ['wc']
+      })
+    ).toEqual({
+      version: 3,
+      brand: 'smiles',
+      theme: 'dark',
+      locale: 'pt-BR',
+      viewport: 'tablet',
+      grid: false,
+      runtimes: ['wc']
     });
   });
 
@@ -68,10 +93,13 @@ describe('EnvironmentState', () => {
     ).toBe('fluid');
   });
 
-  it('valida o envelope v2 estritamente', () => {
+  it('valida o envelope v3 estritamente', () => {
     expect(isEnvironmentState(defaultEnvironmentState())).toBe(true);
     expect(
       isEnvironmentState({ ...defaultEnvironmentState(), version: 1 })
+    ).toBe(false);
+    expect(
+      isEnvironmentState({ ...defaultEnvironmentState(), locale: 'fr' })
     ).toBe(false);
     expect(
       isEnvironmentState({ ...defaultEnvironmentState(), runtimes: [] })
@@ -101,6 +129,7 @@ describe('EnvironmentState', () => {
     const state = normalizeEnvironmentState({
       brand: 'smiles',
       theme: 'dark',
+      locale: 'en-US',
       viewport: 'tablet',
       grid: true,
       runtimes: ['react', 'wc']

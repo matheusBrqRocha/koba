@@ -71,25 +71,23 @@ const acknowledgeSnapshot = (
   appliedRevision: number,
   focusContent: boolean
 ): void => {
-  window.requestAnimationFrame(() => {
-    if (focusContent) {
-      focusEmbeddedContent();
-    }
-    if (!sessionId) {
-      return;
-    }
-    postToParent(
-      createViewportFrameMessage(
-        sessionId,
-        appliedRevision,
-        'snapshot-applied',
-        {
-          width: window.innerWidth,
-          height: window.innerHeight
-        }
-      )
-    );
-  });
+  if (focusContent) {
+    focusEmbeddedContent();
+  }
+  if (!sessionId) {
+    return;
+  }
+  postToParent(
+    createViewportFrameMessage(
+      sessionId,
+      appliedRevision,
+      'snapshot-applied',
+      {
+        width: window.innerWidth,
+        height: window.innerHeight
+      }
+    )
+  );
 };
 
 const snapshotApplicator =
@@ -153,13 +151,17 @@ const onParentMessage = (event: MessageEvent): void => {
     return;
   }
 
-  void snapshotApplicator.receive({
-    revision: message.revision,
-    value: {
-      snapshot: message.payload,
-      focusContent: message.payload.focusContent
-    }
-  });
+  void snapshotApplicator
+    .receive({
+      revision: message.revision,
+      value: {
+        snapshot: message.payload,
+        focusContent: message.payload.focusContent
+      }
+    })
+    .catch(() => {
+      // Sem ACK: o pai aplica o timeout e restaura a janela atual.
+    });
 };
 
 const removeEmbeddedShell = (): void => {
@@ -199,7 +201,11 @@ export const initializeEmbeddedFrame = (): Promise<ViewportSnapshot | null> => {
 export const setEmbeddedSnapshotHandler = (
   handler: SnapshotHandler
 ): void => {
-  void snapshotApplicator.setHandler(({ snapshot }) => handler(snapshot));
+  void snapshotApplicator
+    .setHandler(({ snapshot }) => handler(snapshot))
+    .catch(() => {
+      // Sem ACK: o pai aplica o timeout e restaura a janela atual.
+    });
 };
 
 export const markEmbeddedFrameBootstrapped = (): void => {

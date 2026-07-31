@@ -9,7 +9,11 @@ import {
 } from '../environmentAdapter';
 
 describe('environmentAdapter', () => {
+  let initialLang: string;
+
   beforeEach(() => {
+    initialLang = document.documentElement.lang;
+    document.documentElement.lang = 'pt-BR';
     document.body.innerHTML =
       '<div class="koba-react-compare__stage"><button>Ação</button></div>';
   });
@@ -19,7 +23,9 @@ describe('environmentAdapter', () => {
     document.documentElement.removeAttribute('data-brand');
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.removeAttribute('data-koba-grid');
+    document.documentElement.removeAttribute('data-koba-locale');
     document.documentElement.removeAttribute('data-koba-runtimes');
+    document.documentElement.lang = initialLang;
   });
 
   it('aplica contratos atuais, compatibilidade legada e publica o estado', () => {
@@ -29,6 +35,7 @@ describe('environmentAdapter', () => {
       ...defaultEnvironmentState(),
       brand: 'clube-smiles' as const,
       theme: 'dark' as const,
+      locale: 'es' as const,
       runtimes: ['wc', 'angular'] as const
     };
 
@@ -37,6 +44,8 @@ describe('environmentAdapter', () => {
 
     expect(document.documentElement.dataset.brand).toBe('clube-smiles');
     expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.dataset.kobaLocale).toBe('es');
+    expect(document.documentElement.lang).toBe('pt-BR');
     expect(document.body.dataset.tgrBrand).toBe('clube-smiles');
     expect(document.body.dataset.tgrMode).toBe('dark');
     expect(document.documentElement.dataset.kobaRuntimes).toBe('wc,angular');

@@ -33,7 +33,11 @@ importers:
         specifier: ^4.1.10
         version: 4.1.10(jsdom@29.1.1)(vite@8.1.4(esbuild@0.28.1)(sass@1.90.0))
 
-  packages/contract: {}
+  packages/contract:
+    dependencies:
+      date-fns:
+        specifier: 3.6.0
+        version: 3.6.0
 
   packages/mfe-angular:
     dependencies:
@@ -1721,6 +1725,9 @@ packages:
   data-urls@7.0.0:
     resolution: {integrity: sha512-23XHcCF+coGYevirZceTVD7NdJOqVn+49IHyxgszm+JIiHLoB2TkmPtsYkNWT1pvRSGkc35L6NHs0yHkN2SumA==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+
+  date-fns@3.6.0:
+    resolution: {integrity: sha512-fRHTG8g/Gif+kSh50gaGEdToemgfj74aRX3swtiouboip5JDLAyDE9F11nHMIcvOaXeOC6D7SpNhi7uFyB7Uww==}
 
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
@@ -3789,6 +3796,8 @@ snapshots:
       whatwg-url: 16.0.1
     transitivePeerDependencies:
       - '@noble/hashes'
+
+  date-fns@3.6.0: {}
 
   debug@4.4.3:
     dependencies:

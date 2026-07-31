@@ -4,6 +4,7 @@ import {
   KOBA_ENVIRONMENT_STATE_EVENT,
   type EnvironmentState
 } from '@koba/contract';
+import { createViewportFrameMessage } from '../frameProtocol';
 
 let environment: EnvironmentState;
 
@@ -97,6 +98,46 @@ describe('viewportController', () => {
     expect(document.activeElement).toBe(
       document.querySelector('[data-environment-open]')
     );
+  });
+
+  it('preserva a intenção de foco quando um snapshot novo substitui o inicial', () => {
+    const controller = mountViewportController(catalog);
+    controller.sync({ routeChanged: true });
+    const iframe = document.querySelector<HTMLIFrameElement>(
+      '[data-viewport-frame]'
+    )!;
+    const frameWindow = iframe.contentWindow!;
+    const sessionId = new URL(iframe.src).searchParams.get('kobaSession')!;
+    const postMessage = vi.spyOn(frameWindow, 'postMessage');
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: createViewportFrameMessage(sessionId, 0, 'frame-ready', null),
+        origin: window.location.origin,
+        source: frameWindow
+      })
+    );
+    environment = { ...environment, brand: 'smiles' };
+    window.dispatchEvent(
+      new CustomEvent(KOBA_ENVIRONMENT_STATE_EVENT, { detail: environment })
+    );
+
+    const snapshots = postMessage.mock.calls
+      .map(([message]) => message)
+      .filter(
+        (message): message is ReturnType<typeof createViewportFrameMessage> =>
+          typeof message === 'object' &&
+          message !== null &&
+          'type' in message &&
+          message.type === 'snapshot'
+      );
+    expect(snapshots).toHaveLength(2);
+    expect(snapshots[0].payload.focusContent).toBe(true);
+    expect(snapshots[1].payload).toMatchObject({
+      environment: { brand: 'smiles' },
+      focusContent: true
+    });
+    controller.dispose();
   });
 
   it('restaura o foco do scroller quando o handshake expira', () => {

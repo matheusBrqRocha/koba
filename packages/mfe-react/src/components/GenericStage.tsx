@@ -1,8 +1,14 @@
-import { createElement, useLayoutEffect, useRef } from 'react';
+import { createElement, useLayoutEffect, useMemo, useRef } from 'react';
 import type { ComponentType } from 'react';
 import * as TangerinaReact from '@gol-smiles/tangerina-react';
-import { buildSlotMarkup, isRuntimeAvailable } from '@koba/contract';
+import {
+  buildSlotMarkup,
+  isRuntimeAvailable,
+  KOBA_RUNTIME_ENVIRONMENT_APPLIED_EVENT,
+  withEnvironmentLocale
+} from '@koba/contract';
 import type { CatalogComponent } from '../types/catalog.types';
+import { useEnvironmentState } from '../hooks/useEnvironmentState';
 
 interface GenericStageProps {
   component: CatalogComponent;
@@ -15,6 +21,7 @@ const WRAPPER_EXPORTS = TangerinaReact as unknown as Record<string, ComponentTyp
 
 export const GenericStage = ({ component, props, slots, onEvent }: GenericStageProps) => {
   const hostRef = useRef<HTMLElement | null>(null);
+  const environment = useEnvironmentState();
   const Cmp = WRAPPER_EXPORTS[component.reactExport];
   const declaredAvailable = isRuntimeAvailable(component, 'react');
 
@@ -23,6 +30,23 @@ export const GenericStage = ({ component, props, slots, onEvent }: GenericStageP
       hostRef.current.innerHTML = buildSlotMarkup(component, slots);
     }
   }, [component, slots]);
+
+  useLayoutEffect(() => {
+    if (hostRef.current) {
+      hostRef.current.lang = environment.locale;
+      hostRef.current.dataset.kobaLocale = environment.locale;
+      window.dispatchEvent(
+        new CustomEvent(KOBA_RUNTIME_ENVIRONMENT_APPLIED_EVENT, {
+          detail: { runtime: 'react', locale: environment.locale }
+        })
+      );
+    }
+  }, [component, environment]);
+
+  const effectiveProps = useMemo(
+    () => withEnvironmentLocale(component, props, environment.locale),
+    [component, environment.locale, props]
+  );
 
   if (!declaredAvailable || !Cmp) {
     return (
@@ -40,5 +64,9 @@ export const GenericStage = ({ component, props, slots, onEvent }: GenericStageP
     ])
   );
 
-  return createElement(Cmp, { ...props, ...eventHandlers, ref: hostRef });
+  return createElement(Cmp, {
+    ...effectiveProps,
+    ...eventHandlers,
+    ref: hostRef
+  });
 };

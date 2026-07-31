@@ -21,7 +21,7 @@ describe('environmentBar', () => {
       'matchMedia',
       vi.fn().mockReturnValue({
         matches: true,
-        media: '(min-width: 1200px)',
+        media: '(min-width: 1440px)',
         addEventListener: vi.fn(),
         removeEventListener: vi.fn()
       })
@@ -45,6 +45,16 @@ describe('environmentBar', () => {
 
     expect(getByRole(root, 'heading', { name: 'Ambiente de validação' })).toBeTruthy();
     expect(getByLabelText(root, 'Marca')).toBeTruthy();
+    expect(getByLabelText(root, 'Locale do componente')).toBeTruthy();
+    expect(
+      Array.from(
+        getByLabelText<HTMLSelectElement>(root, 'Locale do componente').options
+      ).map((option) => [option.value, option.lang])
+    ).toEqual([
+      ['pt-BR', 'pt-BR'],
+      ['en-US', 'en-US'],
+      ['es', 'es']
+    ]);
     expect(getByLabelText(root, 'Viewport')).toBeTruthy();
     expect(getByRole(root, 'group', { name: 'Runtimes na comparação' })).toBeTruthy();
     expect(root.querySelector('[role="status"]')?.textContent).toBe('');
@@ -76,6 +86,17 @@ describe('environmentBar', () => {
       expect.objectContaining({ viewport: 'mobile' }),
       expect.stringContaining('Mobile')
     );
+    const locale = getByLabelText<HTMLSelectElement>(
+      root,
+      'Locale do componente'
+    );
+    locale.focus();
+    fireEvent.change(locale, { target: { value: 'es' } });
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ version: 3, locale: 'es' }),
+      expect.stringContaining('es')
+    );
+    expect(document.activeElement).toBe(locale);
 
     const runtimeInputs = Array.from(
       root.querySelectorAll<HTMLInputElement>('input[name="runtime"]')
@@ -149,7 +170,7 @@ describe('environmentBar', () => {
   it('mantém a mesma live region dentro do diálogo durante a edição mobile', () => {
     vi.mocked(window.matchMedia).mockReturnValue({
       matches: false,
-      media: '(min-width: 1200px)',
+      media: '(min-width: 1440px)',
       addEventListener: vi.fn(),
       removeEventListener: vi.fn()
     } as unknown as MediaQueryList);
@@ -172,6 +193,87 @@ describe('environmentBar', () => {
     getByRole(dialog, 'button', { name: 'Fechar configurações' }).click();
     expect(dialog.contains(status)).toBe(false);
     expect(root.querySelector('.koba-environment__inner')?.contains(status)).toBe(true);
+    mounted.dispose();
+  });
+
+  it('move o foco para um controle visível ao entrar no layout inline', () => {
+    let onMediaChange: (() => void) | undefined;
+    const media = {
+      matches: false,
+      media: '(min-width: 1440px)',
+      addEventListener: vi.fn((_event, listener: () => void) => {
+        onMediaChange = listener;
+      }),
+      removeEventListener: vi.fn()
+    } as unknown as MediaQueryList;
+    vi.mocked(window.matchMedia).mockReturnValue(media);
+    const mounted = mountEnvironmentBar({
+      getState: () => state,
+      getAvailability: () => runtimeAvailability(),
+      onChange: () => {}
+    });
+    const root = document.getElementById('koba-environment')!;
+    const dialog = root.querySelector<HTMLDialogElement>('dialog')!;
+    dialog.showModal = vi.fn(() => dialog.setAttribute('open', ''));
+    dialog.close = vi.fn(() => {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new Event('close'));
+    });
+    getByRole(root, 'button', { name: 'Configurar ambiente' }).click();
+    const close = getByRole(dialog, 'button', {
+      name: 'Fechar configurações'
+    });
+    expect(document.activeElement).toBe(close);
+
+    Object.defineProperty(media, 'matches', { value: true });
+    onMediaChange?.();
+
+    expect(document.activeElement).toBe(getByLabelText(root, 'Marca'));
+    expect(root.querySelector('[data-environment-compact]')).toHaveProperty(
+      'hidden',
+      true
+    );
+    mounted.dispose();
+  });
+
+  it('informa se locale usa objeto, código ou somente lang', () => {
+    const availability = {
+      ...runtimeAvailability(),
+      locale: {
+        binding: 'date-fns-object' as const,
+        componentSelected: true,
+        message: 'A prop locale declarada requer objeto date-fns; o Koba envia esse valor aos boundaries disponíveis.'
+      }
+    };
+    const mounted = mountEnvironmentBar({
+      getState: () => state,
+      getAvailability: () => availability,
+      onChange: () => {}
+    });
+    const root = document.getElementById('koba-environment')!;
+    expect(root.querySelector('[data-locale-support-badge]')?.textContent).toBe(
+      'objeto'
+    );
+    expect(root.querySelector('[data-locale-support]')?.textContent).toContain(
+      'objeto date-fns'
+    );
+    mounted.dispose();
+  });
+
+  it('não sugere aplicação de lang quando nenhuma rota de componente está aberta', () => {
+    const mounted = mountEnvironmentBar({
+      getState: () => state,
+      getAvailability: () => runtimeAvailability(),
+      onChange: () => {}
+    });
+    const root = document.getElementById('koba-environment')!;
+
+    expect(root.querySelector('[data-locale-support-badge]')?.textContent).toBe(
+      'sem componente'
+    );
+    expect(root.querySelector('[data-locale-support]')?.textContent).toContain(
+      'Abra um componente'
+    );
     mounted.dispose();
   });
 });

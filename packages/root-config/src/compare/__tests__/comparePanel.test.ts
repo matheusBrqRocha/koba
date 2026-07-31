@@ -49,6 +49,34 @@ describe('renderComparePanel (genérico)', () => {
     expect(container.querySelector('[data-compare-slot=""]')).not.toBeNull();
   });
 
+  it('não duplica locale compatível que pertence ao ambiente global', () => {
+    const localized: CatalogComponent = {
+      ...FIXTURE,
+      props: [
+        ...FIXTURE.props,
+        {
+          name: 'locale',
+          kind: 'json',
+          default: null,
+          type: 'Locale',
+          resolvedType: 'import("date-fns/locale").Locale'
+        }
+      ],
+      initialArgs: { ...FIXTURE.initialArgs, locale: null }
+    };
+    renderComparePanel(
+      container,
+      localized,
+      defaultCompareState(localized),
+      onChange
+    );
+
+    expect(container.querySelector('[data-compare-prop="locale"]')).toBeNull();
+    expect(container.querySelector('.koba-compare-panel__count')?.textContent).toBe(
+      String(FIXTURE.props.length + FIXTURE.slots.length)
+    );
+  });
+
   it('reflete o estado inicial em cada tipo de controle', () => {
     renderComparePanel(container, FIXTURE, defaultCompareState(FIXTURE), onChange);
 

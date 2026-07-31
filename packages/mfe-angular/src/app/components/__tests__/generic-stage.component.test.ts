@@ -3,6 +3,10 @@ import { By } from '@angular/platform-browser';
 import type { ComponentFixture } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogComponent } from '../../types/catalog.types';
+import {
+  KOBA_ENVIRONMENT_STATE_EVENT,
+  defaultEnvironmentState
+} from '@koba/contract';
 import { FakeTgrButtonIcon } from '../../test-fixtures/fake-tgr-button-icon.component';
 import { GenericStageComponent } from '../generic-stage.component';
 
@@ -68,6 +72,50 @@ describe('GenericStageComponent', () => {
     );
 
     expect(emitted).toEqual([{ event: 'tgrClick', detail: { clicked: true } }]);
+  });
+
+  it('aplica o mesmo objeto locale e lang no boundary Angular sem remontar', () => {
+    const localized: CatalogComponent = {
+      ...COMPONENT,
+      props: [
+        {
+          name: 'locale',
+          kind: 'json',
+          default: null,
+          type: 'Locale',
+          resolvedType: 'import("date-fns/locale").Locale'
+        }
+      ],
+      initialArgs: { ...COMPONENT.initialArgs, locale: null }
+    };
+    const fixture = createFixture(
+      localized,
+      { label: 'Data' },
+      { '': '<button type="button">Ação do slot</button>' }
+    );
+    const before = fixture.debugElement.query(By.directive(FakeTgrButtonIcon));
+    const slottedButton = (before.nativeElement as HTMLElement).querySelector(
+      'button'
+    )!;
+    slottedButton.focus();
+
+    window.dispatchEvent(
+      new CustomEvent(KOBA_ENVIRONMENT_STATE_EVENT, {
+        detail: { ...defaultEnvironmentState(), locale: 'es' }
+      })
+    );
+    fixture.detectChanges();
+
+    const after = fixture.debugElement.query(By.directive(FakeTgrButtonIcon));
+    expect(after.componentInstance).toBe(before.componentInstance);
+    expect(
+      (after.nativeElement as HTMLElement).querySelector('button')
+    ).toBe(slottedButton);
+    expect(document.activeElement).toBe(slottedButton);
+    expect((after.componentInstance as FakeTgrButtonIcon).locale).toEqual(
+      expect.objectContaining({ code: 'es' })
+    );
+    expect((after.nativeElement as HTMLElement).lang).toBe('es');
   });
 
   it('mostra mensagem de ausência quando a tag não está nas DIRECTIVES', () => {

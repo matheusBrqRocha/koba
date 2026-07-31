@@ -4,7 +4,12 @@ import { GenericControlsComponent } from '../components/generic-controls.compone
 import { GenericStageComponent } from '../components/generic-stage.component';
 import type { CatalogComponent } from '../types/catalog.types';
 import type { EventInspectorState, EventLogEntry } from '../types/compare.types';
-import { emptyInspectorState, isRuntimeAvailable, recordEvent } from '@koba/contract';
+import {
+  emptyInspectorState,
+  isRuntimeAvailable,
+  recordEvent,
+  withoutEnvironmentLocaleProp
+} from '@koba/contract';
 
 @Component({
   selector: 'koba-generic-playground',
@@ -91,7 +96,8 @@ export class GenericPlaygroundComponent {
 
   protected readonly props = linkedSignal<CatalogComponent, Record<string, unknown>>({
     source: this.component,
-    computation: (component) => ({ ...component.initialArgs })
+    computation: (component) =>
+      withoutEnvironmentLocaleProp(component, component.initialArgs)
   });
 
   protected readonly slots = linkedSignal<CatalogComponent, Record<string, string>>({

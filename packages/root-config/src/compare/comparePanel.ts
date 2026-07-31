@@ -1,3 +1,4 @@
+import { environmentVisibleControls } from '@koba/contract';
 import type { CatalogComponent, ControlSpec, SlotSpec } from '../catalog/types';
 import type { CompareState, CompareStateChange } from './types';
 
@@ -76,8 +77,9 @@ export const renderComparePanel = (
     props: { ...initialState.props },
     slots: { ...initialState.slots }
   };
+  const visibleProps = environmentVisibleControls(component);
 
-  const controlCount = component.props.length + component.slots.length;
+  const controlCount = visibleProps.length + component.slots.length;
 
   container.innerHTML = `
     <details class="koba-compare-panel__disclosure" ${options.open ? 'open' : ''}>
@@ -90,7 +92,7 @@ export const renderComparePanel = (
       </summary>
       <div class="koba-compare-panel__body">
         <p class="koba-compare-panel__hint">${options.hint ?? 'Os três consumidores recebem exatamente os mesmos valores; o Web Component puro é o baseline dos wrappers.'}</p>
-        ${component.props.map((prop) => buildControlMarkup(prop, state.props[prop.name])).join('')}
+        ${visibleProps.map((prop) => buildControlMarkup(prop, state.props[prop.name])).join('')}
         ${component.slots.map((slot) => buildSlotMarkup(slot, state.slots[slot.name] ?? '')).join('')}
       </div>
     </details>`;
@@ -98,7 +100,7 @@ export const renderComparePanel = (
   const emit = (): void =>
     onChange({ componentKey: state.componentKey, props: { ...state.props }, slots: { ...state.slots } });
 
-  component.props.forEach((prop) => {
+  visibleProps.forEach((prop) => {
     const field = container.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
       `[data-compare-prop="${prop.name}"]`
     );

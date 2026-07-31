@@ -40,6 +40,19 @@ describe('defaultCompareState', () => {
       slots: { '': '<svg></svg>' }
     });
   });
+
+  it('semeia controles declarados mesmo quando initialArgs não traz a prop', () => {
+    expect(
+      defaultCompareState({
+        ...BUTTON_ICON,
+        props: [
+          ...BUTTON_ICON.props,
+          { name: 'size', kind: 'select', default: 'medium' }
+        ],
+        initialArgs: { label: 'Ação' }
+      }).props
+    ).toEqual({ label: 'Ação', variant: 'default', size: 'medium' });
+  });
 });
 
 describe('parseCompareState', () => {
@@ -63,6 +76,37 @@ describe('parseCompareState', () => {
       slots: { '': '<svg>x</svg>' }
     };
     expect(parseCompareState(`?${serializeCompareState(persisted)}`, FALLBACK)).toEqual(persisted);
+  });
+
+  it('preserva prop declarada sem initialArg e descarta locale legado da URL', () => {
+    const localized: CatalogComponent = {
+      ...BUTTON_ICON,
+      props: [
+        ...BUTTON_ICON.props,
+        { name: 'size', kind: 'select', default: 'medium' },
+        {
+          name: 'locale',
+          kind: 'json',
+          default: null,
+          type: 'Locale',
+          resolvedType: 'import("date-fns/locale").Locale'
+        }
+      ],
+      initialArgs: { label: 'Ação' }
+    };
+    const fallback = defaultCompareState(localized);
+    const persisted: CompareState = {
+      componentKey: localized.key,
+      props: { size: 'large', locale: { code: 'es' } },
+      slots: fallback.slots
+    };
+
+    expect(
+      parseCompareState(
+        `?${serializeCompareState(persisted)}`,
+        fallback
+      ).props
+    ).toEqual({ label: 'Ação', variant: 'default', size: 'large' });
   });
 });
 

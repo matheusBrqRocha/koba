@@ -66,6 +66,7 @@ export const applyEnvironmentState = (
   const html = document.documentElement;
   html.dataset.brand = state.brand;
   html.dataset.theme = state.theme;
+  html.dataset.kobaLocale = state.locale;
   html.dataset.kobaViewport = state.viewport;
   html.dataset.kobaGrid = String(state.grid);
   html.dataset.kobaRuntimes = state.runtimes.join(',');

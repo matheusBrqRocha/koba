@@ -1,4 +1,8 @@
-import { isRuntimeAvailable } from '@koba/contract';
+import {
+  environmentLocaleBinding,
+  isRuntimeAvailable,
+  type EnvironmentLocaleBinding
+} from '@koba/contract';
 import type {
   CatalogComponent,
   EnvironmentState,
@@ -10,8 +14,16 @@ export interface RuntimeAvailability {
   readonly reason?: string;
 }
 
+export interface LocaleAvailability {
+  readonly binding: EnvironmentLocaleBinding;
+  readonly componentSelected: boolean;
+  readonly message: string;
+}
+
 export type EnvironmentAvailability = Readonly<
-  Record<KobaRuntime, RuntimeAvailability>
+  Record<KobaRuntime, RuntimeAvailability> & {
+    readonly locale: LocaleAvailability;
+  }
 >;
 
 const RUNTIME_PANE_SELECTORS: Readonly<Record<KobaRuntime, string>> = {
@@ -22,10 +34,12 @@ const RUNTIME_PANE_SELECTORS: Readonly<Record<KobaRuntime, string>> = {
 
 const pathComponentKey = (): string | null => {
   const segments = window.location.pathname.split('/').filter(Boolean);
-  return segments[0] === 'compare' ? (segments[1] ?? null) : null;
+  return ['wc', 'react', 'angular', 'compare'].includes(segments[0] ?? '')
+    ? (segments[1] ?? null)
+    : null;
 };
 
-export const currentCompareComponent = (
+export const currentValidationComponent = (
   catalog: readonly CatalogComponent[]
 ): CatalogComponent | undefined => {
   const key = pathComponentKey();
@@ -34,8 +48,8 @@ export const currentCompareComponent = (
 
 export const runtimeAvailability = (
   component?: CatalogComponent
-): EnvironmentAvailability =>
-  Object.fromEntries(
+): EnvironmentAvailability => {
+  const runtimes = Object.fromEntries(
     (['wc', 'react', 'angular'] as const).map((runtime) => {
       const binding = component?.runtimes?.[runtime];
       const available = !component || isRuntimeAvailable(component, runtime);
@@ -49,13 +63,28 @@ export const runtimeAvailability = (
         }
       ];
     })
-  ) as EnvironmentAvailability;
+  ) as Record<KobaRuntime, RuntimeAvailability>;
+  const binding = component
+    ? environmentLocaleBinding(component)
+    : 'unsupported';
+  const message = !component
+    ? 'Abra um componente para verificar a API de locale.'
+    : binding === 'date-fns-object'
+      ? 'A prop locale declarada requer objeto date-fns; o Koba envia esse valor aos boundaries disponíveis.'
+      : binding === 'string-code'
+        ? 'A prop locale declarada aceita string; o Koba envia o código aos boundaries disponíveis.'
+        : 'O metadata não declara uma prop locale compatível; apenas lang é aplicado ao host.';
+  return {
+    ...runtimes,
+    locale: { binding, componentSelected: Boolean(component), message }
+  };
+};
 
 export const syncEnvironmentLayout = (
   state: EnvironmentState,
   catalog: readonly CatalogComponent[]
 ): EnvironmentAvailability => {
-  const availability = runtimeAvailability(currentCompareComponent(catalog));
+  const availability = runtimeAvailability(currentValidationComponent(catalog));
   const selected = state.runtimes.filter(
     (runtime) => availability[runtime].available
   );

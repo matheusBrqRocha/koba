@@ -1,5 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  output
+} from '@angular/core';
 import type { CatalogComponent } from '../types/catalog.types';
+import { environmentVisibleControls } from '@koba/contract';
 
 @Component({
   selector: 'koba-generic-controls',
@@ -8,7 +15,7 @@ import type { CatalogComponent } from '../types/catalog.types';
     <div class="koba-angular-playground__controls">
       <h3 class="koba-angular-playground__controls-title">Propriedades</h3>
       <p class="koba-angular-playground__controls-hint">Ajuste os valores e veja o componente reagir na hora.</p>
-      @for (prop of component().props; track prop.name) {
+      @for (prop of visibleProps(); track prop.name) {
         @switch (prop.kind) {
           @case ('toggle') {
             <label class="koba-angular-control koba-angular-control--toggle">
@@ -212,6 +219,9 @@ export class GenericControlsComponent {
   readonly slots = input.required<Record<string, string>>();
   readonly propChange = output<{ name: string; value: unknown }>();
   readonly slotChange = output<{ name: string; value: string }>();
+  protected readonly visibleProps = computed(() =>
+    environmentVisibleControls(this.component())
+  );
 
   protected asBoolean(value: unknown): boolean {
     return Boolean(value);

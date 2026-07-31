@@ -1,8 +1,10 @@
 import {
   KOBA_RUNTIMES,
+  KOBA_LOCALE_OPTIONS,
   KOBA_VIEWPORT_PRESETS,
   type EnvironmentState,
   type KobaBrand,
+  type KobaLocale,
   type KobaRuntime,
   type KobaViewport
 } from '@koba/contract';
@@ -34,16 +36,27 @@ const RUNTIME_LABELS: Readonly<Record<KobaRuntime, string>> = {
 
 const summaryText = (
   state: EnvironmentState,
-  availability?: EnvironmentAvailability
+  availability?: EnvironmentAvailability,
+  { compact = false }: { readonly compact?: boolean } = {}
 ): string => {
   const participantCount = availability
     ? state.runtimes.filter((runtime) => availability[runtime].available).length
     : state.runtimes.length;
-  return `${BRAND_LABELS[state.brand]} · ${state.theme === 'dark' ? 'Escuro' : 'Claro'} · ${
-    KOBA_VIEWPORT_PRESETS[state.viewport].label
-  } · Grid ${
-    state.grid ? 'ligado' : 'desligado'
-  } · ${participantCount} runtime${participantCount === 1 ? '' : 's'}`;
+  const base = `${BRAND_LABELS[state.brand]} · ${state.locale} · ${
+    state.theme === 'dark' ? 'Escuro' : 'Claro'
+  } · ${KOBA_VIEWPORT_PRESETS[state.viewport].label}`;
+  if (compact) {
+    return [
+      base,
+      ...(state.grid ? ['Grid'] : []),
+      ...(participantCount === 3
+        ? []
+        : [`${participantCount} runtime${participantCount === 1 ? '' : 's'}`])
+    ].join(' · ');
+  }
+  return `${base} · Grid ${state.grid ? 'ligado' : 'desligado'} · ${
+    participantCount
+  } runtime${participantCount === 1 ? '' : 's'}`;
 };
 
 const createMarkup = (): HTMLElement => {
@@ -95,6 +108,19 @@ const createForm = (): HTMLFormElement => {
       </select>
     </label>
     <label class="koba-environment-field">
+      <span id="koba-environment-locale-label" class="koba-environment-field__label">
+        Locale do componente
+        <small class="koba-environment-field__badge" data-locale-support-badge aria-hidden="true"></small>
+      </span>
+      <span id="koba-environment-locale-help" class="koba-sr-only" data-locale-support></span>
+      <select name="locale" class="koba-environment-field__select" aria-label="Locale do componente" aria-describedby="koba-environment-locale-help">
+        ${KOBA_LOCALE_OPTIONS.map(
+          ({ id, label, language }) =>
+            `<option value="${id}" lang="${language}">${label}</option>`
+        ).join('')}
+      </select>
+    </label>
+    <label class="koba-environment-field">
       <span class="koba-environment-field__label">Viewport</span>
       <select name="viewport" class="koba-environment-field__select">
         <option value="fluid">Janela atual</option>
@@ -131,10 +157,10 @@ const createForm = (): HTMLFormElement => {
 
 const safeMatchMedia = (): MediaQueryList =>
   typeof window.matchMedia === 'function'
-    ? window.matchMedia('(min-width: 1240px)')
+    ? window.matchMedia('(min-width: 1440px)')
     : ({
         matches: true,
-        media: '(min-width: 1240px)',
+        media: '(min-width: 1440px)',
         onchange: null,
         addEventListener: () => {},
         removeEventListener: () => {},
@@ -170,12 +196,15 @@ export const mountEnvironmentBar = ({
   const dialog = root.querySelector<HTMLDialogElement>('[data-environment-dialog]')!;
   const dialogContent = root.querySelector<HTMLElement>('[data-environment-dialog-content]')!;
   const media = safeMatchMedia();
+  let closingForDesktop = false;
 
   const refresh = (): void => {
     const state = getState();
     const availability = getAvailability();
     form.elements.namedItem('brand') &&
       ((form.elements.namedItem('brand') as HTMLSelectElement).value = state.brand);
+    (form.elements.namedItem('locale') as HTMLSelectElement).value =
+      state.locale;
     (form.elements.namedItem('viewport') as HTMLSelectElement).value =
       state.viewport;
     (form.elements.namedItem('theme') as HTMLInputElement).checked = state.theme === 'dark';
@@ -191,21 +220,52 @@ export const mountEnvironmentBar = ({
         reason.textContent = input.disabled ? availability[runtime].reason ?? 'Indisponível.' : '';
       }
     });
-    summary.textContent = summaryText(state, availability);
+    const localeSupport = form.querySelector<HTMLElement>(
+      '[data-locale-support]'
+    );
+    const localeBadge = form.querySelector<HTMLElement>(
+      '[data-locale-support-badge]'
+    );
+    if (localeSupport) {
+      localeSupport.textContent = availability.locale.message;
+    }
+    if (localeBadge) {
+      localeBadge.textContent =
+        !availability.locale.componentSelected
+          ? 'sem componente'
+          : availability.locale.binding === 'date-fns-object'
+          ? 'objeto'
+          : availability.locale.binding === 'string-code'
+            ? 'código'
+            : 'lang apenas';
+    }
+    summary.textContent = summaryText(state, availability, { compact: true });
   };
 
   const moveForm = (): void => {
     const focusedControl = form.contains(document.activeElement)
       ? (document.activeElement as HTMLElement)
       : undefined;
+    const dialogHadFocus = dialog.contains(document.activeElement);
     if (media.matches) {
       if (dialog.open) {
-        typeof dialog.close === 'function' ? dialog.close() : dialog.removeAttribute('open');
+        closingForDesktop = true;
+        if (typeof dialog.close === 'function') {
+          dialog.close();
+        } else {
+          dialog.removeAttribute('open');
+          closingForDesktop = false;
+        }
       }
       desktop.append(form);
       inner.append(status);
       compact.hidden = true;
-      focusedControl?.focus();
+      const visibleTarget =
+        focusedControl ??
+        (dialogHadFocus
+          ? form.querySelector<HTMLElement>('select, input, button') ?? undefined
+          : undefined);
+      visibleTarget?.focus();
       return;
     }
     dialogContent.append(form);
@@ -229,6 +289,8 @@ export const mountEnvironmentBar = ({
     const theme = (form.elements.namedItem('theme') as HTMLInputElement).checked
       ? 'dark'
       : 'light';
+    const locale = (form.elements.namedItem('locale') as HTMLSelectElement)
+      .value as KobaLocale;
     const viewport = (form.elements.namedItem('viewport') as HTMLSelectElement)
       .value as KobaViewport;
     const grid = (form.elements.namedItem('grid') as HTMLInputElement).checked;
@@ -247,9 +309,10 @@ export const mountEnvironmentBar = ({
     }
 
     const next: EnvironmentState = {
-      version: 2,
+      version: 3,
       brand,
       theme,
+      locale,
       viewport,
       grid,
       runtimes
@@ -283,6 +346,10 @@ export const mountEnvironmentBar = ({
 
   const onDialogClose = (): void => {
     inner.append(status);
+    if (closingForDesktop) {
+      closingForDesktop = false;
+      return;
+    }
     openButton.focus();
   };
 

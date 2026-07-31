@@ -2,15 +2,36 @@ import type { KobaRuntime } from './types';
 
 export const KOBA_ENVIRONMENT_QUERY_PARAM = 'env';
 export const KOBA_ENVIRONMENT_STATE_EVENT = 'koba:environment-state';
+export const KOBA_RUNTIME_ENVIRONMENT_APPLIED_EVENT =
+  'koba:runtime-environment-applied';
 
 export const KOBA_BRANDS = ['gol', 'smiles', 'clube-smiles'] as const;
 export const KOBA_THEMES = ['light', 'dark'] as const;
+export const KOBA_LOCALES = ['pt-BR', 'en-US', 'es'] as const;
 export const KOBA_VIEWPORTS = ['fluid', 'mobile', 'tablet', 'desktop'] as const;
 export const KOBA_RUNTIMES = ['wc', 'react', 'angular'] as const satisfies readonly KobaRuntime[];
 
 export type KobaBrand = (typeof KOBA_BRANDS)[number];
 export type KobaTheme = (typeof KOBA_THEMES)[number];
+export type KobaLocale = (typeof KOBA_LOCALES)[number];
 export type KobaViewport = (typeof KOBA_VIEWPORTS)[number];
+
+export interface RuntimeEnvironmentAppliedDetail {
+  readonly runtime: KobaRuntime;
+  readonly locale: KobaLocale;
+}
+
+export interface KobaLocaleOption {
+  readonly id: KobaLocale;
+  readonly label: string;
+  readonly language: KobaLocale;
+}
+
+export const KOBA_LOCALE_OPTIONS: readonly KobaLocaleOption[] = [
+  { id: 'pt-BR', label: 'pt-BR · Português', language: 'pt-BR' },
+  { id: 'en-US', label: 'en-US · English', language: 'en-US' },
+  { id: 'es', label: 'es · Español', language: 'es' }
+];
 
 export interface KobaViewportPreset {
   readonly id: KobaViewport;
@@ -29,18 +50,20 @@ export const KOBA_VIEWPORT_PRESETS: Readonly<
 };
 
 export interface EnvironmentState {
-  readonly version: 2;
+  readonly version: 3;
   readonly brand: KobaBrand;
   readonly theme: KobaTheme;
+  readonly locale: KobaLocale;
   readonly viewport: KobaViewport;
   readonly grid: boolean;
   readonly runtimes: readonly KobaRuntime[];
 }
 
 export const defaultEnvironmentState = (): EnvironmentState => ({
-  version: 2,
+  version: 3,
   brand: 'gol',
   theme: 'light',
+  locale: 'pt-BR',
   viewport: 'fluid',
   grid: false,
   runtimes: [...KOBA_RUNTIMES]
@@ -54,6 +77,9 @@ const isBrand = (value: unknown): value is KobaBrand =>
 
 const isTheme = (value: unknown): value is KobaTheme =>
   typeof value === 'string' && KOBA_THEMES.includes(value as KobaTheme);
+
+const isLocale = (value: unknown): value is KobaLocale =>
+  typeof value === 'string' && KOBA_LOCALES.includes(value as KobaLocale);
 
 const isViewport = (value: unknown): value is KobaViewport =>
   typeof value === 'string' &&
@@ -83,9 +109,15 @@ export const normalizeEnvironmentState = (
 ): EnvironmentState => {
   const source = isRecord(value) ? value : {};
   return {
-    version: 2,
+    version: 3,
     brand: isBrand(source.brand) ? source.brand : fallback.brand,
     theme: isTheme(source.theme) ? source.theme : fallback.theme,
+    locale:
+      source.version === 1 || source.version === 2
+        ? 'pt-BR'
+        : isLocale(source.locale)
+          ? source.locale
+          : fallback.locale,
     viewport:
       source.version === 1
         ? 'fluid'
@@ -100,12 +132,13 @@ export const normalizeEnvironmentState = (
 export const isEnvironmentState = (
   value: unknown
 ): value is EnvironmentState => {
-  if (!isRecord(value) || value.version !== 2) {
+  if (!isRecord(value) || value.version !== 3) {
     return false;
   }
   if (
     !isBrand(value.brand) ||
     !isTheme(value.theme) ||
+    !isLocale(value.locale) ||
     !isViewport(value.viewport) ||
     typeof value.grid !== 'boolean' ||
     !Array.isArray(value.runtimes) ||

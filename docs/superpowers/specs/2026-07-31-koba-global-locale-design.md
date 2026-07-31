@@ -79,12 +79,13 @@ mesma sessão, revisão, fila latest-only e confirmação `SNAPSHOT_APPLIED`.
 O `@koba/contract` expõe um adaptador puro com três responsabilidades:
 
 1. detectar uma prop chamada `locale` no metadata;
-2. classificar o binding como objeto `date-fns`, código string ou ausente;
+2. classificar o binding como objeto somente quando o tipo resolvido comprovar a origem
+   `date-fns`, código string ou ausente;
 3. mesclar o valor efetivo nas props somente no boundary da runtime.
 
-Se `type` ou `resolvedType` contiver `Locale`, o adaptador entrega `ptBR`, `enUS` ou `es`
-de `date-fns@3.6.0`. Se o contrato declarar somente string, entrega o código canônico.
-Tipos desconhecidos não recebem valor inventado.
+Se o tipo resolvido identificar `date-fns` `Locale`, o adaptador entrega `ptBR`, `enUS` ou
+`es` de `date-fns@3.6.0`. Se o contrato declarar somente string, entrega o código
+canônico. Tipos homônimos ou desconhecidos não recebem valor inventado.
 
 A prop global `locale` deixa de aparecer nos controles locais para impedir duas fontes
 de verdade. Ela continua no manifesto e no Storybook canônico.
@@ -122,7 +123,8 @@ O select referencia uma descrição de suporte dinâmica:
 
 - objeto `date-fns` aplicado;
 - código string aplicado; ou
-- componente sem API `locale`, apenas boundary `lang` aplicado.
+- componente sem API `locale`, apenas boundary `lang` aplicado;
+- nenhuma rota de detalhe aberta, identificado como `sem componente`.
 
 ## URL, frame e histórico
 
@@ -130,7 +132,8 @@ O select referencia uma descrição de suporte dinâmica:
 - `replaceState` preserva `state`, parâmetros externos e hash;
 - reload e `popstate` restauram select, boundary e props efetivas;
 - frame fixo recebe locale no snapshot sem ser recriado;
-- o filho só confirma a revisão depois de aplicar ambiente e rerenderizar;
+- o filho só confirma a revisão depois de WC, React e Angular emitirem o ACK de ambiente
+  aplicado após seu próprio commit;
 - revisões antigas não podem anunciar locale aplicado.
 
 ## Anemoi
@@ -159,7 +162,8 @@ habilitado apenas em `pt-BR`, além dos recortes já existentes. Trocar para `en
 - URL/reload/popstate preservam locale e demais estados;
 - select mantém foco e o resumo compacto não excede duas linhas;
 - sem overflow em 320, 390, 768, 1200, 1366, 1439, 1440 e 1600 px;
-- WC, React e Angular recebem objetos com `code` correto em metadata `Locale`;
+- WC, React e Angular recebem objetos com `code` correto quando o metadata resolve
+  explicitamente `date-fns` `Locale`;
 - binding string recebe o código, binding desconhecido não é sobrescrito;
 - os controles locais não duplicam locale;
 - host real recebe `lang`, enquanto `html.lang` permanece `pt-BR`;

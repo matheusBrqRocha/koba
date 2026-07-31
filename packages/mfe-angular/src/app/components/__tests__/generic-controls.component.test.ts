@@ -43,6 +43,39 @@ describe('GenericControlsComponent', () => {
     expect(element.querySelectorAll('input, select, textarea').length).toBe(6);
   });
 
+  it('não duplica locale compatível controlado pelo ambiente', () => {
+    const fixture = TestBed.createComponent(GenericControlsComponent);
+    const localized: CatalogComponent = {
+      ...COMPONENT,
+      props: [
+        ...COMPONENT.props,
+        {
+          name: 'locale',
+          kind: 'json',
+          default: null,
+          type: 'Locale',
+          resolvedType: 'import("date-fns/locale").Locale'
+        }
+      ]
+    };
+    fixture.componentRef.setInput('component', localized);
+    fixture.componentRef.setInput('props', {
+      ...COMPONENT.initialArgs,
+      locale: null
+    });
+    fixture.componentRef.setInput('slots', { '': '<svg></svg>' });
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'input, select, textarea'
+      ).length
+    ).toBe(6);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'locale'
+    );
+  });
+
   it('emite propChange ao alternar o toggle', () => {
     const fixture = createFixture();
     const spy = vi.fn();

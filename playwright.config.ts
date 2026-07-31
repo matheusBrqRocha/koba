@@ -4,9 +4,10 @@ export default defineConfig({
   testDir: './tests/accessibility',
   // Cada cenário de viewport inicializa três runtimes reais (incluindo
   // Angular) dentro de um iframe. Manter os arquivos como unidade sequencial
-  // evita competir por CPU entre 18 bootstraps e produzir falsos timeouts.
+  // e no máximo dois workers evita saturar Firefox/WebKit com bootstraps
+  // concorrentes e produzir falsos timeouts na leitura do frame.
   fullyParallel: false,
-  workers: 4,
+  workers: 2,
   reporter: 'list',
   use: {
     baseURL: 'http://localhost:9000',

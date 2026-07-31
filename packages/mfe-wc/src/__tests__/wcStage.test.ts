@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CatalogComponent, CompareState } from '@koba/contract';
+import {
+  KOBA_ENVIRONMENT_STATE_EVENT,
+  defaultEnvironmentState,
+  type CatalogComponent,
+  type CompareState
+} from '@koba/contract';
 import { createWcStage } from '../runtime/wcStage';
 
 const component: CatalogComponent = {
@@ -72,6 +77,54 @@ describe('createWcStage', () => {
     host.dispatchEvent(new CustomEvent('tgrChange', { detail: { value: 'volta' } }));
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(container.children).toHaveLength(0);
+  });
+
+  it('aplica objeto locale no boundary WC sem remontar ou recriar slots', () => {
+    const localized: CatalogComponent = {
+      ...component,
+      props: [
+        ...component.props,
+        {
+          name: 'locale',
+          kind: 'json',
+          default: null,
+          type: 'Locale',
+          resolvedType: 'import("date-fns").Locale'
+        }
+      ],
+      initialArgs: { ...component.initialArgs, locale: null }
+    };
+    const container = document.getElementById('stage')!;
+    const stage = createWcStage(
+      container,
+      localized,
+      state(
+        { label: 'Data', disabled: false },
+        {
+          '': '<button type="button">Ação do slot</button>',
+          support: 'Ajuda'
+        }
+      ),
+      vi.fn()
+    );
+    const host = container.querySelector<HTMLElement>('tgr-koba-test')!;
+    const slottedButton = host.querySelector('button')!;
+    slottedButton.focus();
+
+    window.dispatchEvent(
+      new CustomEvent(KOBA_ENVIRONMENT_STATE_EVENT, {
+        detail: { ...defaultEnvironmentState(), locale: 'es' }
+      })
+    );
+
+    expect(container.querySelector('tgr-koba-test')).toBe(host);
+    expect(host.querySelector('button')).toBe(slottedButton);
+    expect(document.activeElement).toBe(slottedButton);
+    expect(host.lang).toBe('es');
+    expect((host as HTMLElement & { locale: { code: string } }).locale.code).toBe(
+      'es'
+    );
+    stage.dispose();
   });
 
   it('não cria a tag quando o manifesto declara o entrypoint WC ausente', () => {

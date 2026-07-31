@@ -84,6 +84,7 @@ campos durante a investigação:
 | --- | --- | --- | --- |
 | Marca | GOL, Smiles, Clube Smiles | GOL | Aplica os tokens oficiais da marca. |
 | Tema | Claro ou escuro | Claro | Alterna os tokens de tema do componente. |
+| Locale do componente | pt-BR, en-US ou es | pt-BR | Aplica `lang` ao host e, quando declarada no metadata, a prop `locale`. |
 | Viewport | Janela atual, Mobile, Tablet ou Desktop | Janela atual | Executa o detalhe em um browsing context com dimensões CSS exatas. |
 | Grid | Ligado ou desligado | Desligado | Sobrepõe o grid diagnóstico somente nos stages. |
 | Runtimes | WC, React e Angular | As três | Define quais panes participam da comparação. |
@@ -91,7 +92,7 @@ campos durante a investigação:
 As mudanças são imediatas. Não existe botão **Aplicar** e a página não recarrega. O
 resumo da barra e a região de status confirmam o estado ativo.
 
-Em desktop amplo, os controles aparecem na própria faixa. Em telas menores, acione
+Em larguras a partir de 1440 px, os controles aparecem na própria faixa. Em telas menores, acione
 **Configurar ambiente** para abrir o diálogo. `Escape` ou **Fechar configurações** fecha
 o diálogo e devolve o foco à ação que o abriu. A navegação por `Tab` segue os controles
 nativos; a barra não usa o padrão de teclado de toolbar.
@@ -101,20 +102,58 @@ nativos; a barra não usa o padrão de teclado de toolbar.
 O Koba grava o ambiente no parâmetro `env` como JSON versionado:
 
 ```text
-/compare/button?state={...}&env={"version":2,"brand":"smiles","theme":"dark","viewport":"mobile","grid":true,"runtimes":["wc","react"]}
+/compare/button?state={...}&env={"version":3,"brand":"smiles","theme":"dark","locale":"es","viewport":"mobile","grid":true,"runtimes":["wc","react"]}
 ```
 
-Copiar a URL preserva marca, tema, grid, runtimes, props, slots, parâmetros externos e
+Copiar a URL preserva marca, tema, locale, viewport, grid, runtimes, props, slots, parâmetros externos e
 fragmento. Reload e navegação de voltar/avançar restauram o contexto. Ao abrir outra rota
 do Koba, `env` e parâmetros externos permanecem, mas o `state` de um componente
 incompatível é descartado para não contaminar outra tela.
 
-URLs com `env.version: 1` continuam aceitas e migram para `version: 2` com
-`viewport: "fluid"` (**Janela atual**). Toda nova escrita usa a versão 2.
+URLs com `env.version: 1` ou `env.version: 2` continuam aceitas e migram para
+`version: 3` com `locale: "pt-BR"`. A versão 1 também migra para
+`viewport: "fluid"` (**Janela atual**); a versão 2 preserva o viewport que já existia.
+Toda nova escrita usa a versão 3 e serializa apenas o código do locale, nunca o objeto
+`date-fns`.
 
 > [!tip] Evidência reproduzível
 > Ao reportar uma divergência, envie a URL completa e o fingerprint exibido na barra de
 > origem. A dupla identifica tanto o artefato quanto o ambiente de reprodução.
+
+### Como o locale global funciona
+
+O seletor de locale representa o idioma/região do **componente em validação**. Ele não
+traduz o shell do Koba e não substitui a solução de internacionalização do produto. O
+documento do Koba continua com `html[lang="pt-BR"]`; WC, React e Angular recebem o locale
+no host real do componente por `lang` e `data-koba-locale`.
+
+Os nomes autônimos das opções mantêm seu idioma de pronúncia (`Português`, `English` e
+`Español`) por meio de `lang`, sem mudar o idioma do restante da interface.
+
+O badge ao lado do campo informa o contrato encontrado no metadata da origem:
+
+| Badge | Aplicação feita pelo Koba |
+| --- | --- |
+| `objeto` | O tipo resolvido identifica explicitamente `date-fns` `Locale`; o boundary recebe o objeto oficial correspondente ao código. |
+| `código` | A prop aceita somente `string`; o boundary recebe `pt-BR`, `en-US` ou `es`. |
+| `lang apenas` | O metadata não declara prop compatível; somente o host recebe `lang`. |
+| `sem componente` | Nenhuma rota de detalhe está aberta, portanto ainda não existe host em que aplicar locale. |
+
+Essa indicação descreve a tentativa baseada no contrato publicado. O objetivo do Koba é
+expor divergências: se um wrapper não aceitar a entrada declarada ou se o conteúdo não
+reagir como o WC baseline, registre a diferença em vez de interpretar o badge como prova
+de tradução. Um tipo homônimo sem origem `date-fns` comprovada permanece como
+`lang apenas`, evitando injetar um objeto incompatível.
+
+A prop `locale` compatível deixa de aparecer nos controles locais e no `CompareState`,
+pois o ambiente global é sua única fonte de verdade. URLs antigas que ainda tragam essa
+prop são sanitizadas no carregamento. Os boundaries convertem o código para objeto somente
+em memória; props, slots e URL permanecem JSON reproduzível.
+
+A troca não remonta o host nem recria conteúdo slotted, preservando identidade e foco.
+Nos viewports fixos, WC, React e Angular confirmam a aplicação antes de o frame anunciar o
+snapshot como aplicado. O locale também bloqueia **Verificar** quando for diferente de
+`pt-BR`, porque o contrato atual do Anemoi não recebe esse contexto.
 
 ### Como a seleção de runtimes funciona
 
@@ -202,6 +241,7 @@ só fica habilitado com:
 
 - marca GOL;
 - tema claro;
+- locale pt-BR;
 - viewport **Janela atual**;
 - grid desligado;
 - React e Angular participantes.
@@ -209,7 +249,7 @@ só fica habilitado com:
 O painel informa esse recorte. WC continua sendo a baseline visual no Koba, mas ainda não
 participa do run do Anemoi. Presets fixos também bloqueiam e invalidam a evidência, pois o
 serviço mantém sua própria matriz de viewport e ainda não recebe a dimensão escolhida no
-Koba. Suporte a marca, tema, viewport, grid e WC no serviço exige uma evolução contratual
+Koba. Suporte a marca, tema, locale, viewport, grid e WC no serviço exige uma evolução contratual
 coordenada; o Koba não envia campos desconhecidos nem presume suporte.
 
 ## Como ler o manifesto normalizado
@@ -435,9 +475,11 @@ como procedimento de rotina.
 | `STALE_REVISION` | A origem mudou em outra aba; atualize a página e tente novamente. |
 | `BUSY` | Aguarde a troca atual terminar. |
 | `ROLLBACK_FAILED` | Interrompa a validação e peça ao Dev para reiniciar o supervisor. |
-| Ambiente não restaura pela URL | Confirme que `env` contém JSON válido e `version: 2`; URLs v1 migram para **Janela atual** e campos inválidos voltam individualmente ao default. |
+| Ambiente não restaura pela URL | Confirme que `env` contém JSON válido e `version: 3`; URLs v1/v2 migram para locale pt-BR, v1 também migra para **Janela atual**, e campos inválidos voltam individualmente ao default. |
+| Locale muda, mas o texto não traduz | Confira o badge: `lang apenas` significa que a origem não declarou prop compatível. Mesmo com `objeto` ou `código`, tradução depende do contrato real do componente; compare WC, React e Angular e registre divergências. |
+| Locale diverge dentro de viewport fixo | Aguarde o status **aplicado** e confira `data-koba-locale` nos hosts. Se o frame não receber confirmação de todas as runtimes, ele retorna para **Janela atual** em vez de produzir evidência parcial. |
 | Runtime desabilitada | Abra o manifesto e confira o motivo do binding ausente para o componente atual. |
-| `Verificar` desabilitado | Retorne para GOL, claro, **Janela atual**, grid desligado e mantenha React + Angular selecionados. |
+| `Verificar` desabilitado | Retorne para GOL, claro, locale pt-BR, **Janela atual**, grid desligado e mantenha React + Angular selecionados. |
 | Grid não aparece | Confirme que o componente já montou dentro de um stage e que **Grid** está ligado. |
 | Preset voltou para Janela atual | O frame não confirmou o handshake ou a dimensão; confira os quatro servidores e selecione o preset novamente. |
 | Canvas Desktop excede a tela | Isso preserva os 1440 px CSS reais. Foque o canvas e use `←`/`→`, `Home`/`End` ou a rolagem da região **Viewport de validação**; não aplique zoom. |

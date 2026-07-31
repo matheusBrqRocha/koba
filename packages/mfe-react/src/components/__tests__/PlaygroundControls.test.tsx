@@ -1,7 +1,47 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import type { CatalogComponent } from '../../types/catalog.types';
+import { GenericControls } from '../GenericControls';
 import { JsonControl, NumberControl, SelectControl, SlotControl, TextControl, ToggleControl } from '../PlaygroundControls';
+
+describe('GenericControls', () => {
+  it('não duplica locale compatível controlado pelo ambiente', () => {
+    const component: CatalogComponent = {
+      key: 'localized',
+      tag: 'tgr-localized',
+      name: 'Localized',
+      description: '',
+      reactExport: 'TgrLocalized',
+      props: [
+        { name: 'label', kind: 'text', default: 'Data' },
+        {
+          name: 'locale',
+          kind: 'json',
+          default: null,
+          type: 'Locale',
+          resolvedType: 'import("date-fns/locale").Locale'
+        }
+      ],
+      events: [],
+      slots: [],
+      initialArgs: { label: 'Data', locale: null }
+    };
+
+    render(
+      <GenericControls
+        component={component}
+        props={component.initialArgs}
+        slots={{}}
+        onPropChange={vi.fn()}
+        onSlotChange={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+    expect(screen.queryByText('locale')).not.toBeInTheDocument();
+  });
+});
 
 describe('TextControl', () => {
   it('mostra label, nome da prop e valor atual', () => {

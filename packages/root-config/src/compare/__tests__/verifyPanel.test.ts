@@ -57,7 +57,9 @@ describe('renderVerifyPanel', () => {
 
     expect(container.querySelector('[data-verify-run]')!.textContent).toBe('Verificar');
     expect(badgeText().trim()).toBe('');
-    expect(container.textContent).toContain('GOL, tema claro, sem grid');
+    expect(container.textContent).toContain(
+      'GOL, tema claro, locale pt-BR, sem grid'
+    );
   });
 
   it('bloqueia evidência quando o ambiente não é representado pelo Anemoi', () => {
@@ -88,6 +90,20 @@ describe('renderVerifyPanel', () => {
       container.querySelector<HTMLButtonElement>('[data-verify-run]')?.disabled
     ).toBe(true);
     expect(container.textContent).toContain('janela atual');
+  });
+
+  it('bloqueia locale não representado no contrato do Anemoi', () => {
+    const client: VerifyClient = { postRun: vi.fn(), pollRun: vi.fn() };
+    const state: EnvironmentState = {
+      ...defaultEnvironmentState(),
+      locale: 'en-US'
+    };
+    renderVerifyPanel(container, () => STATE, client, () => state);
+
+    expect(
+      container.querySelector<HTMLButtonElement>('[data-verify-run]')?.disabled
+    ).toBe(true);
+    expect(container.textContent).toContain('locale pt-BR');
   });
 
   it('reavalia o escopo quando o ambiente muda', () => {

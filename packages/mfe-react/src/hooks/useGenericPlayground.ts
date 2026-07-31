@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { CatalogComponent } from '../types/catalog.types';
+import { withoutEnvironmentLocaleProp } from '@koba/contract';
 
 interface GenericPlaygroundState {
   props: Record<string, unknown>;
@@ -17,7 +18,7 @@ export interface GenericPlayground {
 }
 
 const buildInitialState = (component: CatalogComponent): GenericPlaygroundState => ({
-  props: { ...component.initialArgs },
+  props: withoutEnvironmentLocaleProp(component, component.initialArgs),
   slots: Object.fromEntries(component.slots.map((slot) => [slot.name, slot.defaultContent]))
 });
 

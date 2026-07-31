@@ -1,4 +1,5 @@
 import type { CatalogComponent } from '../types/catalog.types';
+import { environmentVisibleControls } from '@koba/contract';
 import { JsonControl, NumberControl, SelectControl, SlotControl, TextControl, ToggleControl } from './PlaygroundControls';
 
 interface GenericControlsProps {
@@ -13,7 +14,7 @@ export const GenericControls = ({ component, props, slots, onPropChange, onSlotC
   <div className="koba-react-playground__controls">
     <h3 className="koba-react-playground__controls-title">Propriedades</h3>
     <p className="koba-react-playground__controls-hint">Ajuste os valores e veja o componente reagir na hora.</p>
-    {component.props.map((prop) => {
+    {environmentVisibleControls(component).map((prop) => {
       const value = props[prop.name];
       switch (prop.kind) {
         case 'toggle':

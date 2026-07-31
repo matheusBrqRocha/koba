@@ -220,10 +220,12 @@ export const mountViewportController = (
     if (!ready || !region.iframe.contentWindow) {
       return;
     }
+    const shouldFocusContent =
+      focusContent || focusAfterAppliedRevision !== undefined;
     const payload = {
       url: buildSnapshotUrl(),
       environment: getCurrentEnvironmentState(),
-      focusContent
+      focusContent: shouldFocusContent
     };
     const signature = JSON.stringify(payload);
     if (!focusContent && signature === lastSnapshotSignature) {
@@ -233,7 +235,7 @@ export const mountViewportController = (
     const revision = ledger.recordSnapshot();
     region.root.setAttribute('aria-busy', 'true');
     region.status.textContent = 'Aplicando viewport…';
-    if (focusContent) {
+    if (shouldFocusContent) {
       // Firefox exige foco no browsing context antes de aceitar o heading interno.
       region.iframe.focus();
       focusAfterAppliedRevision = revision;

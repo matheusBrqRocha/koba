@@ -2,18 +2,37 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogComponent } from '../../types/catalog.types';
 import type { CompareState } from '../../types/compare.types';
-import { COMPARE_STATE_EVENT } from '@koba/contract';
+import {
+  COMPARE_STATE_EVENT,
+  KOBA_ENVIRONMENT_STATE_EVENT,
+  defaultEnvironmentState
+} from '@koba/contract';
 import { CompareStage } from '../CompareStage';
+import { GenericStage } from '../GenericStage';
 
-vi.mock('@gol-smiles/tangerina-react', () => ({
-  TgrButtonIcon: (props: Record<string, unknown>) => (
-    <div
-      data-testid="tgr-button-icon"
-      data-label={String(props.label)}
-      data-variant={String(props.variant)}
-    />
-  )
-}));
+vi.mock('@gol-smiles/tangerina-react', async () => {
+  const { forwardRef } = await vi.importActual<typeof import('react')>('react');
+  return {
+    TgrButtonIcon: forwardRef<HTMLDivElement, Record<string, unknown>>(
+      (props, ref) => (
+        <div
+          ref={ref}
+          data-testid="tgr-button-icon"
+          data-label={String(props.label)}
+          data-variant={String(props.variant)}
+          data-locale={String(
+            (props.locale as { code?: string } | undefined)?.code ??
+              props.locale ??
+              ''
+          )}
+        />
+      )
+    ),
+    TgrCard: forwardRef<HTMLDivElement, Record<string, unknown>>(
+      (_props, ref) => <div ref={ref} data-testid="tgr-card" />
+    )
+  };
+});
 
 const COMPONENT: CatalogComponent = {
   key: 'button-icon',
@@ -71,6 +90,73 @@ describe('CompareStage', () => {
     const buttonIcon = screen.getByTestId('tgr-button-icon');
     expect(buttonIcon).toHaveAttribute('data-label', 'Publicado');
     expect(buttonIcon).toHaveAttribute('data-variant', 'container');
+  });
+
+  it('aplica o mesmo objeto locale e lang no boundary React', () => {
+    const localized: CatalogComponent = {
+      ...COMPONENT,
+      props: [
+        {
+          name: 'locale',
+          kind: 'json',
+          default: null,
+          type: 'Locale',
+          resolvedType: 'import("date-fns/locale").Locale'
+        }
+      ],
+      initialArgs: { ...COMPONENT.initialArgs, locale: null },
+      slots: [
+        {
+          name: '',
+          defaultContent: '<button type="button">Ação do slot</button>'
+        }
+      ]
+    };
+    render(<CompareStage component={localized} />);
+    const initialHost = screen.getByTestId('tgr-button-icon');
+    const slottedButton = initialHost.querySelector('button')!;
+    slottedButton.focus();
+
+    act(() =>
+      window.dispatchEvent(
+        new CustomEvent(KOBA_ENVIRONMENT_STATE_EVENT, {
+          detail: { ...defaultEnvironmentState(), locale: 'en-US' }
+        })
+      )
+    );
+
+    const host = screen.getByTestId('tgr-button-icon');
+    expect(host).toBe(initialHost);
+    expect(host.querySelector('button')).toBe(slottedButton);
+    expect(document.activeElement).toBe(slottedButton);
+    expect(host).toHaveAttribute('data-locale', 'en-US');
+    expect(host).toHaveAttribute('lang', 'en-US');
+  });
+
+  it('reaplica lang ao trocar o componente com locale constante', () => {
+    const { rerender } = render(
+      <GenericStage
+        component={COMPONENT}
+        props={COMPONENT.initialArgs}
+        slots={{ '': '<button type="button">Slot inicial</button>' }}
+      />
+    );
+    const card: CatalogComponent = {
+      ...COMPONENT,
+      key: 'card',
+      tag: 'tgr-card',
+      name: 'Card',
+      reactExport: 'TgrCard',
+      initialArgs: {}
+    };
+
+    rerender(<GenericStage component={card} props={{}} slots={{}} />);
+
+    expect(screen.getByTestId('tgr-card')).toHaveAttribute('lang', 'pt-BR');
+    expect(screen.getByTestId('tgr-card')).toHaveAttribute(
+      'data-koba-locale',
+      'pt-BR'
+    );
   });
 
   it('usa o manifesto para explicar wrapper React ausente antes de tentar renderizar', () => {

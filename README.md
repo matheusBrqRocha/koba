@@ -28,12 +28,13 @@ O JSON Schema está em `config/schemas/koba-manifest.schema.json`. Cards e pági
 essa disponibilidade para nomear runtimes ausentes e não exibem instrumentos de evento para
 bindings que não podem executar.
 
-A barra global **Ambiente de validação** aplica marca, tema, grid diagnóstico, seleção
-de runtimes e presets de viewport com browsing contexts reais em 390 × 844, 768 × 1024
-e 1440 × 900 px CSS. O estado é compartilhável por URL e preservado durante navegação,
-reload e histórico. Os presets validam integração e breakpoints; não emulam dispositivo,
-nem replicam Controls, stories ou documentação de API. Esses conteúdos continuam no
-Storybook.
+A barra global **Ambiente de validação** aplica marca, tema, locale do componente, grid
+diagnóstico, seleção de runtimes e presets de viewport com browsing contexts reais em
+390 × 844, 768 × 1024 e 1440 × 900 px CSS. O estado v3 é compartilhável por URL e
+preservado durante navegação, reload e histórico. O locale é aplicado ao host real e à
+prop declarada no metadata, sem traduzir o shell nem serializar objetos `date-fns`. Os
+presets validam integração e breakpoints; não emulam dispositivo, nem replicam Controls,
+stories ou documentação de API. Esses conteúdos continuam no Storybook.
 
 ## Como usar
 

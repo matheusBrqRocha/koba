@@ -1,11 +1,27 @@
 import type { CatalogComponent, CompareState } from './types';
+import {
+  environmentVisibleControls,
+  withoutEnvironmentLocaleProp
+} from './environmentLocale';
 
 export const COMPARE_STATE_EVENT = 'koba:compare-state';
 
-export const defaultCompareState = (component: CatalogComponent): CompareState => ({
+export const defaultCompareState = (
+  component: CatalogComponent
+): CompareState => ({
   componentKey: component.key,
-  props: { ...component.initialArgs },
-  slots: Object.fromEntries(component.slots.map((slot) => [slot.name, slot.defaultContent]))
+  props: {
+    ...Object.fromEntries(
+      environmentVisibleControls(component).map((control) => [
+        control.name,
+        control.default
+      ])
+    ),
+    ...withoutEnvironmentLocaleProp(component, component.initialArgs)
+  },
+  slots: Object.fromEntries(
+    component.slots.map((slot) => [slot.name, slot.defaultContent])
+  )
 });
 
 export const parseCompareState = (search: string, fallback: CompareState): CompareState => {
@@ -19,9 +35,17 @@ export const parseCompareState = (search: string, fallback: CompareState): Compa
     if (parsed.componentKey !== fallback.componentKey) {
       return fallback;
     }
+    const parsedProps =
+      parsed.props && typeof parsed.props === 'object'
+        ? Object.fromEntries(
+            Object.entries(parsed.props).filter(([name]) =>
+              Object.hasOwn(fallback.props, name)
+            )
+          )
+        : {};
     return {
       componentKey: fallback.componentKey,
-      props: { ...fallback.props, ...parsed.props },
+      props: { ...fallback.props, ...parsedProps },
       slots: { ...fallback.slots, ...parsed.slots }
     };
   } catch {
