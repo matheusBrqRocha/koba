@@ -31,6 +31,8 @@ import {
 import type {
   ScenarioExecutionCompletionResult,
   ScenarioExecutionConstraints,
+  ScenarioExecutionContext,
+  ScenarioEventDetail,
   ScenarioExecutionLedger,
   ScenarioExecutionRequestDetail,
   ScenarioExecutionSignal,
@@ -39,6 +41,7 @@ import type {
   ScenarioExecutionTransition,
   ScenarioRuntimeError,
   ScenarioRuntimeErrorCode,
+  ScenarioSettledDetail,
   VerifiedScenarioExecutionRequestDetail
 } from './protocolTypes';
 import {
@@ -618,6 +621,17 @@ const copyLedger = (
     planFingerprint: value.planFingerprint
   });
 
+const copyExecutionContext = (
+  value: ScenarioExecutionContext
+): ScenarioExecutionContext =>
+  deepFreezeScenarioValue({
+    sessionId: value.sessionId,
+    revision: value.revision,
+    scenarioKey: value.scenarioKey,
+    runtime: value.runtime,
+    environmentFingerprint: value.environmentFingerprint
+  });
+
 const ownDataValue = (
   value: Record<string, unknown>,
   key: string
@@ -679,11 +693,194 @@ const ledgerFromRecord = (
   });
 };
 
+const contextFromRecord = (
+  value: Record<string, unknown>
+): ScenarioExecutionContext | null => {
+  const sessionId = ownDataValue(value, 'sessionId');
+  const revision = ownDataValue(value, 'revision');
+  const scenarioKey = ownDataValue(value, 'scenarioKey');
+  const runtime = ownDataValue(value, 'runtime');
+  const environmentFingerprint = ownDataValue(
+    value,
+    'environmentFingerprint'
+  );
+  if (
+    !isNonEmptyString(sessionId) ||
+    !isFiniteInteger(revision, 0) ||
+    !isScenarioId(scenarioKey) ||
+    !isRuntime(runtime) ||
+    typeof environmentFingerprint !== 'string'
+  ) {
+    return null;
+  }
+  return copyExecutionContext({
+    sessionId,
+    revision,
+    scenarioKey,
+    runtime,
+    environmentFingerprint
+  });
+};
+
 export const extractScenarioExecutionLedger = (
   value: unknown
 ): ScenarioExecutionLedger | null => {
   try {
     return ledgerFromRecord(snapshotRequestRecord(value));
+  } catch {
+    return null;
+  }
+};
+
+export const parseScenarioEventDetail = (
+  value: unknown
+): ScenarioEventDetail | null => {
+  try {
+    const snapshot = snapshotRequestRecord(value);
+    if (
+      !hasExactKeys(snapshot, [
+        'sessionId',
+        'revision',
+        'scenarioKey',
+        'runtime',
+        'environmentFingerprint',
+        'planFingerprint',
+        'nodeId',
+        'componentKey',
+        'event',
+        'detail'
+      ])
+    ) {
+      return null;
+    }
+    const ledger = ledgerFromRecord(snapshot);
+    const nodeId = ownDataValue(snapshot, 'nodeId');
+    const componentKey = ownDataValue(snapshot, 'componentKey');
+    const event = ownDataValue(snapshot, 'event');
+    if (
+      !ledger ||
+      !isScenarioId(nodeId) ||
+      !isScenarioId(componentKey) ||
+      !isNonEmptyString(event)
+    ) {
+      return null;
+    }
+    return Object.freeze({
+      ...ledger,
+      nodeId,
+      componentKey,
+      event,
+      detail: ownDataValue(snapshot, 'detail')
+    });
+  } catch {
+    return null;
+  }
+};
+
+export const parseScenarioSettledDetail = (
+  value: unknown
+): ScenarioSettledDetail | null => {
+  try {
+    const snapshot = snapshotRequestRecord(value);
+    const status = ownDataValue(snapshot, 'status');
+    const contextKeys = [
+      'sessionId',
+      'revision',
+      'scenarioKey',
+      'runtime',
+      'environmentFingerprint'
+    ] as const;
+    const ledgerKeys = [
+      ...contextKeys,
+      'planFingerprint'
+    ] as const;
+    if (status === 'ready') {
+      if (
+        !hasExactKeys(snapshot, [
+          ...ledgerKeys,
+          'status',
+          'diagnostics'
+        ])
+      ) {
+        return null;
+      }
+    } else if (status === 'error') {
+      if (
+        !hasExactKeys(snapshot, [
+            ...ledgerKeys,
+            'status',
+            'diagnostics',
+            'error'
+          ])
+      ) {
+        return null;
+      }
+    } else if (status === 'blocked') {
+      if (
+        !hasExactKeys(snapshot, [
+          ...contextKeys,
+          'status',
+          'diagnostics'
+        ])
+      ) {
+        return null;
+      }
+    } else {
+      return null;
+    }
+    const projected = projectScenarioJsonWithLimits(snapshot);
+    if (!isRecord(projected)) {
+      return null;
+    }
+    const ledger = ledgerFromRecord(projected);
+    const diagnostics = projected.diagnostics;
+    if (
+      !Array.isArray(diagnostics) ||
+      !diagnostics.every(isDiagnostic)
+    ) {
+      return null;
+    }
+    if (status === 'blocked') {
+      const context = contextFromRecord(projected);
+      const firstDiagnostic = diagnostics[0];
+      if (!context || !firstDiagnostic) {
+        return null;
+      }
+      return deepFreezeScenarioValue({
+        ...context,
+        status: 'blocked' as const,
+        diagnostics: [firstDiagnostic, ...diagnostics.slice(1)]
+      });
+    }
+    if (!ledger) {
+      return null;
+    }
+    if (status === 'error') {
+      const error = projected.error;
+      if (
+        !isRecord(error) ||
+        !hasExactKeys(error, ['code', 'message']) ||
+        !isOneOf(error.code, [
+          'RENDERER_FAILURE',
+          'INVALID_EXECUTION_REQUEST',
+          'ENVIRONMENT_UPDATE_FAILURE'
+        ] as const) ||
+        typeof error.message !== 'string'
+      ) {
+        return null;
+      }
+      return deepFreezeScenarioValue({
+        ...ledger,
+        status: 'error' as const,
+        diagnostics,
+        error: runtimeError(error.code)
+      });
+    }
+    return deepFreezeScenarioValue({
+      ...ledger,
+      status: 'ready' as const,
+      diagnostics
+    });
   } catch {
     return null;
   }

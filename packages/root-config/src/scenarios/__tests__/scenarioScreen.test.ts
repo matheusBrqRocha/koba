@@ -198,7 +198,13 @@ it('uses a native labelled runtime select and leaves event disposal order to its
   select.value = 'angular';
   fireEvent.change(select);
 
-  expect(onRuntimeChange).toHaveBeenCalledWith('angular');
+  expect(onRuntimeChange).toHaveBeenCalledWith(
+    'angular',
+    expect.objectContaining({
+      event: expect.any(Event),
+      origin: select
+    })
+  );
   expect(select.getAttribute('aria-invalid')).toBeNull();
   expect(container.querySelectorAll('[data-scenario-event-stream] > li')).toHaveLength(1);
   screen.clearEvents();
@@ -229,6 +235,7 @@ it('updates runtime evidence in place without replacing stable shell nodes', () 
   const originalCanvas = screen.canvas;
   const originalTitle = screen.canvasTitle;
   const originalStatus = status;
+  const originalFocusTargets = screen.focusTargets;
   select.focus();
 
   screen.setRuntime('angular');
@@ -237,6 +244,9 @@ it('updates runtime evidence in place without replacing stable shell nodes', () 
   expect(screen.canvas).toBe(originalCanvas);
   expect(screen.canvasTitle).toBe(originalTitle);
   expect(container.querySelector('#koba-scenario-status')).toBe(originalStatus);
+  expect(screen.focusTargets).toBe(originalFocusTargets);
+  expect(screen.focusTargets.runtimeSelect).toBe(originalSelect);
+  expect(screen.focusTargets.canvasTitle).toBe(originalTitle);
   expect(document.activeElement).toBe(originalSelect);
   expect(select.value).toBe('angular');
   expect(select.selectedOptions[0]?.disabled).toBe(true);
@@ -375,12 +385,14 @@ it('renders an unknown key as inert text with one h1 and a settled canvas', () =
   const container = document.createElement('div');
   document.body.append(container);
 
-  renderUnknownScenarioScreen(
+  const screen = renderUnknownScenarioScreen(
     container,
     '<button autofocus id="unknown-injected">x</button>'
   );
 
   expect(container.querySelectorAll('h1')).toHaveLength(1);
+  expect(screen.pageTitle).toBe(container.querySelector('h1'));
+  expect(screen.pageTitle.tabIndex).toBe(-1);
   expect(container.querySelector('#unknown-injected')).toBeNull();
   expect(container.textContent).toContain(
     '<button autofocus id="unknown-injected">x</button>'

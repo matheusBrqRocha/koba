@@ -1,4 +1,5 @@
 import { EVENT_STREAM_CAP, formatEventDetail } from '@koba/contract';
+import { focusScenarioTarget } from './scenarioFocusCoordinator';
 
 export interface ScenarioInspectorEvent {
   readonly event: string;
@@ -17,6 +18,7 @@ interface ScenarioInspectorRecord {
 
 export interface ScenarioEventInspector {
   readonly root: HTMLDetailsElement;
+  readonly heading: HTMLHeadingElement;
   append(event: ScenarioInspectorEvent): void;
   clear(options?: { readonly focusHeading?: boolean }): void;
   dispose(): void;
@@ -40,6 +42,14 @@ const element = <K extends keyof HTMLElementTagNameMap>(
 
 const countText = (total: number): string =>
   total === 1 ? '1 evento observado' : `${total} eventos observados`;
+
+const safeFormatEventDetail = (detail: unknown): string => {
+  try {
+    return formatEventDetail(detail);
+  } catch {
+    return '[Detalhe indisponível]';
+  }
+};
 
 export const createScenarioEventInspector = (
   ownerDocument: Document = document
@@ -145,7 +155,7 @@ export const createScenarioEventInspector = (
     total = 0;
     render();
     if (focusHeading) {
-      heading.focus();
+      focusScenarioTarget(heading);
     }
   };
 
@@ -154,6 +164,7 @@ export const createScenarioEventInspector = (
 
   return {
     root,
+    heading,
     append: (event) => {
       if (disposed) {
         return;
@@ -164,7 +175,7 @@ export const createScenarioEventInspector = (
         event: String(event.event),
         nodeId: String(event.nodeId),
         componentKey: String(event.componentKey),
-        formattedDetail: formatEventDetail(event.detail)
+        formattedDetail: safeFormatEventDetail(event.detail)
       });
       records = Object.freeze([record, ...records].slice(0, EVENT_STREAM_CAP));
       render();

@@ -31,8 +31,10 @@ it('ships the inactive scenario layout contract in one isolated stylesheet', () 
   expect(css).toMatch(/column-gap:\s*16px/);
   expect(css).toMatch(/row-gap:\s*var\(--koba-scenario-node-gap,\s*24px\)/);
   expect(css).toMatch(/column-gap:\s*24px/);
+  expect(css).toMatch(/\.koba-scenario-screen__title:focus,/);
   expect(css).toMatch(/\.koba-scenario-canvas__title:focus,/);
   expect(css).toMatch(/\.koba-scenario-inspector__title:focus\s*{/);
+  expect(css).toMatch(/scroll-margin-block-start:\s*calc\(var\(--koba-header-height\) \+ 16px\)/);
   expect(css).toContain('@media (forced-colors: active)');
   expect(css).toContain('@media (prefers-reduced-motion: reduce)');
   expect(css).not.toMatch(/\.koba-scenario-mount\s+[>+~ ]/);

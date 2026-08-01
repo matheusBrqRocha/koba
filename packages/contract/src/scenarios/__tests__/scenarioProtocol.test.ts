@@ -7,6 +7,8 @@ import {
   failScenarioExecution,
   fingerprintScenarioEnvironment,
   fingerprintScenarioRenderPlan,
+  parseScenarioEventDetail,
+  parseScenarioSettledDetail,
   scenarioExecutionLedger,
   startScenarioExecution,
   verifyScenarioExecutionRequest,
@@ -373,6 +375,210 @@ describe('scenario execution request integrity', () => {
     expect(fingerprintScenarioEnvironment(request.environment)).toBe(
       request.environmentFingerprint
     );
+  });
+});
+
+describe('scenario execution signal snapshots', () => {
+  it('accepts a closed component event and snapshots its execution identity', () => {
+    const ledger = scenarioExecutionLedger(makeRequest());
+    const source = {
+      ...ledger,
+      nodeId: 'continue',
+      componentKey: 'button',
+      event: 'tgrClick',
+      detail: { value: true }
+    };
+
+    const parsed = parseScenarioEventDetail(source);
+
+    expect(parsed).toEqual(source);
+    expect(parsed).not.toBe(source);
+    expect(Object.isFrozen(parsed)).toBe(true);
+  });
+
+  it('rejects extra fields and accessors in component event envelopes without reading them', () => {
+    const ledger = scenarioExecutionLedger(makeRequest());
+    const withExtra = {
+      ...ledger,
+      nodeId: 'continue',
+      componentKey: 'button',
+      event: 'tgrClick',
+      detail: null,
+      injected: true
+    };
+    let reads = 0;
+    const withAccessor = { ...withExtra };
+    delete (withAccessor as { injected?: boolean }).injected;
+    Object.defineProperty(withAccessor, 'event', {
+      enumerable: true,
+      get: () => {
+        reads += 1;
+        return 'tgrClick';
+      }
+    });
+
+    expect(parseScenarioEventDetail(withExtra)).toBeNull();
+    expect(parseScenarioEventDetail(withAccessor)).toBeNull();
+    expect(reads).toBe(0);
+  });
+
+  it('keeps event detail opaque while copying only the validated envelope identity', () => {
+    const ledger = scenarioExecutionLedger(makeRequest());
+    const detail = { value: 'before formatting' };
+    const parsed = parseScenarioEventDetail({
+      ...ledger,
+      nodeId: 'continue',
+      componentKey: 'button',
+      event: 'tgrClick',
+      detail
+    });
+
+    expect(parsed?.detail).toBe(detail);
+    expect(parsed).toMatchObject({ ...ledger, nodeId: 'continue' });
+  });
+
+  it('accepts a closed ready settlement as an immutable snapshot', () => {
+    const source = {
+      ...scenarioExecutionLedger(makeRequest()),
+      status: 'ready',
+      diagnostics: []
+    };
+
+    const parsed = parseScenarioSettledDetail(source);
+
+    expect(parsed).toEqual(source);
+    expect(parsed).not.toBe(source);
+    expect(Object.isFrozen(parsed)).toBe(true);
+    expect(Object.isFrozen(parsed?.diagnostics)).toBe(true);
+  });
+
+  it('accepts an error settlement but replaces its message with the safe contract copy', () => {
+    const parsed = parseScenarioSettledDetail({
+      ...scenarioExecutionLedger(makeRequest()),
+      status: 'error',
+      diagnostics: [],
+      error: {
+        code: 'RENDERER_FAILURE',
+        message: '<button autofocus>stack and injected data</button>'
+      }
+    });
+
+    expect(parsed).toMatchObject({
+      status: 'error',
+      error: {
+        code: 'RENDERER_FAILURE',
+        message: 'Não foi possível renderizar o cenário.'
+      }
+    });
+  });
+
+  it('accepts a blocked settlement without fabricating a plan fingerprint', () => {
+    const { planFingerprint: _planFingerprint, ...context } =
+      scenarioExecutionLedger(makeRequest());
+
+    const parsed = parseScenarioSettledDetail({
+      ...context,
+      status: 'blocked',
+      diagnostics: [
+        {
+          severity: 'error',
+          code: 'UNAVAILABLE_RUNTIME',
+          path: 'root.children[0].componentKey',
+          nodeId: 'continue',
+          componentKey: 'button',
+          message: 'Button is unavailable.'
+        }
+      ]
+    });
+
+    expect(parsed).toMatchObject({ status: 'blocked', diagnostics: [{
+      code: 'UNAVAILABLE_RUNTIME'
+    }] });
+    expect(parsed).not.toHaveProperty('planFingerprint');
+  });
+
+  it('rejects malformed terminal envelopes and nested diagnostics without evaluating accessors', () => {
+    const execution = scenarioExecutionLedger(makeRequest());
+    const diagnostic = {
+      severity: 'error',
+      code: 'UNAVAILABLE_RUNTIME',
+      path: 'root.children[0].componentKey',
+      message: 'Unavailable.'
+    };
+    const { planFingerprint: _planFingerprint, ...context } = execution;
+    const malformed = [
+      {
+        ...execution,
+        status: 'error',
+        diagnostics: [],
+        error: { code: 'UNKNOWN_FAILURE', message: 'unsafe' }
+      },
+      {
+        ...execution,
+        status: 'error',
+        diagnostics: [],
+        error: { code: 'RENDERER_FAILURE', message: 'unsafe', stack: 'secret' }
+      },
+      {
+        ...execution,
+        status: 'error',
+        diagnostics: [],
+        error: { code: 'RENDERER_FAILURE' }
+      },
+      { ...context, status: 'blocked', diagnostics: [] },
+      {
+        ...execution,
+        status: 'blocked',
+        diagnostics: [diagnostic]
+      },
+      { ...context, status: 'ready', diagnostics: [] },
+      {
+        ...execution,
+        status: 'ready',
+        diagnostics: [{ ...diagnostic, injected: true }]
+      }
+    ];
+    malformed.forEach((value) => {
+      expect(parseScenarioSettledDetail(value)).toBeNull();
+    });
+
+    let reads = 0;
+    const accessorDiagnostic = { ...diagnostic };
+    Object.defineProperty(accessorDiagnostic, 'message', {
+      enumerable: true,
+      get: () => {
+        reads += 1;
+        return 'Unavailable.';
+      }
+    });
+    expect(
+      parseScenarioSettledDetail({
+        ...context,
+        status: 'blocked',
+        diagnostics: [accessorDiagnostic]
+      })
+    ).toBeNull();
+    expect(reads).toBe(0);
+
+    const symbolEnvelope = {
+      ...execution,
+      status: 'ready',
+      diagnostics: []
+    };
+    Object.defineProperty(symbolEnvelope, Symbol('injected'), {
+      value: true,
+      enumerable: true
+    });
+    expect(parseScenarioSettledDetail(symbolEnvelope)).toBeNull();
+    expect(
+      parseScenarioSettledDetail(
+        new Proxy({}, {
+          getOwnPropertyDescriptor: () => {
+            throw new Error('hostile trap');
+          }
+        })
+      )
+    ).toBeNull();
   });
 });
 

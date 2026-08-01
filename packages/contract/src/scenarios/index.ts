@@ -18,6 +18,8 @@ export {
   fingerprintScenarioEnvironment,
   fingerprintScenarioRenderPlan,
   matchesScenarioExecutionLedger,
+  parseScenarioEventDetail,
+  parseScenarioSettledDetail,
   scenarioExecutionLedger,
   startScenarioExecution,
   verifyScenarioExecutionRequest,

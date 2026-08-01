@@ -22,8 +22,17 @@ import {
 } from './scenarioShellState';
 
 export interface ScenarioScreenHandlers {
-  readonly onRuntimeChange?: (runtime: KobaRuntime) => void;
-  readonly onRetry?: () => void;
+  readonly onRuntimeChange?: (
+    runtime: KobaRuntime,
+    activation: {
+      readonly event: Event;
+      readonly origin: HTMLSelectElement;
+    }
+  ) => void;
+  readonly onRetry?: (activation: {
+    readonly event: MouseEvent;
+    readonly origin: HTMLButtonElement;
+  }) => void;
 }
 
 export interface RenderScenarioDetailOptions extends ScenarioScreenHandlers {
@@ -38,6 +47,13 @@ export interface MountedScenarioDetail {
   readonly canvas: HTMLElement;
   readonly canvasTitle: HTMLHeadingElement;
   readonly mountPoint: HTMLElement;
+  readonly focusTargets: {
+    readonly pageTitle: HTMLHeadingElement;
+    readonly runtimeSelect: HTMLSelectElement;
+    readonly canvasTitle: HTMLHeadingElement;
+    readonly retryButton: HTMLButtonElement;
+    readonly inspectorTitle: HTMLHeadingElement;
+  };
   setRuntime(
     runtime: KobaRuntime,
     state?: ScenarioShellState
@@ -46,6 +62,12 @@ export interface MountedScenarioDetail {
   appendEvent(event: ScenarioInspectorEvent): void;
   clearEvents(): void;
   dispose(): void;
+}
+
+export interface MountedUnknownScenario {
+  readonly root: HTMLElement;
+  readonly pageTitle: HTMLHeadingElement;
+  readonly canvas: HTMLElement;
 }
 
 const element = <K extends keyof HTMLElementTagNameMap>(
@@ -350,6 +372,13 @@ export const renderScenarioDetailScreen = (
     'header',
     'koba-scenario-screen__header koba-scenario-detail__header'
   );
+  const pageTitle = element(
+    ownerDocument,
+    'h1',
+    'koba-scenario-screen__title',
+    entry.name
+  );
+  pageTitle.tabIndex = -1;
   header.append(
     createBackLink(ownerDocument),
     element(
@@ -358,12 +387,7 @@ export const renderScenarioDetailScreen = (
       'koba-scenario-screen__eyebrow',
       `${entry.category} · cenário ${entry.definition.schemaVersion}`
     ),
-    element(
-      ownerDocument,
-      'h1',
-      'koba-scenario-screen__title',
-      entry.name
-    ),
+    pageTitle,
     element(
       ownerDocument,
       'p',
@@ -618,7 +642,7 @@ export const renderScenarioDetailScreen = (
     renderState(state);
   };
 
-  const onRuntimeSelect = (): void => {
+  const onRuntimeSelect = (event: Event): void => {
     if (!isRuntime(runtimeSelect.value)) {
       return;
     }
@@ -626,9 +650,9 @@ export const renderScenarioDetailScreen = (
       runtimeSelect.value = currentRuntime;
       return;
     }
-    onRuntimeChange(runtimeSelect.value);
+    onRuntimeChange(runtimeSelect.value, { event, origin: runtimeSelect });
   };
-  const onRetryClick = (): void => {
+  const onRetryClick = (event: MouseEvent): void => {
     if (
       !onRetry ||
       currentState.status !== 'error' ||
@@ -639,7 +663,7 @@ export const renderScenarioDetailScreen = (
     const failedState = currentState;
     renderState(runningScenarioState('retry'));
     try {
-      onRetry();
+      onRetry({ event, origin: retryButton });
     } catch {
       renderState(failedState);
       retryButton.focus();
@@ -654,6 +678,13 @@ export const renderScenarioDetailScreen = (
     canvas,
     canvasTitle,
     mountPoint,
+    focusTargets: Object.freeze({
+      pageTitle,
+      runtimeSelect,
+      canvasTitle,
+      retryButton,
+      inspectorTitle: inspector.heading
+    }),
     setRuntime: (runtime, state) => {
       if (!disposed) {
         setRuntime(runtime, state);
@@ -682,7 +713,7 @@ export const renderScenarioDetailScreen = (
 export const renderUnknownScenarioScreen = (
   container: HTMLElement,
   scenarioKey: string
-): void => {
+): MountedUnknownScenario => {
   const ownerDocument = container.ownerDocument;
   const root = element(
     ownerDocument,
@@ -695,6 +726,13 @@ export const renderUnknownScenarioScreen = (
     'header',
     'koba-scenario-screen__header koba-scenario-detail__header'
   );
+  const pageTitle = element(
+    ownerDocument,
+    'h1',
+    'koba-scenario-screen__title',
+    'Cenário não encontrado'
+  );
+  pageTitle.tabIndex = -1;
   header.append(
     createBackLink(ownerDocument),
     element(
@@ -703,12 +741,7 @@ export const renderUnknownScenarioScreen = (
       'koba-scenario-screen__eyebrow',
       'Bancada de validação'
     ),
-    element(
-      ownerDocument,
-      'h1',
-      'koba-scenario-screen__title',
-      'Cenário não encontrado'
-    )
+    pageTitle
   );
   const requested = element(
     ownerDocument,
@@ -767,4 +800,5 @@ export const renderUnknownScenarioScreen = (
   execution.append(canvas, status);
   root.append(header, execution);
   container.replaceChildren(root);
+  return Object.freeze({ root, pageTitle, canvas });
 };

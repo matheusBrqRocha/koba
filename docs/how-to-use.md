@@ -631,7 +631,8 @@ host. O caminho anterior do MFE Angular permanece inalterado quando a custom pro
 
 Este checkpoint continua inativo para QA: o root-config não envia `scenarioExecution`, não
 há rota ou activity pública nova e nenhum ambiente de produção é iniciado. O próximo
-checkpoint integra o protocolo de foco e announcements ao shell ainda sem rota pública.
+checkpoint conecta esse shell já preparado às rotas e activities públicas de forma
+atômica.
 
 ### Shell visual de cenários (checkpoint inativo)
 
@@ -674,10 +675,57 @@ programático visível, forced colors e reduced motion. O stylesheet não alcan�
 internals ou Shadow DOM do Tangerina e não seleciona tags Tangerina genericamente; apenas
 os hosts e layouts normativos declarados pelo plano recebem classes do Koba.
 
-O retorno de foco do clear do Inspector vai ao seu heading persistente com scroll normal.
-O settlement de rota, switch e retry ainda não move foco por conta própria: ownership,
-cancelamento por interação/revisão e watchdog entram no próximo checkpoint antes de as
-rotas se tornarem públicas.
+O retorno de foco do clear do Inspector vai ao seu heading persistente; o scroll usa
+`nearest` somente quando o alvo está fora da área visível.
+Os headings que podem receber foco programático respeitam a altura do header sticky por
+meio de `scroll-margin`, sem produzir salto quando já estão visíveis.
+
+### Foco, eventos e settlements do shell (checkpoint inativo)
+
+O shell possui um coordenador único para iniciar uma revisão, observar o protocolo do
+adapter e transformar apenas evidência correlacionada em interface. Essa camada também já
+é testada diretamente, mas continua sem rota pública neste checkpoint.
+
+Cada início recebe o ledger completo da execução. Um `settled:ready` ou `settled:error` só
+é aceito quando `sessionId`, `revision`, `scenarioKey`, `runtime`,
+`environmentFingerprint` e `planFingerprint` coincidem exatamente. Revisões iguais ou
+anteriores da mesma sessão são ignoradas. O primeiro resultado terminal vence, inclusive
+quando o adapter emite um resultado de forma síncrona, reentra com uma revisão mais nova ou
+lança uma exceção depois do settlement.
+
+O Event Inspector só registra `koba:scenario-event` depois de `ready`. Além do ledger
+exato, `nodeId`, `componentKey` e nome do evento precisam existir no plano verificado. Isso
+impede que eventos tardios, fabricados ou pertencentes a outro componente contaminem a
+evidência. O envelope é validado como shape fechado e sem getters; o `detail` permanece
+opaco e é convertido imediatamente em texto inerte pelo Inspector. Mount, retry e troca de
+runtime limpam a lista. Uma atualização de ambiente preserva a evidência anterior, mas
+aceita novos eventos somente após o `ready` da nova revisão. `dispose()` remove os
+listeners.
+
+Falha de ambiente não altera o status nem a árvore já confirmada do cenário. O chamador é
+obrigado a fornecer o announcer global, que anuncia a mensagem segura uma única vez. Falha
+de renderização pertence ao detalhe local e expõe somente código conhecido e mensagem
+controlada; stack, valor lançado e conteúdo HTML nunca entram na interface.
+
+As regras de foco são:
+
+- entrada por rota foca o `h1` após o settlement exato; um watchdog de 2 segundos é o
+  fallback, e o primeiro entre settlement e watchdog encerra a tentativa;
+- qualquer interação posterior por ponteiro ou teclado cancela a movimentação pendente;
+- retry bem-sucedido move o foco do botão para o `h2` do canvas; retry com erro mantém o
+  botão conectado e focado;
+- troca de runtime preserva o mesmo select; `popstate` preserva um foco ainda conectado ou,
+  quando o controle montado desapareceu, tenta select, `h1` e `h2` nessa ordem;
+- execução embutida em viewport fixo não registra timer/listener nem move foco no documento
+  filho, porque o documento pai é o dono do ACK e do foco.
+
+Runtime bloqueada é um terminal do próprio shell: não monta adapter, mostra os diagnósticos
+validados e emite exatamente um `settled:blocked` sem `planFingerprint`. Chave desconhecida
+produz exatamente um diagnóstico `UNKNOWN_SCENARIO` em `route.scenarioKey`, renderiza um
+`h1` programaticamente focável e emite o mesmo terminal correlacionado. A preparação da
+tela desconhecida devolve o alvo já conectado; como aposenta o handle anterior, aquele
+coordenador rejeita novos inícios e deve ser descartado antes de criar o coordenador da
+próxima tela.
 
 Valide este checkpoint com comandos que já fazem parte do repositório:
 
@@ -687,6 +735,7 @@ pnpm exec vitest run --project mfe-wc packages/mfe-wc/src/__tests__/wcScenarioAd
 pnpm exec vitest run --project mfe-react packages/mfe-react/src/__tests__/reactScenarioAdapter.test.tsx packages/mfe-react/src/__tests__/spaScenarioBoundary.test.tsx
 pnpm exec vitest run --project mfe-angular packages/mfe-angular/src/app/__tests__/angularScenarioAdapter.test.ts packages/mfe-angular/src/app/__tests__/angularScenarioLifecycle.test.ts packages/mfe-angular/src/app/__tests__/spaScenarioBoundary.test.ts
 pnpm exec vitest run --project root-config packages/root-config/src/scenarios/__tests__/scenarioShellState.test.ts packages/root-config/src/scenarios/__tests__/scenarioEventInspector.test.ts packages/root-config/src/scenarios/__tests__/scenarioScreen.test.ts packages/root-config/src/scenarios/__tests__/scenarioLayout.test.ts
+pnpm exec vitest run --project root-config packages/root-config/src/scenarios/__tests__/scenarioFocusCoordinator.test.ts packages/root-config/src/scenarios/__tests__/scenarioExecutionCoordinator.test.ts
 pnpm exec vitest run --project mfe-wc
 pnpm exec vitest run --project mfe-react
 pnpm exec vitest run --project mfe-angular
@@ -696,9 +745,17 @@ pnpm test
 pnpm build
 ```
 
-Os cinco primeiros comandos isolam contrato, adapters e shell; os demais protegem os
-pacotes, o monorepo e os quatro builds. Foco/announcements e ativação de rota permanecem
-checkpoints separados e serão adicionados a esta seção antes da entrega para QA.
+Os seis primeiros comandos isolam contrato, adapters, shell visual, foco e evidência; os
+demais protegem os pacotes, o monorepo e os quatro builds. A ativação de rota permanece um
+checkpoint separado e será documentada nesta seção antes da entrega para QA.
+
+O helper `tests/helpers/scenarioAdapterConformance.ts` é executado pelas suítes WC, React e
+Angular sobre montagens diretas. Ele compara ordem física, headings, IDs e IDREFs, props de
+nome localizado, identidade de foco, eventos e cleanup com o mesmo plano. Os testes
+semânticos de cada adapter complementam default/named slots e relacionamentos
+`aria-labelledby`/`aria-describedby`. Axe, árvore acessível normalizada, ordem de `Tab` no
+navegador e VoiceOver pertencem ao gate E2E da ativação de rota/iframe; não são simulados
+como se já houvesse uma superfície pública neste checkpoint inativo.
 
 > [!note] Dois significados de profile
 > `ScenarioComponentProfile` descreve regras de integração/acessibilidade de um componente

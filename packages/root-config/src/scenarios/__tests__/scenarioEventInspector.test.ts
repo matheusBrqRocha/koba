@@ -66,6 +66,26 @@ it('keeps only the latest bounded records while preserving the total count', () 
   );
 });
 
+it('turns a hostile opaque detail into inert fallback text without throwing', () => {
+  const inspector = createScenarioEventInspector(document);
+  document.body.append(inspector.root);
+  const detail = new Proxy({}, {
+    get: () => {
+      throw new Error('hostile detail');
+    }
+  });
+
+  expect(() =>
+    inspector.append({
+      event: 'tgrClick',
+      nodeId: 'continue-action',
+      componentKey: 'button',
+      detail
+    })
+  ).not.toThrow();
+  expect(inspector.root.textContent).toContain('[Detalhe indisponível]');
+});
+
 it('clears the stream and returns focus to the persistent inspector heading', () => {
   const inspector = createScenarioEventInspector(document);
   document.body.append(inspector.root);
@@ -87,7 +107,7 @@ it('clears the stream and returns focus to the persistent inspector heading', ()
   fireEvent.click(clear);
 
   expect(document.activeElement).toBe(heading);
-  expect(focus).toHaveBeenCalledWith();
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   expect(clear.hidden).toBe(true);
   expect(inspector.root.querySelectorAll('[data-scenario-event-stream] > li')).toHaveLength(0);
   expect(inspector.root.querySelector('summary')?.textContent).toContain(

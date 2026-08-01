@@ -50,6 +50,12 @@
   overflow-wrap: anywhere;
 }
 
+.koba-scenario-screen__title,
+.koba-scenario-canvas__title,
+.koba-scenario-inspector__title {
+  scroll-margin-block-start: calc(var(--koba-header-height) + 16px);
+}
+
 .koba-scenario-screen__description {
   max-width: 760px;
   margin: 0;
@@ -75,12 +81,14 @@
 .koba-scenario-state-panel__retry:focus-visible,
 .koba-scenario-inspector__summary:focus-visible,
 .koba-scenario-inspector__clear:focus-visible,
+.koba-scenario-screen__title:focus-visible,
 .koba-scenario-canvas__title:focus-visible,
 .koba-scenario-inspector__title:focus-visible {
   outline: 3px solid var(--koba-scenario-control);
   outline-offset: 3px;
 }
 
+.koba-scenario-screen__title:focus,
 .koba-scenario-canvas__title:focus,
 .koba-scenario-inspector__title:focus {
   outline: 3px solid var(--koba-scenario-control);
@@ -699,6 +707,7 @@
   .koba-scenario-state-panel__retry:focus-visible,
   .koba-scenario-inspector__summary:focus-visible,
   .koba-scenario-inspector__clear:focus-visible,
+  .koba-scenario-screen__title:focus,
   .koba-scenario-canvas__title:focus,
   .koba-scenario-inspector__title:focus {
     outline-color: Highlight;
