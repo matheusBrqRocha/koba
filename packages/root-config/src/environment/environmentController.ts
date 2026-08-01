@@ -5,7 +5,8 @@ import {
   parseEnvironmentState,
   serializeEnvironmentState,
   type CatalogComponent,
-  type EnvironmentState
+  type EnvironmentState,
+  type KobaRuntime
 } from '@koba/contract';
 import {
   applyEnvironmentState,
@@ -14,6 +15,7 @@ import {
 import { mountEnvironmentBar, type MountedEnvironmentBar } from './environmentBar';
 import {
   runtimeAvailability,
+  scenarioEnvironmentAvailability,
   syncEnvironmentLayout,
   type EnvironmentAvailability
 } from './environmentLayout';
@@ -26,9 +28,54 @@ let availability: EnvironmentAvailability = runtimeAvailability();
 let mountedBar: MountedEnvironmentBar | undefined;
 let disposeGridObserver: (() => void) | undefined;
 
+export type ScenarioEnvironmentContext =
+  | {
+      readonly kind: 'catalog';
+      readonly componentKeys: readonly string[];
+    }
+  | {
+      readonly kind: 'terminal';
+      readonly runtime: KobaRuntime;
+      readonly componentKeys: readonly string[];
+    }
+  | {
+      readonly kind: 'executable';
+      readonly runtime: KobaRuntime;
+      readonly componentKeys: readonly string[];
+      readonly requestCommit: (
+        environment: EnvironmentState,
+        announcement: string
+      ) => void;
+    };
+
+let scenarioContext: ScenarioEnvironmentContext | undefined;
+
+const resolveAvailability = (): EnvironmentAvailability => {
+  const layoutAvailability = syncEnvironmentLayout(currentState, currentCatalog);
+  return scenarioContext
+    ? scenarioEnvironmentAvailability(
+        currentCatalog,
+        scenarioContext.componentKeys
+      )
+    : layoutAvailability;
+};
+
+const scenarioExecutionEnvironment = (
+  state: EnvironmentState,
+  runtime: KobaRuntime
+): EnvironmentState => ({
+  ...state,
+  viewport: 'fluid',
+  runtimes: [runtime]
+});
+
 export const getCurrentEnvironmentState = (): EnvironmentState => currentState;
 export const getParticipatingEnvironmentRuntimes = () =>
-  currentState.runtimes.filter((runtime) => availability[runtime].available);
+  scenarioContext
+    ? scenarioContext.kind === 'catalog'
+      ? []
+      : [scenarioContext.runtime]
+    : currentState.runtimes.filter((runtime) => availability[runtime].available);
 
 const applyCurrentState = ({
   announce,
@@ -38,10 +85,17 @@ const applyCurrentState = ({
   readonly writeUrl: boolean;
 }): void => {
   applyEnvironmentState(currentState);
-  availability = syncEnvironmentLayout(currentState, currentCatalog);
+  availability = resolveAvailability();
   mountedBar?.refresh();
   if (announce) {
-    mountedBar?.announce(announce);
+    if (scenarioContext?.kind === 'executable') {
+      scenarioContext.requestCommit(
+        scenarioExecutionEnvironment(currentState, scenarioContext.runtime),
+        announce
+      );
+    } else {
+      mountedBar?.announce(announce);
+    }
   }
   if (writeUrl) {
     scheduleUrlParamWrite(
@@ -88,7 +142,7 @@ export const mountEnvironmentController = (
   { renderBar = true }: { readonly renderBar?: boolean } = {}
 ): (() => void) => {
   currentCatalog = catalog;
-  availability = syncEnvironmentLayout(currentState, currentCatalog);
+  availability = resolveAvailability();
   mountedBar?.dispose();
   mountedBar = renderBar
     ? mountEnvironmentBar({
@@ -97,6 +151,7 @@ export const mountEnvironmentController = (
         onChange: setEnvironmentState
       })
     : undefined;
+  mountedBar?.setScenarioMode(scenarioContext !== undefined);
   disposeGridObserver?.();
   disposeGridObserver = observeGridStages();
 
@@ -123,6 +178,7 @@ export const mountEnvironmentController = (
     disposeGridObserver?.();
     mountedBar?.dispose();
     mountedBar = undefined;
+    scenarioContext = undefined;
   };
 };
 
@@ -130,7 +186,12 @@ export const syncEnvironmentContext = (
   catalog: readonly CatalogComponent[] = currentCatalog
 ): void => {
   currentCatalog = catalog;
-  availability = syncEnvironmentLayout(currentState, currentCatalog);
+  availability = resolveAvailability();
+  if (scenarioContext) {
+    mountedBar?.setScenarioMode(true);
+    mountedBar?.refresh();
+    return;
+  }
   const hasSelectedAvailableRuntime = currentState.runtimes.some(
     (runtime) => availability[runtime].available
   );
@@ -153,4 +214,17 @@ export const syncEnvironmentContext = (
     );
   }
   mountedBar?.refresh();
+};
+
+export const setScenarioEnvironmentContext = (
+  context: ScenarioEnvironmentContext | undefined
+): void => {
+  scenarioContext = context;
+  availability = resolveAvailability();
+  mountedBar?.setScenarioMode(context !== undefined);
+  mountedBar?.refresh();
+};
+
+export const announceEnvironmentStatus = (message: string): void => {
+  mountedBar?.announce(message);
 };

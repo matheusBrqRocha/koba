@@ -7,6 +7,7 @@ import type {
   CompiledScenarioCatalog,
   CompiledScenarioCatalogEntry
 } from './scenarioCatalog';
+import { MANIFEST_UNAVAILABLE_SCENARIO_ARTIFACT_ID } from './scenarioCatalog';
 import {
   createScenarioEventInspector,
   type ScenarioInspectorEvent
@@ -68,6 +69,7 @@ export interface MountedUnknownScenario {
   readonly root: HTMLElement;
   readonly pageTitle: HTMLHeadingElement;
   readonly canvas: HTMLElement;
+  readonly status: HTMLParagraphElement;
 }
 
 const element = <K extends keyof HTMLElementTagNameMap>(
@@ -270,18 +272,29 @@ export const renderScenarioCatalogScreen = (
   );
   root.append(header, summary);
   if (catalog.entries.length === 0) {
+    const manifestUnavailable =
+      catalog.artifact.id === MANIFEST_UNAVAILABLE_SCENARIO_ARTIFACT_ID;
     const empty = element(
       ownerDocument,
       'section',
       'koba-scenario-catalog__empty'
     );
     empty.append(
-      element(ownerDocument, 'h2', undefined, 'Nenhum cenário disponível'),
+      element(
+        ownerDocument,
+        'h2',
+        undefined,
+        manifestUnavailable
+          ? 'Catálogo de cenários indisponível'
+          : 'Nenhum cenário disponível'
+      ),
       element(
         ownerDocument,
         'p',
         undefined,
-        'O Koba ainda não possui uma composição de validação para este artefato.'
+        manifestUnavailable
+          ? 'O manifesto do artefato não pôde ser carregado. Recarregue o Koba ou peça ao dev responsável para verificar a preparação do ambiente.'
+          : 'O Koba ainda não possui uma composição de validação para este artefato.'
       )
     );
     root.append(empty);
@@ -790,8 +803,7 @@ export const renderUnknownScenarioScreen = (
   const status = element(
     ownerDocument,
     'p',
-    'koba-scenario-execution__status',
-    'Cenário não encontrado.'
+    'koba-scenario-execution__status'
   );
   status.id = 'koba-scenario-status';
   status.setAttribute('role', 'status');
@@ -800,5 +812,38 @@ export const renderUnknownScenarioScreen = (
   execution.append(canvas, status);
   root.append(header, execution);
   container.replaceChildren(root);
-  return Object.freeze({ root, pageTitle, canvas });
+  return Object.freeze({ root, pageTitle, canvas, status });
+};
+
+export const renderManifestUnavailableScenarioScreen = (
+  container: HTMLElement
+): MountedUnknownScenario => {
+  const screen = renderUnknownScenarioScreen(
+    container,
+    'manifesto-indisponivel'
+  );
+  delete screen.root.dataset.scenarioUnknown;
+  screen.root.dataset.scenarioManifestUnavailable = '';
+  screen.pageTitle.textContent = 'Cenários indisponíveis';
+  const description = screen.root.querySelector<HTMLElement>(
+    '.koba-scenario-screen__description'
+  );
+  if (description) {
+    description.textContent =
+      'O manifesto do artefato não pôde ser carregado. Nenhuma runtime será iniciada até o catálogo estar disponível.';
+  }
+  const panelTitle = screen.root.querySelector<HTMLElement>(
+    '.koba-scenario-state-panel__title'
+  );
+  const panelMessage = screen.root.querySelector<HTMLElement>(
+    '.koba-scenario-state-panel__message'
+  );
+  if (panelTitle) {
+    panelTitle.textContent = 'Verifique a preparação do Koba';
+  }
+  if (panelMessage) {
+    panelMessage.textContent =
+      'Recarregue a página ou peça ao dev responsável para conferir o manifesto antes da validação de QA.';
+  }
+  return screen;
 };

@@ -1,3 +1,5 @@
+import { canonicalScenarioHref } from '../scenarios/scenarioRoute';
+
 interface PendingUrlWrite {
   readonly value: string | null;
   readonly timer: number;
@@ -66,6 +68,9 @@ export const withGlobalUrlState = (
   const sameDocumentRoute = target.pathname === current.pathname;
 
   current.searchParams.forEach((value, key) => {
+    if (key === 'runtime') {
+      return;
+    }
     if (key === 'state' && !sameDocumentRoute) {
       return;
     }
@@ -74,7 +79,7 @@ export const withGlobalUrlState = (
     }
   });
 
-  return `${target.pathname}${target.search}${target.hash}`;
+  return canonicalScenarioHref(target);
 };
 
 export const syncGlobalNavigationHrefs = (

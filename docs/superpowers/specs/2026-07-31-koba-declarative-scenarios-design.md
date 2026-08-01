@@ -522,6 +522,7 @@ type ScenarioDiagnosticCode =
   | 'NODE_LIMIT'
   | 'INVALID_NESTING'
   | 'UNKNOWN_SCENARIO'
+  | 'MANIFEST_UNAVAILABLE'
   | 'DUPLICATE_ID'
   | 'PHYSICAL_ID_COLLISION'
   | 'INVALID_IDREF'
@@ -825,12 +826,14 @@ emits `settled:blocked` itself and, by type, cannot attach a plan fingerprint. A
 scenario detail is the same shell-owned terminal protocol state: it emits one
 `UNKNOWN_SCENARIO` error diagnostic with `path: 'route.scenarioKey'`, no node/component ID,
 and a correlated `settled:blocked`, allowing a parent frame to ACK and focus its `h1`
-instead of timing out. Both ready and error settlements require the
-active requested plan fingerprint: ready and renderer errors refer to the verified plan,
-while `INVALID_EXECUTION_REQUEST` refers to the expected ledger fingerprint without
-claiming a tree was executed. Late events whose session, revision, scenario, runtime, environment
-fingerprint, or plan fingerprint do not match the active execution are ignored. Dispose
-cancels pending work and watchdogs.
+instead of timing out. A known detail whose artifact manifest could not be loaded emits
+`MANIFEST_UNAVAILABLE` at `catalog.manifest` as a distinct shell-owned terminal, mounts no
+adapter, and never falls back to a stale local manifest. Both ready and error settlements
+require the active requested plan fingerprint: ready and renderer errors refer to the
+verified plan, while `INVALID_EXECUTION_REQUEST` refers to the expected ledger fingerprint
+without claiming a tree was executed. Late events whose session, revision, scenario,
+runtime, environment fingerprint, or plan fingerprint do not match the active execution
+are ignored. Dispose cancels pending work and watchdogs.
 
 ## 8. Route, runtime selection, and URL
 
@@ -1206,6 +1209,8 @@ No error state redirects silently or substitutes a different scenario/runtime.
 - an unknown scenario detail emits exactly one correlated `UNKNOWN_SCENARIO`
   `settled:blocked` without plan fingerprint or runtime mount in fluid and fixed modes; the
   fixed parent ACKs and focuses the inner not-found `h1` without a transport timeout;
+- a manifest fetch failure emits exactly one correlated `MANIFEST_UNAVAILABLE`
+  `settled:blocked`, renders a distinct unavailable screen, and mounts no runtime;
 - every catalog card is reached once by Tab, activates with native Enter behavior, retains a
   visible focus indicator in forced colors, and has a target of at least 48 by 48 CSS px;
 - every retry control is a native button with a target of at least 48 by 48 CSS px and a

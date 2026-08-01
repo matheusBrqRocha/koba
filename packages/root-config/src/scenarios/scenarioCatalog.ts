@@ -42,6 +42,9 @@ export interface CompiledScenarioCatalog {
   readonly summary: ScenarioCatalogSummary;
 }
 
+export const MANIFEST_UNAVAILABLE_SCENARIO_ARTIFACT_ID =
+  'manifest-unavailable';
+
 export type ScenarioCatalogLoadResult =
   | { readonly status: 'loaded'; readonly catalog: CompiledScenarioCatalog }
   | { readonly status: 'manifest-unavailable' };
@@ -145,6 +148,27 @@ export const compileScenarioCatalog = (
     }
   });
 };
+
+export const createUnavailableScenarioCatalog = (): CompiledScenarioCatalog =>
+  deepFreezeCatalog({
+    artifact: {
+      kind: 'local',
+      id: MANIFEST_UNAVAILABLE_SCENARIO_ARTIFACT_ID,
+      label: 'Manifesto indisponível',
+      packages: []
+    },
+    entries: [],
+    summary: {
+      total: 0,
+      ready: 0,
+      blocked: 0,
+      runtimes: {
+        wc: { ready: 0, blocked: 0 },
+        react: { ready: 0, blocked: 0 },
+        angular: { ready: 0, blocked: 0 }
+      }
+    }
+  });
 
 export const loadKobaScenarioCatalog = async (): Promise<
   ScenarioCatalogLoadResult

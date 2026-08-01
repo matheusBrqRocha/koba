@@ -64,6 +64,15 @@
   gap: 10px 14px;
 }
 
+.koba-environment-form[data-scenario-mode='true'] {
+  grid-template-columns:
+    minmax(130px, 0.9fr)
+    minmax(220px, 1.35fr)
+    minmax(190px, 1.1fr)
+    auto
+    auto;
+}
+
 .koba-environment-field {
   display: flex;
   flex-direction: column;

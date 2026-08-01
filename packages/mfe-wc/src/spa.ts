@@ -1,6 +1,6 @@
 import { defineCustomElements } from '@gol-smiles/tangerina-web-core/components';
 import type { CatalogComponent } from '@koba/contract';
-import { cssLifecycleFactory } from 'vite-plugin-single-spa/ex';
+import { cssLifecycleFactory } from './cssLifecycle';
 import { mountWcApplication, type WcApplication } from './runtime/wcApplication';
 import {
   mountWcScenarioApplication,

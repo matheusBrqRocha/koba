@@ -117,6 +117,7 @@ export type ScenarioDiagnosticCode =
   | 'NODE_LIMIT'
   | 'INVALID_NESTING'
   | 'UNKNOWN_SCENARIO'
+  | 'MANIFEST_UNAVAILABLE'
   | 'DUPLICATE_ID'
   | 'PHYSICAL_ID_COLLISION'
   | 'INVALID_IDREF'

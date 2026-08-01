@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   focusRouteHeading,
   syncActiveNavigationLink,
@@ -8,9 +8,10 @@ import {
 describe('acessibilidade da navegação do shell', () => {
   beforeEach(() => {
     document.body.innerHTML = `
-      <header>
+      <header class="koba-header__nav">
         <a href="/wc" data-koba-route="wc">Web Component</a>
         <a href="/compare" data-koba-route="compare">Comparar</a>
+        <a href="/scenarios" data-koba-route="scenarios">Cenários</a>
         <a href="/inventory" data-koba-route="inventory">Inventário</a>
       </header>
       <main><h1>Inventário de componentes</h1></main>`;
@@ -35,6 +36,45 @@ describe('acessibilidade da navegação do shell', () => {
     expect(compare.hasAttribute('aria-current')).toBe(false);
     expect(inventory.classList.contains('koba-header__link--active')).toBe(true);
     expect(inventory.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('usa limite de segmento e não marca uma rota apenas por prefixo textual', () => {
+    syncActiveNavigationLink('/scenarios-x');
+
+    expect(
+      document.querySelector('[data-koba-route="scenarios"]')?.hasAttribute(
+        'aria-current'
+      )
+    ).toBe(false);
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+  });
+
+  it('traz apenas horizontalmente o link ativo para dentro do nav com overflow', () => {
+    const navigation = document.querySelector<HTMLElement>(
+      '.koba-header__nav'
+    )!;
+    const scenarios = document.querySelector<HTMLAnchorElement>(
+      '[data-koba-route="scenarios"]'
+    )!;
+    const scrollTo = vi.fn();
+    Object.defineProperties(navigation, {
+      clientWidth: { configurable: true, value: 240 },
+      scrollWidth: { configurable: true, value: 620 },
+      scrollLeft: { configurable: true, value: 0 }
+    });
+    navigation.getBoundingClientRect = vi.fn(() => ({
+      left: 80,
+      right: 320
+    }) as DOMRect);
+    scenarios.getBoundingClientRect = vi.fn(() => ({
+      left: 460,
+      right: 580
+    }) as DOMRect);
+    navigation.scrollTo = scrollTo;
+
+    syncActiveNavigationLink('/scenarios/card-action-smoke');
+
+    expect(scrollTo).toHaveBeenCalledWith({ left: 260, behavior: 'auto' });
   });
 
   it('move o foco programático para o título principal da nova rota', () => {
@@ -76,10 +116,25 @@ describe('acessibilidade da navegação do shell', () => {
     ['/react/button-icon', 'React · Koba'],
     ['/angular/button-icon', 'Angular · Koba'],
     ['/compare/button-icon', 'Comparar componentes · Koba'],
+    ['/scenarios', 'Cenários de integração · Koba'],
     ['/inventory', 'Inventário de componentes · Koba']
   ])('atualiza o título do documento para a rota %s', (pathname, title) => {
     syncDocumentTitle(pathname);
 
     expect(document.title).toBe(title);
+  });
+
+  it('usa a identidade renderizada no título dinâmico do detalhe e do unknown', () => {
+    document.querySelector('main')!.innerHTML = `
+      <article data-scenario-detail="card-action-smoke">
+        <h1>Card com ação principal</h1>
+      </article>`;
+    syncDocumentTitle('/scenarios/card-action-smoke');
+    expect(document.title).toBe('Card com ação principal · Cenário · Koba');
+
+    document.querySelector('main')!.innerHTML = `
+      <article data-scenario-unknown><h1>Cenário não encontrado</h1></article>`;
+    syncDocumentTitle('/scenarios/inexistente');
+    expect(document.title).toBe('Cenário não encontrado · Koba');
   });
 });

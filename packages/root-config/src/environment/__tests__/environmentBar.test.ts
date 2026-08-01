@@ -276,4 +276,93 @@ describe('environmentBar', () => {
     );
     mounted.dispose();
   });
+
+  it('remove runtimes e viewport fixo da interação durante um cenário e restaura ao sair', () => {
+    state = {
+      ...defaultEnvironmentState(),
+      viewport: 'mobile',
+      runtimes: ['wc']
+    };
+    const onChange = vi.fn((next: EnvironmentState) => {
+      state = next;
+      mounted.refresh();
+    });
+    const mounted = mountEnvironmentBar({
+      getState: () => state,
+      getAvailability: () => runtimeAvailability(),
+      onChange
+    });
+    const root = document.getElementById('koba-environment')!;
+    const runtimes = root.querySelector<HTMLElement>(
+      '[data-environment-runtimes]'
+    )!;
+    const viewport = getByLabelText<HTMLSelectElement>(root, 'Viewport');
+
+    mounted.setScenarioMode(true);
+
+    expect(
+      root.querySelector('[data-environment-form]')?.getAttribute(
+        'data-scenario-mode'
+      )
+    ).toBe('true');
+    expect(runtimes.hidden).toBe(true);
+    expect(runtimes.inert).toBe(true);
+    expect(viewport.disabled).toBe(true);
+    expect(viewport.value).toBe('fluid');
+    expect(root.querySelector('[data-environment-viewport-note]')).not.toHaveProperty(
+      'hidden',
+      true
+    );
+    expect(root.querySelector('[data-environment-summary]')?.textContent).toContain(
+      'Janela atual'
+    );
+    expect(root.querySelector('[data-environment-summary]')?.textContent).not.toContain(
+      '1 runtime'
+    );
+    fireEvent.change(getByLabelText(root, 'Marca'), {
+      target: { value: 'smiles' }
+    });
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ brand: 'smiles', viewport: 'mobile' }),
+      'Ambiente do cenário atualizado: Smiles · pt-BR · Claro · Janela atual · Grid desligado.'
+    );
+    expect(state.viewport).toBe('mobile');
+
+    mounted.setScenarioMode(false);
+
+    expect(
+      root.querySelector('[data-environment-form]')?.getAttribute(
+        'data-scenario-mode'
+      )
+    ).toBe('false');
+    expect(runtimes.hidden).toBe(false);
+    expect(runtimes.inert).toBe(false);
+    expect(viewport.disabled).toBe(false);
+    expect(viewport.value).toBe('mobile');
+    expect(root.querySelector('[data-environment-summary]')?.textContent).toContain(
+      'Mobile'
+    );
+    mounted.dispose();
+  });
+
+  it.each(['Web Component', 'Viewport'])(
+    'move o foco de %s antes de ocultar ou desabilitar o controle no modo cenário',
+    (label) => {
+      const mounted = mountEnvironmentBar({
+        getState: () => state,
+        getAvailability: () => runtimeAvailability(),
+        onChange: () => {}
+      });
+      const root = document.getElementById('koba-environment')!;
+      const control = getByLabelText<HTMLElement>(root, label);
+      control.focus();
+
+      mounted.setScenarioMode(true);
+
+      expect(document.activeElement).toBe(
+        getByLabelText(root, 'Locale do componente')
+      );
+      mounted.dispose();
+    }
+  );
 });

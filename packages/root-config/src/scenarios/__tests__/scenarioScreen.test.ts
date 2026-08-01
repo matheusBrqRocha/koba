@@ -14,12 +14,14 @@ import manifestJson from '../../../public/koba-manifest.json';
 import { KOBA_SCENARIO_DEFINITIONS } from '../definitions';
 import {
   compileScenarioCatalog,
+  createUnavailableScenarioCatalog,
   type CompiledScenarioCatalog,
   type CompiledScenarioCatalogEntry
 } from '../scenarioCatalog';
 import {
   renderScenarioCatalogScreen,
   renderScenarioDetailScreen,
+  renderManifestUnavailableScenarioScreen,
   renderUnknownScenarioScreen
 } from '../scenarioScreen';
 import {
@@ -121,6 +123,23 @@ it('renders a non-live empty catalog without inventing cards', () => {
   expect(container.querySelectorAll('.koba-scenario-card')).toHaveLength(0);
   expect(getByRole(container, 'heading', { name: 'Nenhum cenário disponível' })).toBeTruthy();
   expect(container.querySelector('[aria-live],[role="status"]')).toBeNull();
+});
+
+it('falha fechado com orientação quando o manifesto do artefato está indisponível', () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+
+  renderScenarioCatalogScreen(container, createUnavailableScenarioCatalog());
+
+  expect(
+    getByRole(container, 'heading', {
+      name: 'Catálogo de cenários indisponível'
+    })
+  ).toBeTruthy();
+  expect(container.textContent).toContain(
+    'peça ao dev responsável para verificar a preparação do ambiente'
+  );
+  expect(container.querySelectorAll('.koba-scenario-card')).toHaveLength(0);
 });
 
 it('keeps canvas, heading, mount and status stable across running and ready', async () => {
@@ -403,10 +422,28 @@ it('renders an unknown key as inert text with one h1 and a settled canvas', () =
   const status = container.querySelector<HTMLElement>('#koba-scenario-status')!;
   expect(canvas.getAttribute('aria-busy')).toBe('false');
   expect(canvas.nextElementSibling).toBe(status);
-  expect(status.textContent).toBe('Cenário não encontrado.');
+  expect(status.textContent).toBe('');
+  expect(status.getAttribute('role')).toBe('status');
+  expect(status.getAttribute('aria-live')).toBe('polite');
+  expect(status.getAttribute('aria-atomic')).toBe('true');
   expect(
     canvas.querySelector('[data-scenario-panel-state="blocked"] [aria-live], [data-scenario-panel-state="blocked"] [role="status"]')
   ).toBeNull();
+});
+
+it('renderiza indisponibilidade do manifesto sem chamar o cenário de desconhecido', () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+
+  const screen = renderManifestUnavailableScenarioScreen(container);
+
+  expect(screen.root.dataset.scenarioManifestUnavailable).toBe('');
+  expect(screen.root.dataset.scenarioUnknown).toBeUndefined();
+  expect(screen.pageTitle.textContent).toBe('Cenários indisponíveis');
+  expect(container.textContent).toContain('manifesto do artefato');
+  expect(container.textContent).not.toContain('Cenário não encontrado');
+  expect(screen.status.getAttribute('role')).toBe('status');
+  expect(screen.status.textContent).toBe('');
 });
 
 it('disposes handlers and removes only the mounted detail screen', () => {

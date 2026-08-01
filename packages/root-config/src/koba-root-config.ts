@@ -26,8 +26,11 @@ import { mountDsSourceBar } from './status/dsSourceBar';
 import { suspendWcScreen, syncWcScreen } from './wc/wcScreen';
 import {
   applyEnvironmentStateFromParent,
+  announceEnvironmentStatus,
+  getCurrentEnvironmentState,
   initializeEnvironmentState,
   mountEnvironmentController,
+  setScenarioEnvironmentContext,
   syncEnvironmentContext
 } from './environment/environmentController';
 import {
@@ -53,6 +56,18 @@ import {
 } from './viewport/viewportController';
 import { stripTopLevelFrameParams } from './viewport/frameProtocol';
 import { guardApplicationActivity } from './viewport/applicationActivity';
+import {
+  compileScenarioCatalog,
+  createUnavailableScenarioCatalog
+} from './scenarios/scenarioCatalog';
+import { KOBA_SCENARIO_DEFINITIONS } from './scenarios/definitions';
+import { parseScenarioRoute } from './scenarios/scenarioRoute';
+import {
+  createScenarioRouteController,
+  type ScenarioRouteCause,
+  type ScenarioRouteController
+} from './scenarios/scenarioRouteController';
+import { createScenarioRuntimeApplications } from './scenarios/scenarioRuntimeApplications';
 import './styles/global';
 
 const layoutTemplate = document.querySelector<HTMLTemplateElement>('#single-spa-layout');
@@ -71,7 +86,9 @@ if (
   history.replaceState(history.state, '', stripTopLevelFrameParams());
 }
 
-const bindShellNavigation = (): void => {
+const bindShellNavigation = (
+  captureNavigationOrigin: (origin: HTMLAnchorElement) => void
+): void => {
   document.body.addEventListener('click', (event) => {
     const navigationAnchor = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[data-koba-nav]');
     if (!navigationAnchor) {
@@ -90,6 +107,7 @@ const bindShellNavigation = (): void => {
       return;
     }
     event.preventDefault();
+    captureNavigationOrigin(navigationAnchor);
     flushPendingUrlWrites();
     const destination = withGlobalUrlState(
       navigationAnchor.dataset.kobaBaseHref ??
@@ -113,6 +131,9 @@ const bootstrap = async (): Promise<void> => {
   initializeEnvironmentState(initialSnapshot?.environment);
   const manifest = await fetchKobaManifest();
   const catalog = manifest?.components ?? [];
+  const scenarioCatalog = manifest
+    ? compileScenarioCatalog(KOBA_SCENARIO_DEFINITIONS, manifest)
+    : createUnavailableScenarioCatalog();
 
   const routes = constructRoutes(layoutTemplate, {
     loaders: {},
@@ -137,6 +158,7 @@ const bootstrap = async (): Promise<void> => {
   });
 
   const layoutEngine = constructLayoutEngine({ routes, applications });
+  let scenarioController: ScenarioRouteController | undefined;
   let activePath = window.location.pathname;
   let activeEnvironmentCommit: AbortController | undefined;
 
@@ -157,7 +179,12 @@ const bootstrap = async (): Promise<void> => {
       syncWcScreen(catalog);
     }
     syncGlobalNavigationHrefs();
-    if (routeChanged && !framed && !embedded) {
+    if (
+      routeChanged &&
+      !framed &&
+      !embedded &&
+      parseScenarioRoute(new URL(window.location.href)).kind === 'outside'
+    ) {
       activePath = nextPath;
       window.requestAnimationFrame(focusRouteHeading);
     } else {
@@ -197,13 +224,70 @@ const bootstrap = async (): Promise<void> => {
     }
   };
 
-  bindShellNavigation();
+  const ensureScenarioController = (): ScenarioRouteController | undefined => {
+    if (scenarioController) {
+      return scenarioController;
+    }
+    const main = document.getElementById('koba-main-content');
+    if (!(main instanceof HTMLElement)) {
+      return undefined;
+    }
+    scenarioController = createScenarioRouteController({
+      catalog: scenarioCatalog,
+      main,
+      getEnvironmentState: getCurrentEnvironmentState,
+      navigate: navigateToUrl,
+      replaceUrl: (href) => {
+        history.replaceState(history.state, '', href);
+      },
+      announceEnvironmentStatus,
+      setEnvironmentContext: setScenarioEnvironmentContext,
+      sessionId:
+        globalThis.crypto?.randomUUID?.() ??
+        `koba-scenario-${Date.now().toString(36)}`,
+      embedded
+    });
+    return scenarioController;
+  };
+  const routeCause = (event: Event): ScenarioRouteCause => {
+    const originalEvent = (
+      event as CustomEvent<{
+        readonly originalEvent?: PopStateEvent & {
+          readonly singleSpaTrigger?: string;
+        };
+      }>
+    ).detail?.originalEvent;
+    if (!originalEvent) {
+      return 'initial';
+    }
+    return originalEvent.type === 'popstate' &&
+      originalEvent.singleSpaTrigger === undefined
+      ? 'popstate'
+      : 'navigation';
+  };
+
+  bindShellNavigation((origin) => {
+    ensureScenarioController()?.captureNavigationOrigin(origin);
+  });
   mountEnvironmentController(catalog, { renderBar: !embedded });
-  window.addEventListener('single-spa:routing-event', syncShellScreens);
-  window.addEventListener(KOBA_ENVIRONMENT_STATE_EVENT, syncShellScreens);
 
   applications.forEach(registerApplication);
+  createScenarioRuntimeApplications(
+    scenarioCatalog,
+    (runtime, location) => scenarioController?.getRequest(runtime, location)
+  ).forEach(registerApplication);
   layoutEngine.activate();
+  window.addEventListener('single-spa:before-routing-event', (event) => {
+    ensureScenarioController()?.stage(
+      new URL(window.location.href),
+      routeCause(event)
+    );
+  });
+  window.addEventListener('single-spa:before-mount-routing-event', () => {
+    ensureScenarioController()?.commit();
+  });
+  window.addEventListener('single-spa:routing-event', syncShellScreens);
+  window.addEventListener(KOBA_ENVIRONMENT_STATE_EVENT, syncShellScreens);
   start({ urlRerouteOnly: true });
   if (!embedded) {
     viewportController = mountViewportController(catalog);

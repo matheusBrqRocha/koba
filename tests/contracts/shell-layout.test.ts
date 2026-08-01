@@ -106,6 +106,13 @@ describe('layout Single-SPA do shell (index.html)', () => {
     expect(inventoryRoute.querySelectorAll('application')).toHaveLength(0);
   });
 
+  it('a rota /scenarios reserva o slot do shell sem application estática', () => {
+    const scenariosRoute = queryRoute('scenarios');
+
+    expect(scenariosRoute.querySelector('#koba-scenario-root')).not.toBeNull();
+    expect(scenariosRoute.querySelectorAll('application')).toHaveLength(0);
+  });
+
   it('possui rota default (welcome) fora dos MFEs', () => {
     expect(layoutTemplate.content.querySelector('route[default]')).not.toBeNull();
   });
@@ -121,13 +128,20 @@ describe('layout Single-SPA do shell (index.html)', () => {
     expect(angularCard?.getAttribute('href')).toBe('/angular');
   });
 
-  it('a navegação do header cobre wc, react, angular, compare e inventory com data-koba-nav', () => {
+  it('a navegação do header inclui cenários depois de comparar e antes do inventário', () => {
     const nav = document.querySelector('.koba-header__nav')!;
     const navLinks = Array.from(nav.querySelectorAll('a[data-koba-route]'));
     const routes = navLinks.map((link) => link.getAttribute('data-koba-route'));
 
     expect(nav.getAttribute('aria-label')).toBe('Navegação principal');
-    expect(routes).toEqual(['wc', 'react', 'angular', 'compare', 'inventory']);
+    expect(routes).toEqual([
+      'wc',
+      'react',
+      'angular',
+      'compare',
+      'scenarios',
+      'inventory'
+    ]);
     navLinks.forEach((link) => {
       expect(link.hasAttribute('data-koba-nav')).toBe(true);
       expect(link.getAttribute('href')).toBe(`/${link.getAttribute('data-koba-route')}`);

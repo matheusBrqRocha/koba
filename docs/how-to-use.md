@@ -305,16 +305,50 @@ o conteúdo do Storybook não é copiado para o Koba.
 
 ## Cenários declarativos: contrato de autoria
 
-> [!important] Fundação em implementação
-> O contrato, o parser imutável, os profiles v1, o compilador renderer-neutral e o protocolo
-> de execução correlacionado já existem no `@koba/contract`, mas as rotas `/scenarios` ainda
-> não estão públicas. Estes checkpoints servem para o Dev validar e compilar a definition
-> antes da integração visual; QA continua usando apenas as superfícies já iniciadas e não
-> precisa editar arquivos.
+> [!important] Rotas públicas ativas
+> O contrato, os três adapters e as rotas `/scenarios` e `/scenarios/:key` estão integrados.
+> O Dev prepara definitions, profiles e manifesto antes de iniciar o Koba; QA recebe a
+> instância já iniciada, escolhe ambiente/runtime e coleta evidências sem editar arquivos.
+> Este checkpoint não inicia, publica ou altera ambiente de produção.
 
 Um cenário é conteúdo de validação mantido pelo Koba, separado do manifesto do Design
 System. Ele descreve uma composição reproduzível para WC, React e Angular; não é uma story,
 não oferece Controls e não documenta variantes ou API do componente.
+
+### Uso público: Dev prepara, QA valida
+
+O link **Cenários**, depois de **Comparar** no header, abre o catálogo em `/scenarios`.
+Cada card abre o detalhe canônico em `/scenarios/:key?runtime=wc`. No detalhe, o select
+**Runtime em execução** alterna entre `wc`, `react` e `angular`; o Koba desmonta a runtime
+anterior antes de montar exatamente uma nova aplicação Single-SPA. Reload, voltar e avançar
+preservam a seleção da URL.
+
+`runtime=wc` é o default determinístico. A ausência da query é canonicalizada sem anúncio;
+valor vazio, desconhecido ou repetido é substituído por `wc` e anunciado uma única vez.
+Ao sair de `/scenarios`, o parâmetro `runtime` é removido, enquanto brand, locale, theme,
+viewport e grid globais continuam preservados.
+
+Durante um cenário, o seletor global de runtimes fica oculto e inerte. O viewport efetivo
+é mostrado como **Janela atual**, pois o cenário público deste checkpoint é fluido; o preset
+global anterior é restaurado ao sair. A integração de cenários com presets fixos pertence
+ao próximo checkpoint. Alterar brand, locale, theme ou grid atualiza a mesma árvore e só
+confirma o status global depois do settlement exato, sem remontar o host nem mover o foco.
+
+Estados terminais são deliberadamente diferentes:
+
+- runtime válida mas indisponível permanece selecionada, mostra os diagnostics e monta zero
+  adapters;
+- chave inexistente produz `UNKNOWN_SCENARIO`, foco no título e `settled:blocked`;
+- falha ao carregar o manifesto produz `MANIFEST_UNAVAILABLE`, nunca reutiliza JSON local
+  antigo e também monta zero adapters;
+- request ausente, stale ou incompatível em uma activity ativa preserva o boundary de
+  cenário e falha fechado; não pode cair no playground comum do MFE.
+
+Após `ready`, o Event Inspector registra apenas eventos reais, correlacionados ao cenário,
+runtime, revisão, ambiente, plano, nó e componente atuais. Troca de runtime e retry limpam
+a lista; atualização de ambiente a preserva. O Koba continua sendo uma bancada de validação
+integrada para Dev e QA. Storybook permanece a fonte de API, variantes, Controls e exemplos
+isolados, portanto as duas ferramentas não competem.
 
 O Dev começa por um `ScenarioDefinition` com:
 
@@ -436,14 +470,14 @@ normalizado. O resultado informa:
 
 O catálogo vazio é um resultado imutável válido, com todas as contagens em zero. Uma
 definition com componente ou binding ausente permanece blocked no runtime correspondente e
-nunca recebe um plano parcial. As rotas e adapters continuam desativados até os próximos
-checkpoints.
+nunca recebe um plano parcial. As rotas públicas transformam esses resultados em estados
+ready ou terminais sem fabricar um plano executável.
 
 ### Protocolo de execução e integridade
 
 Uma execução usa um ledger completo e imutável: `sessionId`, `revision`, `scenarioKey`,
 `runtime`, fingerprint do ambiente e fingerprint do plano. O mount recebe esse conjunto em
-`ScenarioRuntimeCustomProps`; atualizações futuras usarão o mesmo
+`ScenarioRuntimeCustomProps`; atualizações de ambiente e retries usam o mesmo
 `ScenarioExecutionRequestDetail` no evento `koba:scenario-execution-request`.
 
 Antes de um adapter poder tocar o DOM, `verifyScenarioExecutionRequest()`:
@@ -479,12 +513,13 @@ Eventos de componente usam `ScenarioEventDetail`, que acrescenta ao ledger o `no
 uma vez ao primeiro componente de origem. O harness compartilhado em
 `tests/helpers/scenarioAdapterConformance.ts` fixa as mesmas expectativas de plano, locale,
 slots, IDs, foco, eventos e cleanup para WC, React e Angular. Os adapters WC e React já
-passam por esse contrato, assim como o adapter Angular isolado. Nenhuma rota pública foi
-ativada. Todos os nós físicos recebem a classe normativa
+passam por esse contrato, assim como o adapter Angular. As registrations públicas
+`@koba/scenario-wc`, `@koba/scenario-react` e `@koba/scenario-angular` reutilizam esses MFEs
+e são mutuamente exclusivas. Todos os nós físicos recebem a classe normativa
 `koba-scenario-node--<kind>`; somente hosts de componentes recebem
 `data-koba-scenario-node`.
 
-### Adapter Web Component (checkpoint inativo)
+### Adapter Web Component
 
 O adapter em `packages/mfe-wc/src/scenarios` já transforma um plano `wc` verificado em
 Custom Elements reais do Tangerina. Ele não interpreta HTML livre e não escolhe componentes
@@ -547,14 +582,12 @@ a evidência observada pelos demais. Durante mount, update, retry ou estado fail
 de componente são ignorados; somente uma árvore `active` cujo ledger coincide exatamente
 com o request comprometido pode produzir evidência.
 
-O lifecycle Single-SPA do MFE WC aceita `scenarioExecution` como custom prop, mas essa
-entrada ainda não é fornecida pelo root-config: não existe rota pública nem ação nova para
-QA neste checkpoint. O fluxo de catálogo anterior continua sendo o padrão. O Dev não deve
-ligar o adapter manualmente para uma homologação; essa ativação será feita pelo shell depois
-que os adapters React e Angular e o handoff visual estiverem concluídos. Nenhum ambiente de
-produção é iniciado por este processo.
+O lifecycle Single-SPA do MFE WC recebe `scenarioExecution` somente pela registration
+Koba-owned ativa. Sem essa propriedade, o fluxo anterior de catálogo/playground permanece
+inalterado. Com a propriedade presente, inclusive no fail-closed, o MFE nunca desvia para o
+playground comum. Dev e QA devem usar a rota pública em vez de ligar o adapter manualmente.
 
-### Adapter React (checkpoint inativo)
+### Adapter React
 
 O adapter em `packages/mfe-react/src/scenarios` consome exclusivamente bindings
 `named-export` do pacote `@gol-smiles/tangerina-react`. Ele resolve `binding.name`, cria o
@@ -587,10 +620,10 @@ sair da fase de render.
 O lifecycle `reactScenarioLifecycle` é mutuamente exclusivo com o `RootComponent`: quando
 `scenarioExecution` estiver presente, somente o cenário é montado e o Single-SPA aguarda
 `application.ready`; sem essa prop, catálogo, playground e compare continuam no fluxo
-anterior. O root-config ainda não envia a prop e nenhuma rota ou activity pública foi
-ativada.
+anterior. A registration `@koba/scenario-react` envia essa prop somente no detalhe ready e
+falha fechado se o request exato deixar de estar disponível.
 
-### Adapter Angular (checkpoint inativo)
+### Adapter Angular
 
 O adapter em `packages/mfe-angular/src/scenarios` consome exclusivamente bindings
 `directive` do pacote `@gol-smiles/tangerina-angular` e da coleção `DIRECTIVES`. A resolução
@@ -629,17 +662,15 @@ adapter, desanexa e destrói todos os `ComponentRef`s, destrói o `ApplicationRe
 host. O caminho anterior do MFE Angular permanece inalterado quando a custom prop
 `scenarioExecution` não existe.
 
-Este checkpoint continua inativo para QA: o root-config não envia `scenarioExecution`, não
-há rota ou activity pública nova e nenhum ambiente de produção é iniciado. O próximo
-checkpoint conecta esse shell já preparado às rotas e activities públicas de forma
-atômica.
+O root-config envia `scenarioExecution` pela registration `@koba/scenario-angular` somente
+no detalhe ready. A activity comum do Angular continua isolada e não pode ser usada como
+fallback de um cenário. Nenhum ambiente de produção é iniciado por este processo.
 
-### Shell visual de cenários (checkpoint inativo)
+### Shell visual de cenários
 
-O root-config possui views parametrizadas para o futuro catálogo e detalhe de cenários.
-Elas são testadas diretamente, mas ainda não foram conectadas ao header, ao roteamento ou
-às activities Single-SPA. Dev e QA não devem ativá-las manualmente: o fluxo publicado do
-Koba continua inalterado até a ativação atômica de rota, shell e runtime.
+O root-config conecta as views parametrizadas ao header, às rotas e às activities
+Single-SPA. O controlador prepara a execução no início do reroute e só cria o host depois da
+barreira de unmount anterior; assim, uma runtime não ocupa o canvas da outra.
 
 O catálogo é uma bancada operacional, não uma galeria de variantes. Cada cenário usa um
 único link nativo para a URL canônica em Web Component e mostra nome, descrição,
@@ -662,8 +693,8 @@ O detalhe fornece:
 A API `setRuntime()` troca runtime, resultado de compilação, metadata, select, título,
 readiness e status no mesmo DOM. Select, canvas, `h2`, mount point e status não são
 recriados; uma runtime indisponível solicitada por URL permanece selecionada e apresenta os
-diagnósticos bloqueantes. O futuro controlador deve seguir esta ordem no switch: descartar
-o adapter anterior, limpar os eventos observados, chamar `setRuntime()` e montar somente o
+diagnósticos bloqueantes. O controlador público segue esta ordem no switch: descartar o
+adapter anterior, limpar os eventos observados, chamar `setRuntime()` e montar somente o
 novo adapter. Controles sem handler ficam desabilitados ou ocultos para não simular uma
 operação inexistente.
 
@@ -680,11 +711,10 @@ O retorno de foco do clear do Inspector vai ao seu heading persistente; o scroll
 Os headings que podem receber foco programático respeitam a altura do header sticky por
 meio de `scroll-margin`, sem produzir salto quando já estão visíveis.
 
-### Foco, eventos e settlements do shell (checkpoint inativo)
+### Foco, eventos e settlements do shell
 
 O shell possui um coordenador único para iniciar uma revisão, observar o protocolo do
-adapter e transformar apenas evidência correlacionada em interface. Essa camada também já
-é testada diretamente, mas continua sem rota pública neste checkpoint.
+adapter e transformar apenas evidência correlacionada em interface na rota pública.
 
 Cada início recebe o ledger completo da execução. Um `settled:ready` ou `settled:error` só
 é aceito quando `sessionId`, `revision`, `scenarioKey`, `runtime`,
@@ -725,7 +755,9 @@ produz exatamente um diagnóstico `UNKNOWN_SCENARIO` em `route.scenarioKey`, ren
 `h1` programaticamente focável e emite o mesmo terminal correlacionado. A preparação da
 tela desconhecida devolve o alvo já conectado; como aposenta o handle anterior, aquele
 coordenador rejeita novos inícios e deve ser descartado antes de criar o coordenador da
-próxima tela.
+próxima tela. Manifesto indisponível é outro terminal próprio, com
+`MANIFEST_UNAVAILABLE` em `catalog.manifest`; ele não é confundido com chave desconhecida e
+não usa um catálogo local stale.
 
 Valide este checkpoint com comandos que já fazem parte do repositório:
 
@@ -736,6 +768,9 @@ pnpm exec vitest run --project mfe-react packages/mfe-react/src/__tests__/reactS
 pnpm exec vitest run --project mfe-angular packages/mfe-angular/src/app/__tests__/angularScenarioAdapter.test.ts packages/mfe-angular/src/app/__tests__/angularScenarioLifecycle.test.ts packages/mfe-angular/src/app/__tests__/spaScenarioBoundary.test.ts
 pnpm exec vitest run --project root-config packages/root-config/src/scenarios/__tests__/scenarioShellState.test.ts packages/root-config/src/scenarios/__tests__/scenarioEventInspector.test.ts packages/root-config/src/scenarios/__tests__/scenarioScreen.test.ts packages/root-config/src/scenarios/__tests__/scenarioLayout.test.ts
 pnpm exec vitest run --project root-config packages/root-config/src/scenarios/__tests__/scenarioFocusCoordinator.test.ts packages/root-config/src/scenarios/__tests__/scenarioExecutionCoordinator.test.ts
+pnpm exec vitest run --project root-config packages/root-config/src/scenarios/__tests__/scenarioRoute.test.ts packages/root-config/src/scenarios/__tests__/scenarioRouteController.test.ts packages/root-config/src/scenarios/__tests__/scenarioRuntimeApplications.test.ts packages/root-config/src/environment/__tests__/scenarioEnvironmentContext.test.ts
+pnpm exec vitest run --project mfe-wc packages/mfe-wc/src/__tests__/spaScenarioBoundary.test.ts --project mfe-react packages/mfe-react/src/__tests__/spaScenarioBoundary.test.tsx --project mfe-angular packages/mfe-angular/src/app/__tests__/spaScenarioBoundary.test.ts
+pnpm exec playwright test tests/accessibility/scenarios.a11y.spec.ts --project=chromium --workers=1
 pnpm exec vitest run --project mfe-wc
 pnpm exec vitest run --project mfe-react
 pnpm exec vitest run --project mfe-angular
@@ -745,17 +780,19 @@ pnpm test
 pnpm build
 ```
 
-Os seis primeiros comandos isolam contrato, adapters, shell visual, foco e evidência; os
-demais protegem os pacotes, o monorepo e os quatro builds. A ativação de rota permanece um
-checkpoint separado e será documentada nesta seção antes da entrega para QA.
+Os comandos focados isolam contrato, adapters, shell visual, foco, evidência, route
+lifecycle, fail-closed e o fluxo real no Chromium. Os demais protegem os pacotes, o
+monorepo e os quatro builds. `pnpm build` gera os artefatos sem iniciar ou publicar um
+ambiente de produção.
 
 O helper `tests/helpers/scenarioAdapterConformance.ts` é executado pelas suítes WC, React e
 Angular sobre montagens diretas. Ele compara ordem física, headings, IDs e IDREFs, props de
 nome localizado, identidade de foco, eventos e cleanup com o mesmo plano. Os testes
 semânticos de cada adapter complementam default/named slots e relacionamentos
-`aria-labelledby`/`aria-describedby`. Axe, árvore acessível normalizada, ordem de `Tab` no
-navegador e VoiceOver pertencem ao gate E2E da ativação de rota/iframe; não são simulados
-como se já houvesse uma superfície pública neste checkpoint inativo.
+`aria-labelledby`/`aria-describedby`. A rota pública já possui gate Playwright/axe para
+catálogo, detalhe, runtime switch, ambiente, URL inválida, chave desconhecida, manifesto
+indisponível e larguras de 320 a 1440 px. O ownership cross-document e o spot-check
+VoiceOver do viewport fixo permanecem no checkpoint seguinte.
 
 > [!note] Dois significados de profile
 > `ScenarioComponentProfile` descreve regras de integração/acessibilidade de um componente

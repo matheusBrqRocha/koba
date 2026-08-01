@@ -152,6 +152,9 @@ documentação de API concorrente ao Storybook.
 
 ## 11. Ativar rotas e activity lifecycle atomicamente
 
+Status deste checkpoint: implementado nesta entrega na branch
+`codex/scenario-foundation`, com gates automatizados completos e registro no Obsidian.
+
 - somente após os três adapters, shell, foco, events e announcements estarem verdes,
   adicionar `/scenarios` e `/scenarios/:key` ao root config;
 - adicionar **Cenários** após **Comparar** no header e sincronizar `aria-current`;
@@ -162,7 +165,12 @@ documentação de API concorrente ao Storybook.
 - remover qualquer feature gate interno usado pelos harnesses no mesmo commit de ativação;
 - emitir `UNKNOWN_SCENARIO settled:blocked` sem adapter e integrar blocked/error sem ready ou
   commit parcial;
-- executar spot-check VoiceOver fluido em pt-BR/en-US/es pela rota pública real;
+- distinguir manifesto indisponível com `MANIFEST_UNAVAILABLE settled:blocked`, sem fallback
+  local stale, request ou adapter;
+- manter propriedade `scenarioExecution` própria em activity ativa mesmo se o request
+  desaparecer ou ficar stale, impedindo fallback para o playground comum do MFE;
+- registrar o spot-check VoiceOver junto ao checkpoint de viewport fixo, onde o ownership
+  cross-document altera foco e live regions, evitando validar duas vezes um fluxo diferente;
 - executar Playwright/axe focado provando activity Single-SPA real, runtime única e estados
   da rota antes do commit;
 - cobrir reload, popstate, query inválida, runtime indisponível e cenário desconhecido.

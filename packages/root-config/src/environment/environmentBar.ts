@@ -19,6 +19,7 @@ interface EnvironmentBarOptions {
 export interface MountedEnvironmentBar {
   readonly refresh: () => void;
   readonly announce: (message: string) => void;
+  readonly setScenarioMode: (active: boolean) => void;
   readonly dispose: () => void;
 }
 
@@ -58,6 +59,11 @@ const summaryText = (
     participantCount
   } runtime${participantCount === 1 ? '' : 's'}`;
 };
+
+const scenarioAnnouncementText = (state: EnvironmentState): string =>
+  `${BRAND_LABELS[state.brand]} · ${state.locale} · ${
+    state.theme === 'dark' ? 'Escuro' : 'Claro'
+  } · Janela atual · Grid ${state.grid ? 'ligado' : 'desligado'}`;
 
 const createMarkup = (): HTMLElement => {
   const root = document.createElement('section');
@@ -120,15 +126,18 @@ const createForm = (): HTMLFormElement => {
         ).join('')}
       </select>
     </label>
-    <label class="koba-environment-field">
-      <span class="koba-environment-field__label">Viewport</span>
-      <select name="viewport" class="koba-environment-field__select">
+    <div class="koba-environment-field">
+      <label id="koba-environment-viewport-label" class="koba-environment-field__label" for="koba-environment-viewport">Viewport</label>
+      <select id="koba-environment-viewport" name="viewport" class="koba-environment-field__select" aria-describedby="koba-environment-viewport-note">
         <option value="fluid">Janela atual</option>
         <option value="mobile">Mobile · 390 × 844</option>
         <option value="tablet">Tablet · 768 × 1024</option>
         <option value="desktop">Desktop · 1440 × 900</option>
       </select>
-    </label>
+      <small id="koba-environment-viewport-note" class="koba-environment-field__note" data-environment-viewport-note hidden>
+        Em cenários, a validação usa a janela atual. Viewports fixos entram na próxima etapa.
+      </small>
+    </div>
     <label class="koba-environment-switch">
       <input type="checkbox" name="theme" value="dark">
       <span class="koba-environment-switch__track" aria-hidden="true"></span>
@@ -197,16 +206,19 @@ export const mountEnvironmentBar = ({
   const dialogContent = root.querySelector<HTMLElement>('[data-environment-dialog-content]')!;
   const media = safeMatchMedia();
   let closingForDesktop = false;
+  let scenarioMode = false;
 
   const refresh = (): void => {
     const state = getState();
     const availability = getAvailability();
+    form.dataset.scenarioMode = String(scenarioMode);
     form.elements.namedItem('brand') &&
       ((form.elements.namedItem('brand') as HTMLSelectElement).value = state.brand);
     (form.elements.namedItem('locale') as HTMLSelectElement).value =
       state.locale;
-    (form.elements.namedItem('viewport') as HTMLSelectElement).value =
-      state.viewport;
+    const viewport = form.elements.namedItem('viewport') as HTMLSelectElement;
+    viewport.value = scenarioMode ? 'fluid' : state.viewport;
+    viewport.disabled = scenarioMode;
     (form.elements.namedItem('theme') as HTMLInputElement).checked = state.theme === 'dark';
     (form.elements.namedItem('grid') as HTMLInputElement).checked = state.grid;
     form.querySelectorAll<HTMLInputElement>('input[name="runtime"]').forEach((input) => {
@@ -239,7 +251,31 @@ export const mountEnvironmentBar = ({
             ? 'código'
             : 'lang apenas';
     }
-    summary.textContent = summaryText(state, availability, { compact: true });
+    const runtimeGroup = form.querySelector<HTMLElement>(
+      '[data-environment-runtimes]'
+    );
+    const viewportNote = form.querySelector<HTMLElement>(
+      '[data-environment-viewport-note]'
+    );
+    if (runtimeGroup) {
+      runtimeGroup.hidden = scenarioMode;
+      runtimeGroup.inert = scenarioMode;
+      if (scenarioMode) {
+        runtimeGroup.setAttribute('aria-hidden', 'true');
+      } else {
+        runtimeGroup.removeAttribute('aria-hidden');
+      }
+    }
+    if (viewportNote) {
+      viewportNote.hidden = !scenarioMode;
+    }
+    const summaryState = scenarioMode
+      ? { ...state, viewport: 'fluid' as const }
+      : state;
+    summary.textContent = scenarioMode
+      ? summaryText(summaryState, undefined, { compact: true })
+          .replace(/ · \d+ runtimes?$/, '')
+      : summaryText(summaryState, availability, { compact: true });
   };
 
   const moveForm = (): void => {
@@ -313,14 +349,19 @@ export const mountEnvironmentBar = ({
       brand,
       theme,
       locale,
-      viewport,
+      viewport: scenarioMode ? previous.viewport : viewport,
       grid,
       runtimes
     };
     const changed =
       JSON.stringify(previous) !== JSON.stringify(next);
     if (changed) {
-      onChange(next, `Ambiente atualizado: ${summaryText(next, availability)}.`);
+      onChange(
+        next,
+        scenarioMode
+          ? `Ambiente do cenário atualizado: ${scenarioAnnouncementText(next)}.`
+          : `Ambiente atualizado: ${summaryText(next, availability)}.`
+      );
     }
   };
 
@@ -375,6 +416,24 @@ export const mountEnvironmentBar = ({
   return {
     refresh,
     announce,
+    setScenarioMode: (active) => {
+      if (scenarioMode === active) {
+        return;
+      }
+      const runtimeGroup = form.querySelector<HTMLElement>(
+        '[data-environment-runtimes]'
+      );
+      const viewport = form.elements.namedItem('viewport') as HTMLSelectElement;
+      if (
+        active &&
+        (runtimeGroup?.contains(document.activeElement) ||
+          document.activeElement === viewport)
+      ) {
+        (form.elements.namedItem('locale') as HTMLSelectElement).focus();
+      }
+      scenarioMode = active;
+      refresh();
+    },
     dispose: () => {
       form.removeEventListener('change', onFormChange);
       openButton.removeEventListener('click', openDialog);

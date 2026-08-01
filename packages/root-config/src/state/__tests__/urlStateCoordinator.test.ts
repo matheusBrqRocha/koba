@@ -109,4 +109,27 @@ describe('urlStateCoordinator', () => {
     expect(destination).toContain('state=new');
     expect(destination).not.toContain('state=old');
   });
+
+  it('mantém runtime somente no detalhe de cenário e usa WC como default de novos links', () => {
+    expect(
+      withGlobalUrlState(
+        '/inventory',
+        'http://localhost/scenarios/card-action-smoke?runtime=react&env=environment'
+      )
+    ).toBe('/inventory?env=environment');
+    expect(
+      withGlobalUrlState(
+        '/scenarios/card-action-smoke',
+        'http://localhost/compare/button?runtime=angular&env=environment'
+      )
+    ).toBe('/scenarios/card-action-smoke?env=environment&runtime=wc');
+    expect(
+      withGlobalUrlState(
+        '/scenarios/card-action-smoke?runtime=angular',
+        'http://localhost/wc/button?env=environment'
+      )
+    ).toBe(
+      '/scenarios/card-action-smoke?runtime=angular&env=environment'
+    );
+  });
 });

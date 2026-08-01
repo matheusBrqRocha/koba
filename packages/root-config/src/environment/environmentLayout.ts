@@ -80,6 +80,55 @@ export const runtimeAvailability = (
   };
 };
 
+export const scenarioEnvironmentAvailability = (
+  catalog: readonly CatalogComponent[],
+  componentKeys: readonly string[]
+): EnvironmentAvailability => {
+  const selected = componentKeys
+    .map((key) => catalog.find((component) => component.key === key))
+    .filter((component): component is CatalogComponent => component !== undefined);
+  const runtimes = Object.fromEntries(
+    (['wc', 'react', 'angular'] as const).map((runtime) => {
+      const unavailable = selected.find(
+        (component) => !isRuntimeAvailable(component, runtime)
+      );
+      return [
+        runtime,
+        unavailable
+          ? {
+              available: false,
+              reason:
+                unavailable.runtimes?.[runtime]?.reason ??
+                `Não disponível para ${unavailable.name}.`
+            }
+          : { available: true }
+      ];
+    })
+  ) as Record<KobaRuntime, RuntimeAvailability>;
+  const bindings = new Set(selected.map(environmentLocaleBinding));
+  const binding: EnvironmentLocaleBinding = bindings.has('date-fns-object')
+    ? 'date-fns-object'
+    : bindings.has('string-code')
+      ? 'string-code'
+      : 'unsupported';
+  const message =
+    selected.length === 0
+      ? 'O cenário não referencia componentes do manifesto atual.'
+      : binding === 'date-fns-object'
+        ? 'O cenário inclui componente com locale por objeto date-fns; o Koba aplica a projeção declarada em cada node.'
+        : binding === 'string-code'
+          ? 'O cenário inclui componente com locale por código; o Koba aplica a projeção declarada em cada node.'
+          : 'Os componentes deste cenário usam lang quando não declaram uma prop de locale compatível.';
+  return {
+    ...runtimes,
+    locale: {
+      binding,
+      componentSelected: selected.length > 0,
+      message
+    }
+  };
+};
+
 export const syncEnvironmentLayout = (
   state: EnvironmentState,
   catalog: readonly CatalogComponent[]

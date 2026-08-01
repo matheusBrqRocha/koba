@@ -39,7 +39,11 @@ type ScenarioExecutionBeginBase = {
 
 export type ScenarioExecutionBeginInput =
   | (ScenarioExecutionBeginBase & {
-      readonly operation: 'mount' | 'retry' | 'environment';
+      readonly operation: 'mount' | 'retry';
+    })
+  | (ScenarioExecutionBeginBase & {
+      readonly operation: 'environment';
+      readonly announcement: string;
     })
   | (ScenarioExecutionBeginBase & {
       readonly operation: 'runtime-switch' | 'popstate';
@@ -70,6 +74,14 @@ export type ScenarioTerminalBeginInput =
     })
   | (ScenarioTerminalBeginBase & {
       readonly operation: 'unknown';
+      readonly prepare: () => ScenarioFocusIntent;
+    })
+  | (ScenarioTerminalBeginBase & {
+      readonly operation: 'manifest-unavailable';
+      readonly diagnostics: readonly [
+        ScenarioDiagnostic,
+        ...ScenarioDiagnostic[]
+      ];
       readonly prepare: () => ScenarioFocusIntent;
     });
 
@@ -113,14 +125,19 @@ export const createScenarioExecutionCoordinator = ({
   ownerDocument,
   main,
   embedded = false,
-  announceEnvironmentFailure
+  announceEnvironmentFailure,
+  announceEnvironmentSuccess
 }: {
-  readonly screen: MountedScenarioDetail;
+  readonly screen?: MountedScenarioDetail;
   readonly eventTarget: EventTarget;
   readonly ownerDocument: Document;
   readonly main: HTMLElement;
   readonly embedded?: boolean;
   readonly announceEnvironmentFailure: (
+    message: string,
+    execution: ScenarioExecutionLedger
+  ) => void;
+  readonly announceEnvironmentSuccess: (
     message: string,
     execution: ScenarioExecutionLedger
   ) => void;
@@ -138,6 +155,7 @@ export const createScenarioExecutionCoordinator = ({
         readonly request: VerifiedScenarioExecutionRequestDetail;
         readonly allowedEvents: ReadonlyMap<string, AllowedScenarioEvent>;
         readonly operation: ScenarioExecutionBeginInput['operation'];
+        readonly environmentAnnouncement?: string;
         ready: boolean;
         settled: boolean;
       }
@@ -178,13 +196,17 @@ export const createScenarioExecutionCoordinator = ({
     active.settled = true;
     active.ready = detail.status === 'ready';
     if (active.operation === 'environment') {
-      if (detail.status === 'error') {
+      if (detail.status === 'ready') {
+        if (active.environmentAnnouncement) {
+          announceEnvironmentSuccess(active.environmentAnnouncement, ledger);
+        }
+      } else {
         announceEnvironmentFailure(detail.error.message, ledger);
       }
     } else if (detail.status === 'ready') {
-      screen.setState(readyScenarioState(active.request.plan.warnings));
+      screen?.setState(readyScenarioState(active.request.plan.warnings));
     } else {
-      screen.setState(
+      screen?.setState(
         failedScenarioState(detail.error, active.request.plan.warnings)
       );
     }
@@ -213,7 +235,7 @@ export const createScenarioExecutionCoordinator = ({
     ) {
       return;
     }
-    screen.appendEvent({
+    screen?.appendEvent({
       event: detail.event,
       nodeId: detail.nodeId,
       componentKey: detail.componentKey,
@@ -226,7 +248,7 @@ export const createScenarioExecutionCoordinator = ({
 
   return {
     begin: (input) => {
-      if (disposed || screenRetired) {
+      if (disposed || screenRetired || !screen) {
         return false;
       }
       const verification = verifyScenarioExecutionRequest(input.request);
@@ -242,6 +264,9 @@ export const createScenarioExecutionCoordinator = ({
         request: verification.request,
         allowedEvents: createAllowedEventIndex(verification.request.plan.root),
         operation: input.operation,
+        ...(input.operation === 'environment' && input.announcement
+          ? { environmentAnnouncement: input.announcement }
+          : {}),
         ready: false,
         settled: false
       };
@@ -313,6 +338,12 @@ export const createScenarioExecutionCoordinator = ({
       if (disposed || screenRetired) {
         return false;
       }
+      const shellOwnedTerminal =
+        input.operation === 'unknown' ||
+        input.operation === 'manifest-unavailable';
+      if (!shellOwnedTerminal && !screen) {
+        return false;
+      }
       const diagnostics: readonly [
         ScenarioDiagnostic,
         ...ScenarioDiagnostic[]
@@ -366,23 +397,23 @@ export const createScenarioExecutionCoordinator = ({
         if (active !== pending || disposed || screenRetired) {
           return false;
         }
-        screen.clearEvents();
-        screen.setRuntime(
+        screen!.clearEvents();
+        screen!.setRuntime(
           detail.runtime,
           blockedScenarioState(detail.diagnostics)
         );
       } else if (input.operation === 'blocked-mount') {
-        screen.clearEvents();
-        screen.setRuntime(
+        screen!.clearEvents();
+        screen!.setRuntime(
           detail.runtime,
           blockedScenarioState(detail.diagnostics)
         );
       }
-      if (input.operation === 'unknown') {
+      if (shellOwnedTerminal) {
         screenRetired = true;
       }
       const intent =
-        input.operation === 'unknown' ? input.prepare() : input.intent;
+        shellOwnedTerminal ? input.prepare() : input.intent;
       if (active !== pending || disposed) {
         return false;
       }

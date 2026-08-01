@@ -123,16 +123,21 @@ type ScenarioExecutionCoordinatorOptions = Parameters<
 const createScenarioExecutionCoordinator = (
   options: Omit<
     ScenarioExecutionCoordinatorOptions,
-    'announceEnvironmentFailure'
+    'announceEnvironmentFailure' | 'announceEnvironmentSuccess'
   > &
     Partial<
-      Pick<ScenarioExecutionCoordinatorOptions, 'announceEnvironmentFailure'>
+      Pick<
+        ScenarioExecutionCoordinatorOptions,
+        'announceEnvironmentFailure' | 'announceEnvironmentSuccess'
+      >
     >
 ) =>
   createRequiredScenarioExecutionCoordinator({
     ...options,
     announceEnvironmentFailure:
-      options.announceEnvironmentFailure ?? vi.fn()
+      options.announceEnvironmentFailure ?? vi.fn(),
+    announceEnvironmentSuccess:
+      options.announceEnvironmentSuccess ?? vi.fn()
   });
 
 beforeEach(() => {
@@ -320,6 +325,7 @@ it('isolates event evidence across environment, retry, stale revision and dispos
     operation: 'environment',
     request: environment.request,
     intent: { kind: 'none' },
+    announcement: 'Ambiente atualizado.',
     start: vi.fn()
   });
   dispatchComponent(first.request);
@@ -332,6 +338,7 @@ it('isolates event evidence across environment, retry, stale revision and dispos
       operation: 'environment',
       request: first.request,
       intent: { kind: 'none' },
+      announcement: 'Ambiente anterior.',
       start: vi.fn()
     })
   ).toBe(false);
@@ -495,12 +502,14 @@ it('keeps scenario announcements and committed DOM unchanged for environment set
   });
   const eventTarget = new EventTarget();
   const announceEnvironmentFailure = vi.fn();
+  const announceEnvironmentSuccess = vi.fn();
   const coordinator = createScenarioExecutionCoordinator({
     screen,
     eventTarget,
     ownerDocument: document,
     main,
-    announceEnvironmentFailure
+    announceEnvironmentFailure,
+    announceEnvironmentSuccess
   });
   coordinator.begin({
     operation: 'mount',
@@ -530,8 +539,10 @@ it('keeps scenario announcements and committed DOM unchanged for environment set
     operation: 'environment',
     request: update.request,
     intent: { kind: 'none' },
+    announcement: 'Ambiente atualizado para en-US.',
     start: vi.fn()
   });
+  expect(announceEnvironmentSuccess).not.toHaveBeenCalled();
   eventTarget.dispatchEvent(
     new CustomEvent(KOBA_SCENARIO_SETTLED_EVENT, {
       detail: settledReady(update.request)
@@ -541,6 +552,7 @@ it('keeps scenario announcements and committed DOM unchanged for environment set
     operation: 'environment',
     request: failedUpdate.request,
     intent: { kind: 'none' },
+    announcement: 'Ambiente atualizado para es.',
     start: vi.fn()
   });
   const failure = settledError(
@@ -562,6 +574,11 @@ it('keeps scenario announcements and committed DOM unchanged for environment set
   expect(announceEnvironmentFailure).toHaveBeenCalledWith(
     'Não foi possível aplicar o ambiente ao cenário.',
     expect.objectContaining({ revision: 3 })
+  );
+  expect(announceEnvironmentSuccess).toHaveBeenCalledOnce();
+  expect(announceEnvironmentSuccess).toHaveBeenCalledWith(
+    'Ambiente atualizado para en-US.',
+    expect.objectContaining({ revision: 2 })
   );
   statusObserver.disconnect();
   coordinator.dispose();
@@ -999,27 +1016,18 @@ it('settles an unknown-scenario shell path from context alone', () => {
   main.append(container);
   document.body.append(main);
   const initial = fixture();
-  const screen = renderScenarioDetailScreen(container, {
-    catalog: initial.catalog,
-    entry: initial.entry,
-    runtime: 'wc',
-    onRuntimeChange: vi.fn(),
-    onRetry: vi.fn()
-  });
   const eventTarget = new EventTarget();
   const terminalSignals: ScenarioSettledDetail[] = [];
   eventTarget.addEventListener(KOBA_SCENARIO_SETTLED_EVENT, (event) => {
     terminalSignals.push((event as CustomEvent<ScenarioSettledDetail>).detail);
   });
   const coordinator = createScenarioExecutionCoordinator({
-    screen,
     eventTarget,
     ownerDocument: document,
     main
   });
   let unknownTitle: HTMLHeadingElement | undefined;
   const prepare = vi.fn(() => {
-    screen.dispose();
     const unknown = renderUnknownScenarioScreen(
       container,
       'unknown-scenario'
