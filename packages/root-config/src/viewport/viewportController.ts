@@ -3,13 +3,17 @@ import {
   KOBA_VIEWPORT_PRESETS,
   serializeEnvironmentState,
   type CatalogComponent,
+  type KobaRuntime,
   type KobaViewportPreset
 } from '@koba/contract';
 import { navigateToUrl, triggerAppChange } from 'single-spa';
 import {
   getCurrentEnvironmentState,
+  announceEnvironmentStatus,
   setEnvironmentState
 } from '../environment/environmentController';
+import type { CompiledScenarioCatalog } from '../scenarios/scenarioCatalog';
+import { parseScenarioRoute } from '../scenarios/scenarioRoute';
 import { publishCompareState } from '../compare/compareState';
 import {
   flushPendingUrlWrites,
@@ -26,6 +30,7 @@ import {
 import { ViewportRevisionLedger } from './revisionLedger';
 
 const FRAME_ACK_TIMEOUT = 10_000;
+const SCENARIO_FRAME_ACK_TIMEOUT = 2_000;
 let fallbackSessionSequence = 0;
 
 const nextSessionId = (): string => {
@@ -48,6 +53,22 @@ const currentComponent = (
 
 const viewportDescription = (preset: KobaViewportPreset): string =>
   `${preset.label} · ${preset.width} × ${preset.height}`;
+
+const RUNTIME_LABELS: Readonly<Record<KobaRuntime, string>> = {
+  wc: 'Web Component',
+  react: 'React',
+  angular: 'Angular'
+};
+
+const humanizeScenarioKey = (key: string): string =>
+  key
+    .split('-')
+    .map((segment) =>
+      segment.length > 0
+        ? `${segment[0]!.toUpperCase()}${segment.slice(1)}`
+        : segment
+    )
+    .join(' ');
 
 const createFrameRegion = (): {
   readonly root: HTMLElement;
@@ -94,7 +115,7 @@ const createFrameRegion = (): {
         </div>
       </div>
     </div>
-    <p class="koba-viewport__status" role="status" aria-live="polite" aria-atomic="true" data-viewport-status></p>`;
+    <p class="koba-viewport__status" aria-atomic="true" data-viewport-status></p>`;
   return {
     root,
     meta: root.querySelector('[data-viewport-meta]')!,
@@ -107,7 +128,14 @@ const createFrameRegion = (): {
 };
 
 export interface MountedViewportController {
-  readonly sync: (options?: { readonly routeChanged?: boolean }) => boolean;
+  readonly sync: (options?: {
+    readonly routeChanged?: boolean;
+    readonly focusContent?: boolean;
+  }) => boolean;
+  readonly prepareScenarioEnvironmentCommit: (
+    environment: ReturnType<typeof getCurrentEnvironmentState>,
+    announcement: string
+  ) => void;
   readonly isActive: () => boolean;
   readonly dispose: () => void;
 }
@@ -120,7 +148,8 @@ export const shouldUseViewportFrame = (
   isValidationDetailPath(pathname);
 
 export const mountViewportController = (
-  catalog: readonly CatalogComponent[]
+  catalog: readonly CatalogComponent[],
+  scenarioCatalog?: CompiledScenarioCatalog
 ): MountedViewportController => {
   const slot = document.getElementById('koba-viewport-slot');
   const main = document.getElementById('koba-main-content');
@@ -134,6 +163,16 @@ export const mountViewportController = (
   let lastCompareSignature = '';
   let focusContentOnFirstSnapshot = false;
   let focusAfterAppliedRevision: number | undefined;
+  let focusOrigin: Element | null = null;
+  let focusCancelled = false;
+  let activationSequence = 0;
+  let preparedEnvironmentAnnouncement: string | undefined;
+  let environmentAnnouncementRevision: number | undefined;
+  let environmentAnnouncementForRevision: string | undefined;
+  let appliedRevision: number | undefined;
+  let expiredScenarioRevision: number | undefined;
+  let scenarioHandshakeTimedOut = false;
+  let observedFrameWindow: Window | undefined;
 
   slot?.append(region.root);
   region.root.hidden = true;
@@ -169,6 +208,23 @@ export const mountViewportController = (
     }
   };
 
+  const scenarioRoute = () => {
+    const route = parseScenarioRoute(new URL(window.location.href));
+    return route.kind === 'detail' || route.kind === 'unknown'
+      ? route
+      : undefined;
+  };
+
+  const setStatusOwnership = (scenario: boolean): void => {
+    if (scenario) {
+      region.status.removeAttribute('role');
+      region.status.removeAttribute('aria-live');
+    } else {
+      region.status.setAttribute('role', 'status');
+      region.status.setAttribute('aria-live', 'polite');
+    }
+  };
+
   const focusStableOuterTarget = (routeChanged: boolean): void => {
     if (routeChanged) {
       main?.focus();
@@ -197,6 +253,49 @@ export const mountViewportController = (
       { ...getCurrentEnvironmentState(), viewport: 'fluid' },
       `${message} A janela atual foi restaurada; selecione o preset para tentar novamente.`
     );
+  };
+
+  const focusStillEligible = (): boolean => {
+    const focused = document.activeElement;
+    return (
+      !focusCancelled &&
+      (focused === document.body ||
+        focused === main ||
+        focused === region.iframe ||
+        focused === focusOrigin ||
+        (focusOrigin !== null && !focusOrigin.isConnected))
+    );
+  };
+
+  const onScenarioTimeout = (): void => {
+    if (
+      expiredScenarioRevision === ledger.revision ||
+      (ledger.revision === 0 && scenarioHandshakeTimedOut)
+    ) {
+      return;
+    }
+    clearAckTimer();
+    region.root.setAttribute('aria-busy', 'false');
+    region.status.setAttribute('role', 'status');
+    region.status.setAttribute('aria-live', 'polite');
+    region.status.textContent =
+      'O cenário não confirmou o carregamento no viewport. Tente novamente.';
+    if (
+      (focusAfterAppliedRevision === ledger.revision ||
+        focusContentOnFirstSnapshot) &&
+      focusStillEligible()
+    ) {
+      region.iframe.focus();
+    }
+    focusContentOnFirstSnapshot = false;
+    focusAfterAppliedRevision = undefined;
+    expiredScenarioRevision = ledger.revision;
+    if (ledger.revision === 0) {
+      scenarioHandshakeTimedOut = true;
+    }
+    environmentAnnouncementRevision = undefined;
+    environmentAnnouncementForRevision = undefined;
+    preparedEnvironmentAnnouncement = undefined;
   };
 
   const expectedPreset = (): KobaViewportPreset =>
@@ -233,12 +332,16 @@ export const mountViewportController = (
     }
     lastSnapshotSignature = signature;
     const revision = ledger.recordSnapshot();
+    delete region.root.dataset.kobaViewportLateApplied;
     region.root.setAttribute('aria-busy', 'true');
     region.status.textContent = 'Aplicando viewport…';
     if (shouldFocusContent) {
-      // Firefox exige foco no browsing context antes de aceitar o heading interno.
-      region.iframe.focus();
       focusAfterAppliedRevision = revision;
+    }
+    if (preparedEnvironmentAnnouncement) {
+      environmentAnnouncementRevision = revision;
+      environmentAnnouncementForRevision = preparedEnvironmentAnnouncement;
+      preparedEnvironmentAnnouncement = undefined;
     }
     region.iframe.contentWindow.postMessage(
       createViewportFrameMessage(
@@ -250,9 +353,16 @@ export const mountViewportController = (
       window.location.origin
     );
     clearAckTimer();
-    ackTimer = window.setTimeout(() => {
-      failToFluid('O viewport não confirmou o carregamento.');
-    }, FRAME_ACK_TIMEOUT);
+    ackTimer = window.setTimeout(
+      () => {
+        if (scenarioRoute()) {
+          onScenarioTimeout();
+        } else {
+          failToFluid('O viewport não confirmou o carregamento.');
+        }
+      },
+      scenarioRoute() ? SCENARIO_FRAME_ACK_TIMEOUT : FRAME_ACK_TIMEOUT
+    );
   };
 
   const updatePresentation = (): void => {
@@ -261,9 +371,22 @@ export const mountViewportController = (
       return;
     }
     const description = viewportDescription(preset);
-    const componentName = currentComponent(catalog)?.name ?? 'componente';
-    region.meta.textContent = `${description} px CSS · sem emulação de dispositivo`;
-    region.iframe.title = `Conteúdo de validação — ${componentName} — ${description} px`;
+    const route = scenarioRoute();
+    if (route) {
+      const scenarioName =
+        scenarioCatalog?.entries.find(
+          (entry) => entry.key === route.scenarioKey
+        )?.name ?? humanizeScenarioKey(route.scenarioKey);
+      const runtime = RUNTIME_LABELS[route.runtime];
+      region.meta.textContent = `${scenarioName} · ${runtime} · ${description} px CSS · sem emulação de dispositivo`;
+      region.iframe.title = `Cenário ${scenarioName} — ${runtime} — ${description} px`;
+      setStatusOwnership(true);
+    } else {
+      const componentName = currentComponent(catalog)?.name ?? 'componente';
+      region.meta.textContent = `${description} px CSS · sem emulação de dispositivo`;
+      region.iframe.title = `Conteúdo de validação — ${componentName} — ${description} px`;
+      setStatusOwnership(false);
+    }
     region.iframe.width = String(preset.width);
     region.iframe.height = String(preset.height);
     region.iframe.style.width = `${preset.width}px`;
@@ -278,12 +401,14 @@ export const mountViewportController = (
       replacement.className = 'koba-viewport__frame';
       replacement.dataset.viewportFrame = 'true';
       replacement.addEventListener('error', onFrameError);
+      replacement.addEventListener('load', bindFrameInteractionListeners);
       region.root
         .querySelector('.koba-viewport__frame-border')
         ?.append(replacement);
       region.iframe = replacement;
     }
     active = true;
+    const currentActivation = ++activationSequence;
     ready = false;
     sessionId = nextSessionId();
     ledger.beginSession();
@@ -291,21 +416,43 @@ export const mountViewportController = (
     lastCompareSignature = '';
     focusContentOnFirstSnapshot = focusContent;
     focusAfterAppliedRevision = undefined;
+    appliedRevision = undefined;
+    expiredScenarioRevision = undefined;
+    scenarioHandshakeTimedOut = false;
+    focusOrigin = document.activeElement;
+    focusCancelled = false;
     region.root.hidden = false;
     region.root.setAttribute('aria-busy', 'true');
     region.status.textContent = 'Carregando viewport…';
-    if (focusContent) {
-      // Mantém o foco em um alvo válido enquanto o filho termina o handshake.
+    const scenario = Boolean(scenarioRoute());
+    if (focusContent && !scenario) {
       region.focusButton.focus();
     }
     setOuterRouteInert(true);
     updatePresentation();
-    region.iframe.src = buildSnapshotUrl();
     clearAckTimer();
-    ackTimer = window.setTimeout(() => {
-      failToFluid('O viewport não iniciou o handshake.');
-    }, FRAME_ACK_TIMEOUT);
-    void triggerAppChange();
+    const startFrame = (): void => {
+      if (!active || currentActivation !== activationSequence) {
+        return;
+      }
+      region.iframe.src = buildSnapshotUrl();
+      ackTimer = window.setTimeout(
+        () => {
+          if (scenarioRoute()) {
+            onScenarioTimeout();
+          } else {
+            failToFluid('O viewport não iniciou o handshake.');
+          }
+        },
+        scenario ? SCENARIO_FRAME_ACK_TIMEOUT : FRAME_ACK_TIMEOUT
+      );
+    };
+    if (scenario) {
+      void triggerAppChange().then(startFrame);
+    } else {
+      startFrame();
+      void triggerAppChange();
+    }
   };
 
   const deactivate = (routeChanged = false): void => {
@@ -315,6 +462,7 @@ export const mountViewportController = (
     const regionHadFocus = region.root.contains(document.activeElement);
     clearAckTimer();
     active = false;
+    activationSequence += 1;
     ready = false;
     setOuterRouteInert(false);
     if (regionHadFocus) {
@@ -324,29 +472,39 @@ export const mountViewportController = (
     region.root.removeAttribute('aria-busy');
     region.status.textContent = '';
     const staleFrame = region.iframe;
+    unbindFrameInteractionListeners();
     staleFrame.removeEventListener('error', onFrameError);
+    staleFrame.removeEventListener('load', bindFrameInteractionListeners);
     staleFrame.remove();
     void triggerAppChange();
   };
 
   const sync = ({
-    routeChanged = false
-  }: { readonly routeChanged?: boolean } = {}): boolean => {
+    routeChanged = false,
+    focusContent = routeChanged
+  }: {
+    readonly routeChanged?: boolean;
+    readonly focusContent?: boolean;
+  } = {}): boolean => {
     const shouldFrame = shouldUseViewportFrame();
     if (!shouldFrame) {
       deactivate(routeChanged);
       return false;
     }
     if (!active) {
-      activate(routeChanged);
+      activate(focusContent);
       return true;
     }
     if (routeChanged) {
       ledger.advanceRoute();
+      if (focusContent) {
+        focusOrigin = document.activeElement;
+        focusCancelled = false;
+      }
     }
     setOuterRouteInert(true);
     updatePresentation();
-    sendSnapshot(routeChanged);
+    sendSnapshot(focusContent);
     return true;
   };
 
@@ -368,6 +526,10 @@ export const mountViewportController = (
     }
 
     if (message.type === 'frame-ready') {
+      if (scenarioHandshakeTimedOut) {
+        return;
+      }
+      bindFrameInteractionListeners();
       ready = true;
       const shouldFocusContent = focusContentOnFirstSnapshot;
       focusContentOnFirstSnapshot = false;
@@ -390,12 +552,31 @@ export const mountViewportController = (
       }
       clearAckTimer();
       region.root.setAttribute('aria-busy', 'false');
+      if (expiredScenarioRevision === message.revision) {
+        region.root.dataset.kobaViewportLateApplied = 'true';
+        environmentAnnouncementRevision = undefined;
+        environmentAnnouncementForRevision = undefined;
+        return;
+      }
+      appliedRevision = message.revision;
+      setStatusOwnership(Boolean(scenarioRoute()));
       region.status.textContent = `Viewport ${viewportDescription(preset)} aplicado.`;
-      if (
+      if (environmentAnnouncementRevision === message.revision) {
+        environmentAnnouncementRevision = undefined;
+        const announcement = environmentAnnouncementForRevision;
+        environmentAnnouncementForRevision = undefined;
+        if (announcement) {
+          announceEnvironmentStatus(announcement);
+        }
+      }
+      const shouldFocus =
         focusAfterAppliedRevision === message.revision &&
+        focusStillEligible();
+      focusAfterAppliedRevision = undefined;
+      if (
+        shouldFocus &&
         region.iframe.contentWindow
       ) {
-        focusAfterAppliedRevision = undefined;
         focusFrameContent(message.revision);
       }
       return;
@@ -427,6 +608,39 @@ export const mountViewportController = (
       ledger.advanceRoute();
       flushPendingUrlWrites();
       navigateToUrl(withGlobalUrlState(destination));
+      return;
+    }
+    if (message.type === 'scenario-runtime-request') {
+      if (
+        !ledger.isCurrentSnapshot(message.revision) ||
+        appliedRevision !== message.revision
+      ) {
+        return;
+      }
+      const route = scenarioRoute();
+      if (!route || route.scenarioKey !== message.payload.scenarioKey) {
+        setStatusOwnership(true);
+        region.status.textContent =
+          'Não foi possível alterar a runtime deste cenário.';
+        return;
+      }
+      if (route.runtime === message.payload.runtime) {
+        return;
+      }
+      focusCancelled = true;
+      focusAfterAppliedRevision = undefined;
+      appliedRevision = undefined;
+      flushPendingUrlWrites();
+      const destination = new URL(window.location.href);
+      destination.searchParams.set('runtime', message.payload.runtime);
+      destination.searchParams.set(
+        'env',
+        serializeEnvironmentState(getCurrentEnvironmentState())
+      );
+      ledger.advanceRoute();
+      navigateToUrl(
+        `${destination.pathname}${destination.search}${destination.hash}`
+      );
     }
   };
 
@@ -464,7 +678,13 @@ export const mountViewportController = (
   };
 
   const onFocus = (): void => {
-    if (!active || !ready || !region.iframe.contentWindow) {
+    if (
+      !active ||
+      !ready ||
+      appliedRevision !== ledger.revision ||
+      expiredScenarioRevision === ledger.revision ||
+      !region.iframe.contentWindow
+    ) {
       return;
     }
     focusFrameContent(ledger.revision);
@@ -498,8 +718,51 @@ export const mountViewportController = (
   };
 
   const onFrameError = (): void => {
-    failToFluid('Não foi possível carregar o viewport.');
+    if (scenarioRoute()) {
+      onScenarioTimeout();
+    } else {
+      failToFluid('Não foi possível carregar o viewport.');
+    }
   };
+
+  const onUserInteraction = (): void => {
+    if (
+      focusContentOnFirstSnapshot ||
+      focusAfterAppliedRevision !== undefined
+    ) {
+      focusCancelled = true;
+    }
+  };
+
+  const unbindFrameInteractionListeners = (): void => {
+    observedFrameWindow?.removeEventListener(
+      'pointerdown',
+      onUserInteraction,
+      true
+    );
+    observedFrameWindow?.removeEventListener(
+      'keydown',
+      onUserInteraction,
+      true
+    );
+    observedFrameWindow = undefined;
+  };
+
+  function bindFrameInteractionListeners(): void {
+    const frameWindow = region.iframe.contentWindow ?? undefined;
+    unbindFrameInteractionListeners();
+    observedFrameWindow = frameWindow;
+    observedFrameWindow?.addEventListener(
+      'pointerdown',
+      onUserInteraction,
+      true
+    );
+    observedFrameWindow?.addEventListener(
+      'keydown',
+      onUserInteraction,
+      true
+    );
+  }
 
   window.addEventListener('message', onMessage);
   window.addEventListener(
@@ -509,9 +772,15 @@ export const mountViewportController = (
   region.focusButton.addEventListener('click', onFocus);
   region.scroller.addEventListener('keydown', onScrollerKeyDown);
   region.iframe.addEventListener('error', onFrameError);
+  region.iframe.addEventListener('load', bindFrameInteractionListeners);
+  window.addEventListener('pointerdown', onUserInteraction, true);
+  window.addEventListener('keydown', onUserInteraction, true);
 
   return {
     sync,
+    prepareScenarioEnvironmentCommit: (_environment, announcement) => {
+      preparedEnvironmentAnnouncement = announcement;
+    },
     isActive: () => active,
     dispose: () => {
       clearAckTimer();
@@ -524,6 +793,10 @@ export const mountViewportController = (
       region.focusButton.removeEventListener('click', onFocus);
       region.scroller.removeEventListener('keydown', onScrollerKeyDown);
       region.iframe.removeEventListener('error', onFrameError);
+      region.iframe.removeEventListener('load', bindFrameInteractionListeners);
+      unbindFrameInteractionListeners();
+      window.removeEventListener('pointerdown', onUserInteraction, true);
+      window.removeEventListener('keydown', onUserInteraction, true);
       setOuterRouteInert(false);
       region.root.remove();
     }

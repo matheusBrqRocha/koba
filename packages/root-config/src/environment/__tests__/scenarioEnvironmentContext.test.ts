@@ -8,6 +8,8 @@ import manifest from '../../../public/koba-manifest.json';
 import {
   getCurrentEnvironmentState,
   getParticipatingEnvironmentRuntimes,
+  applyEnvironmentStateFromParent,
+  commitScenarioEnvironmentFromParent,
   initializeEnvironmentState,
   mountEnvironmentController,
   setEnvironmentState,
@@ -47,13 +49,13 @@ it('preserva env global e solicita commit apenas para a runtime local em viewpor
     kind: 'executable',
     runtime: 'react',
     componentKeys: ['card', 'button'],
+    executionViewport: 'fluid',
     requestCommit
   });
   const next: EnvironmentState = {
     ...defaultEnvironmentState(),
     brand: 'smiles',
     locale: 'en-US',
-    viewport: 'mobile',
     runtimes: ['wc', 'angular']
   };
 
@@ -75,5 +77,79 @@ it('preserva env global e solicita commit apenas para a runtime local em viewpor
   expect(
     document.querySelector('[data-locale-support-badge]')?.textContent
   ).not.toBe('sem componente');
+  dispose();
+});
+
+it('projeta o preset real e solicita commit sem anúncio no child embedded', () => {
+  const dispose = mountEnvironmentController(catalog, { renderBar: false });
+  const requestCommit = vi.fn();
+  setScenarioEnvironmentContext({
+    kind: 'executable',
+    runtime: 'angular',
+    componentKeys: ['card', 'button'],
+    executionViewport: 'current',
+    requestCommit
+  });
+  const next: EnvironmentState = {
+    ...defaultEnvironmentState(),
+    locale: 'es',
+    viewport: 'tablet'
+  };
+
+  applyEnvironmentStateFromParent(next);
+  commitScenarioEnvironmentFromParent();
+
+  expect(requestCommit).toHaveBeenCalledWith(
+    { ...next, runtimes: ['angular'] },
+    undefined
+  );
+  dispose();
+});
+
+it('prepara o anúncio framed antes do evento e não inicia request fluid transitório', () => {
+  const dispose = mountEnvironmentController(catalog);
+  const order: string[] = [];
+  const prepareCommit = vi.fn(() => order.push('prepare'));
+  const requestCommit = vi.fn();
+  const onEnvironment = (): void => {
+    order.push('event');
+  };
+  window.addEventListener('koba:environment-state', onEnvironment);
+  setScenarioEnvironmentContext({
+    kind: 'framed',
+    runtime: 'wc',
+    componentKeys: ['card'],
+    blocked: false,
+    prepareCommit
+  });
+
+  setEnvironmentState(
+    { ...defaultEnvironmentState(), viewport: 'mobile', brand: 'smiles' },
+    'Ambiente do cenário atualizado.'
+  );
+
+  expect(order.slice(-2)).toEqual(['prepare', 'event']);
+  expect(prepareCommit).toHaveBeenCalledOnce();
+  expect(requestCommit).not.toHaveBeenCalled();
+
+  setScenarioEnvironmentContext({
+    kind: 'executable',
+    runtime: 'wc',
+    componentKeys: ['card'],
+    executionViewport: 'fluid',
+    prepareFramedCommit: prepareCommit,
+    requestCommit
+  });
+  setEnvironmentState(
+    { ...defaultEnvironmentState(), viewport: 'tablet' },
+    'Aplicar tablet.'
+  );
+  expect(order.slice(-2)).toEqual(['prepare', 'event']);
+  expect(prepareCommit).toHaveBeenCalledTimes(2);
+  expect(requestCommit).not.toHaveBeenCalled();
+  expect(
+    document.querySelector('[data-environment-status]')?.textContent
+  ).toBe('');
+  window.removeEventListener('koba:environment-state', onEnvironment);
   dispose();
 });

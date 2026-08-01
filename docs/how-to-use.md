@@ -138,6 +138,8 @@ O badge ao lado do campo informa o contrato encontrado no metadata da origem:
 | `código` | A prop aceita somente `string`; o boundary recebe `pt-BR`, `en-US` ou `es`. |
 | `lang apenas` | O metadata não declara prop compatível; somente o host recebe `lang`. |
 | `sem componente` | Nenhuma rota de detalhe está aberta, portanto ainda não existe host em que aplicar locale. |
+| `misto` | O cenário combina bindings diferentes; cada node recebe a projeção compatível com seu próprio contrato. |
+| `bloqueado` | O cenário ou runtime não compilou; consulte os diagnósticos do canvas antes de validar locale. |
 
 Essa indicação descreve a tentativa baseada no contrato publicado. O objetivo do Koba é
 expor divergências: se um wrapper não aceitar a entrada declarada ou se o conteúdo não
@@ -197,9 +199,9 @@ O campo **Viewport** oferece quatro opções:
 | Desktop | 1440 × 900 px CSS | Layout largo no limite `lg` do grid Tangerina. |
 
 Os presets fixos aparecem nas rotas de detalhe `/wc/:componente`,
-`/react/:componente`, `/angular/:componente` e `/compare/:componente`. Catálogos,
-inventário e boas-vindas continuam diretamente na janela; o preset permanece na URL e
-volta a ser aplicado quando um detalhe é aberto.
+`/react/:componente`, `/angular/:componente`, `/compare/:componente` e
+`/scenarios/:cenario`. Catálogos, inventário e boas-vindas continuam diretamente na
+janela; o preset permanece na URL e volta a ser aplicado quando um detalhe é aberto.
 
 O Koba usa um `iframe` same-origin para criar outro browsing context. Portanto
 `window.innerWidth`, `window.innerHeight`, media queries, `matchMedia` e unidades de
@@ -229,9 +231,11 @@ Existe somente uma montagem ativa dos MFEs: nos presets fixos ela fica dentro do
 em **Janela atual**, fica diretamente no shell. O frame é isolamento de viewport, não uma
 barreira de segurança — por ser same-origin, código interno pode acessar o pai.
 
-Se o frame não iniciar ou não confirmar a dimensão, o Koba retorna com segurança para
-**Janela atual** e anuncia o problema. Corrija a origem/servidores e selecione novamente o
-preset para tentar de novo.
+Em detalhes de componente, se o frame não iniciar ou não confirmar a dimensão, o Koba
+retorna com segurança para **Janela atual** e anuncia o problema. Em cenários, o parent
+aguarda por 2 segundos o settlement correlacionado; no timeout ele mantém o preset, foca o
+iframe titulado e anuncia a falha uma única vez, sem antecipar foco no `h1` interno. Corrija
+a origem/servidores e altere o preset para iniciar uma nova tentativa.
 
 ### Escopo da verificação Anemoi
 
@@ -328,11 +332,28 @@ valor vazio, desconhecido ou repetido é substituído por `wc` e anunciado uma �
 Ao sair de `/scenarios`, o parâmetro `runtime` é removido, enquanto brand, locale, theme,
 viewport e grid globais continuam preservados.
 
-Durante um cenário, o seletor global de runtimes fica oculto e inerte. O viewport efetivo
-é mostrado como **Janela atual**, pois o cenário público deste checkpoint é fluido; o preset
-global anterior é restaurado ao sair. A integração de cenários com presets fixos pertence
-ao próximo checkpoint. Alterar brand, locale, theme ou grid atualiza a mesma árvore e só
-confirma o status global depois do settlement exato, sem remontar o host nem mover o foco.
+Durante um cenário, o seletor global de runtimes fica oculto e inerte; a runtime do detalhe
+é a única fonte de verdade. O campo **Viewport** continua editável e mostra o preset global
+real. Em **Janela atual**, a runtime monta diretamente no shell. Em Mobile, Tablet ou
+Desktop, o parent monta zero runtimes de cenário e, quando o resultado é executável, o
+iframe monta exatamente a selecionada. Resultados bloqueados ou desconhecidos montam zero
+runtimes. Alterar brand, locale, theme ou grid — e trocar entre presets fixos — atualiza a
+mesma árvore e só confirma o status global depois do settlement exato, sem remontar o host
+nem mover o foco. A transição entre Janela atual e um preset fixo troca deliberadamente o
+contexto de navegação.
+
+No child embutido, o layout é deliberadamente compacto para deixar o componente na
+primeira dobra. Back-link, eyebrow, descrição e metadados contextuais ficam ocultos apenas
+dentro do iframe porque cenário, runtime e preset já estão identificados no parent. O
+`h1` focável, o seletor de runtime, sua ajuda acessível e o canvas permanecem disponíveis.
+O gate geométrico valida Mobile, Tablet e Desktop com o parent em 320 px, sem transferir o
+overflow horizontal do preset para a página externa.
+
+Dentro do iframe, mudar **Runtime em execução** não altera a URL local imediatamente. O
+child envia um request fechado ao parent; o parent valida sessão, revisão, chave e runtime,
+atualiza primeiro sua URL e responde com um snapshot `focusContent: false`. Somente esse
+snapshot troca a runtime do child. Assim, URL parent/child, reload, voltar e avançar não
+divergem, e mensagens antigas não reativam uma execução anterior.
 
 Estados terminais são deliberadamente diferentes:
 
@@ -716,12 +737,14 @@ meio de `scroll-margin`, sem produzir salto quando já estão visíveis.
 O shell possui um coordenador único para iniciar uma revisão, observar o protocolo do
 adapter e transformar apenas evidência correlacionada em interface na rota pública.
 
-Cada início recebe o ledger completo da execução. Um `settled:ready` ou `settled:error` só
-é aceito quando `sessionId`, `revision`, `scenarioKey`, `runtime`,
-`environmentFingerprint` e `planFingerprint` coincidem exatamente. Revisões iguais ou
-anteriores da mesma sessão são ignoradas. O primeiro resultado terminal vence, inclusive
-quando o adapter emite um resultado de forma síncrona, reentra com uma revisão mais nova ou
-lança uma exceção depois do settlement.
+Cada início recebe o ledger completo da execução. Para resultados executáveis, um
+`settled:ready` ou `settled:error` só é aceito quando `sessionId`, `revision`,
+`scenarioKey`, `runtime`, `environmentFingerprint` e `planFingerprint` coincidem
+exatamente. Terminais próprios do shell são correlacionados pelo mesmo contexto, sem
+fingerprint de plano porque nenhum plano foi criado. Revisões iguais ou anteriores da
+mesma sessão são ignoradas. O primeiro resultado terminal vence, inclusive quando o
+adapter emite um resultado de forma síncrona, reentra com uma revisão mais nova ou lança
+uma exceção depois do settlement.
 
 O Event Inspector só registra `koba:scenario-event` depois de `ready`. Além do ledger
 exato, `nodeId`, `componentKey` e nome do evento precisam existir no plano verificado. Isso
@@ -749,6 +772,15 @@ As regras de foco são:
 - execução embutida em viewport fixo não registra timer/listener nem move foco no documento
   filho, porque o documento pai é o dono do ACK e do foco.
 
+No viewport fixed, o parent só publica `snapshot-applied` depois de observar o
+`koba:scenario-settled` correlacionado. Execuções ready/error precisam coincidir em sessão,
+revisão de execução, cenário, runtime e fingerprints de ambiente e plano; terminais do
+shell coincidem no contexto, sem fingerprint de plano. O status visual do viewport
+permanece não-live em ready/blocked/error; o status do cenário dentro do frame é o único
+announcer dessas transições. O parent transfere foco ao `h1` interno apenas após o ACK e
+somente se nenhuma interação posterior ocorreu. Um ACK tardio após timeout não anuncia nem
+refoca.
+
 Runtime bloqueada é um terminal do próprio shell: não monta adapter, mostra os diagnósticos
 validados e emite exatamente um `settled:blocked` sem `planFingerprint`. Chave desconhecida
 produz exatamente um diagnóstico `UNKNOWN_SCENARIO` em `route.scenarioKey`, renderiza um
@@ -769,6 +801,7 @@ pnpm exec vitest run --project mfe-angular packages/mfe-angular/src/app/__tests_
 pnpm exec vitest run --project root-config packages/root-config/src/scenarios/__tests__/scenarioShellState.test.ts packages/root-config/src/scenarios/__tests__/scenarioEventInspector.test.ts packages/root-config/src/scenarios/__tests__/scenarioScreen.test.ts packages/root-config/src/scenarios/__tests__/scenarioLayout.test.ts
 pnpm exec vitest run --project root-config packages/root-config/src/scenarios/__tests__/scenarioFocusCoordinator.test.ts packages/root-config/src/scenarios/__tests__/scenarioExecutionCoordinator.test.ts
 pnpm exec vitest run --project root-config packages/root-config/src/scenarios/__tests__/scenarioRoute.test.ts packages/root-config/src/scenarios/__tests__/scenarioRouteController.test.ts packages/root-config/src/scenarios/__tests__/scenarioRuntimeApplications.test.ts packages/root-config/src/environment/__tests__/scenarioEnvironmentContext.test.ts
+pnpm exec vitest run packages/root-config/src/viewport/__tests__/frameProtocol.test.ts packages/root-config/src/viewport/__tests__/scenarioFrameSettlementTracker.test.ts packages/root-config/src/viewport/__tests__/viewportController.test.ts
 pnpm exec vitest run --project mfe-wc packages/mfe-wc/src/__tests__/spaScenarioBoundary.test.ts --project mfe-react packages/mfe-react/src/__tests__/spaScenarioBoundary.test.tsx --project mfe-angular packages/mfe-angular/src/app/__tests__/spaScenarioBoundary.test.ts
 pnpm exec playwright test tests/accessibility/scenarios.a11y.spec.ts --project=chromium --workers=1
 pnpm exec vitest run --project mfe-wc
@@ -777,6 +810,7 @@ pnpm exec vitest run --project mfe-angular
 pnpm exec vitest run --project root-config
 pnpm exec vitest run --project contract
 pnpm test
+pnpm test:a11y
 pnpm build
 ```
 
@@ -791,8 +825,12 @@ nome localizado, identidade de foco, eventos e cleanup com o mesmo plano. Os tes
 semânticos de cada adapter complementam default/named slots e relacionamentos
 `aria-labelledby`/`aria-describedby`. A rota pública já possui gate Playwright/axe para
 catálogo, detalhe, runtime switch, ambiente, URL inválida, chave desconhecida, manifesto
-indisponível e larguras de 320 a 1440 px. O ownership cross-document e o spot-check
-VoiceOver do viewport fixo permanecem no checkpoint seguinte.
+indisponível e larguras de 320 a 1440 px. O gate fixed cobre WC/pt-BR, React/en-US e
+Angular/es, runtime request, ambiente in-place, grid, parent/child URL, reload,
+back/forward, foco pós-ACK, timeout, unknown e axe separado no parent e no iframe. A matriz
+de reflow fixed também mantém canvas e mount na primeira dobra em Mobile, Tablet e Desktop
+com parent de 320 px. A matriz exaustiva 3 × 3 × fluid/fixed, zoom de texto e a validação
+manual com VoiceOver permanecem no próximo checkpoint.
 
 > [!note] Dois significados de profile
 > `ScenarioComponentProfile` descreve regras de integração/acessibilidade de um componente
@@ -973,7 +1011,8 @@ como procedimento de rotina.
 | `ROLLBACK_FAILED` | Interrompa a validação e peça ao Dev para reiniciar o supervisor. |
 | Ambiente não restaura pela URL | Confirme que `env` contém JSON válido e `version: 3`; URLs v1/v2 migram para locale pt-BR, v1 também migra para **Janela atual**, e campos inválidos voltam individualmente ao default. |
 | Locale muda, mas o texto não traduz | Confira o badge: `lang apenas` significa que a origem não declarou prop compatível. Mesmo com `objeto` ou `código`, tradução depende do contrato real do componente; compare WC, React e Angular e registre divergências. |
-| Locale diverge dentro de viewport fixo | Aguarde o status **aplicado** e confira `data-koba-locale` nos hosts. Se o frame não receber confirmação de todas as runtimes, ele retorna para **Janela atual** em vez de produzir evidência parcial. |
+| Locale diverge dentro de viewport fixo | Aguarde o status **aplicado** e confira `data-koba-locale` nos hosts. Em componentes, falha de confirmação restaura **Janela atual**; em cenários, o preset permanece e o parent mostra o timeout sem aceitar evidência parcial. |
+| Cenário fixed não confirma | Confira o status dentro do iframe, a runtime na URL do parent e os quatro servidores. O parent só confirma depois do settlement exato; após timeout, altere o preset para tentar novamente. |
 | Runtime desabilitada | Abra o manifesto e confira o motivo do binding ausente para o componente atual. |
 | `Verificar` desabilitado | Retorne para GOL, claro, locale pt-BR, **Janela atual**, grid desligado e mantenha React + Angular selecionados. |
 | Grid não aparece | Confirme que o componente já montou dentro de um stage e que **Grid** está ligado. |

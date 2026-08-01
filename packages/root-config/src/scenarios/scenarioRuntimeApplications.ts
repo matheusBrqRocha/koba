@@ -39,6 +39,10 @@ export interface ScenarioRuntimeApplicationRegistration {
   ) => ScenarioRuntimeRegistrationProps;
 }
 
+export interface ScenarioRuntimeApplicationOptions {
+  readonly isBlocked?: (location: Location) => boolean;
+}
+
 const locationUrl = (location: Location): URL => new URL(location.href);
 const FAIL_CLOSED_SCENARIO_PROPS = Object.freeze({
   scenarioExecution: undefined
@@ -49,10 +53,14 @@ export const createScenarioRuntimeApplications = (
   getRequest: (
     runtime: KobaRuntime,
     location: Location
-  ) => ScenarioExecutionRequestDetail | undefined
+  ) => ScenarioExecutionRequestDetail | undefined,
+  { isBlocked = () => false }: ScenarioRuntimeApplicationOptions = {}
 ): readonly ScenarioRuntimeApplicationRegistration[] =>
   (['wc', 'react', 'angular'] as const).map((runtime) => {
     const activeWhen = (location: Location): boolean => {
+      if (isBlocked(location)) {
+        return false;
+      }
       const route = parseScenarioRoute(locationUrl(location));
       if (
         route.kind !== 'detail' ||

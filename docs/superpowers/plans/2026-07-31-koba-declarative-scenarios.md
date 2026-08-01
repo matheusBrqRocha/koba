@@ -177,6 +177,12 @@ Status deste checkpoint: implementado nesta entrega na branch
 
 ## 12. Evoluir viewport fixo
 
+**Status: concluída em 2026-08-01.** Implementação, unitários, Playwright/axe, quatro builds
+e revisões independentes aprovados. A validação automatizada cobre WC/pt-BR, React/en-US,
+Angular/es, unknown, URL parent/child, reload, histórico, foco, timeout e grid. O spot-check
+manual com VoiceOver foi mantido explícito no gate seguinte quando indisponível no ambiente
+automatizado.
+
 - reconhecer scenario detail como validation detail path;
 - aguardar `scenario-settled` exato antes do ACK;
 - desativar latch/watchdog inicial do child e deixar o parent dono do foco pós-ACK;
@@ -187,6 +193,10 @@ Status deste checkpoint: implementado nesta entrega na branch
 - adicionar `scenario-runtime-request` fechado e validado;
 - atualizar URL do parent antes do snapshot `focusContent:false`;
 - manter queries parent/child equivalentes e preservar runtime em back/reload/env update;
+- compactar somente o child embutido, mantendo `h1`, runtime, ajuda acessível e canvas na
+  primeira dobra sem repetir navegação, descrição ou metadados já expostos pelo parent;
+- validar o reflow fixed de Mobile, Tablet e Desktop com parent de 320 px e overflow
+  horizontal contido no scroller;
 - validar ready/blocked/error/unknown por settle, timeout e interação posterior sem refoco
   ou timeout falso;
 - executar smokes focados WC/pt-BR, React/en-US e Angular/es no frame, sem antecipar a matriz

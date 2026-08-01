@@ -144,6 +144,43 @@ beforeEach(() => {
   document.body.replaceChildren();
 });
 
+it('publica a execução aceita antes de iniciar adapter ou terminal síncrono', () => {
+  const main = document.createElement('main');
+  const container = document.createElement('div');
+  main.append(container);
+  document.body.append(main);
+  const { catalog, entry, request } = fixture();
+  const screen = renderScenarioDetailScreen(container, {
+    catalog,
+    entry,
+    runtime: 'wc',
+    onRuntimeChange: vi.fn(),
+    onRetry: vi.fn()
+  });
+  const order: string[] = [];
+  const coordinator = createScenarioExecutionCoordinator({
+    screen,
+    eventTarget: new EventTarget(),
+    ownerDocument: document,
+    main,
+    onExecutionBegin: (execution) => {
+      order.push(`begin:${execution.revision}`);
+    }
+  });
+
+  coordinator.begin({
+    operation: 'mount',
+    request,
+    intent: { kind: 'none' },
+    start: () => {
+      order.push('start');
+    }
+  });
+
+  expect(order).toEqual(['begin:1', 'start']);
+  coordinator.dispose();
+});
+
 it('records a declared component event only after the exact execution settles ready', () => {
   const main = document.createElement('main');
   const container = document.createElement('div');

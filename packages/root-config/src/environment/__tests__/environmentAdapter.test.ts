@@ -72,4 +72,19 @@ describe('environmentAdapter', () => {
     expect(lateStage.querySelector('.koba-grid-overlay')?.children).toHaveLength(12);
     dispose();
   });
+
+  it('projeta o grid decorativo no canvas do cenário', () => {
+    const canvas = document.createElement('section');
+    canvas.className = 'koba-scenario-canvas';
+    document.body.append(canvas);
+
+    applyEnvironmentState({ ...defaultEnvironmentState(), grid: true });
+
+    const overlay = canvas.querySelector<HTMLElement>(
+      ':scope > .koba-grid-overlay'
+    )!;
+    expect(overlay.children).toHaveLength(12);
+    expect(overlay.getAttribute('aria-hidden')).toBe('true');
+    expect(overlay.querySelector('button, [tabindex]')).toBeNull();
+  });
 });

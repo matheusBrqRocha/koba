@@ -1,4 +1,4 @@
-import type { CompareState } from '@koba/contract';
+import type { CompareState, KobaRuntime } from '@koba/contract';
 import {
   createViewportFrameMessage,
   getFrameSessionId,
@@ -13,8 +13,16 @@ import {
   shouldAcknowledgeInitialSnapshot
 } from './deferredSnapshotApplicator';
 
-type SnapshotHandler = (snapshot: ViewportSnapshot) => void | Promise<void>;
+export interface EmbeddedViewportSnapshot {
+  readonly revision: number;
+  readonly snapshot: ViewportSnapshot;
+}
+
+type SnapshotHandler = (
+  snapshot: EmbeddedViewportSnapshot
+) => void | Promise<void>;
 interface PendingSnapshotApplication {
+  readonly revision: number;
   readonly snapshot: ViewportSnapshot;
   readonly focusContent: boolean;
 }
@@ -23,7 +31,7 @@ const embedded = isEmbeddedKobaFrame();
 const sessionId = embedded ? getFrameSessionId() : null;
 let revision = -1;
 let initialSnapshotResolve:
-  | ((snapshot: ViewportSnapshot | null) => void)
+  | ((snapshot: EmbeddedViewportSnapshot | null) => void)
   | undefined;
 let initialSnapshotSettled = false;
 let initialTimeout: number | undefined;
@@ -71,7 +79,10 @@ const acknowledgeSnapshot = (
   appliedRevision: number,
   focusContent: boolean
 ): void => {
-  if (focusContent) {
+  if (
+    focusContent &&
+    !window.location.pathname.startsWith('/scenarios/')
+  ) {
     focusEmbeddedContent();
   }
   if (!sessionId) {
@@ -143,7 +154,10 @@ const onParentMessage = (event: MessageEvent): void => {
     if (initialTimeout !== undefined) {
       window.clearTimeout(initialTimeout);
     }
-    initialSnapshotResolve?.(message.payload);
+    initialSnapshotResolve?.({
+      revision,
+      snapshot: message.payload
+    });
     pendingInitialAcknowledgement = {
       revision,
       focusContent: message.payload.focusContent
@@ -155,6 +169,7 @@ const onParentMessage = (event: MessageEvent): void => {
     .receive({
       revision: message.revision,
       value: {
+        revision: message.revision,
         snapshot: message.payload,
         focusContent: message.payload.focusContent
       }
@@ -174,7 +189,7 @@ const removeEmbeddedShell = (): void => {
     .forEach((element) => element.remove());
 };
 
-export const initializeEmbeddedFrame = (): Promise<ViewportSnapshot | null> => {
+export const initializeEmbeddedFrame = (): Promise<EmbeddedViewportSnapshot | null> => {
   if (!embedded || !sessionId) {
     return Promise.resolve(null);
   }
@@ -202,7 +217,9 @@ export const setEmbeddedSnapshotHandler = (
   handler: SnapshotHandler
 ): void => {
   void snapshotApplicator
-    .setHandler(({ snapshot }) => handler(snapshot))
+    .setHandler(({ revision: appliedRevision, snapshot }) =>
+      handler({ revision: appliedRevision, snapshot })
+    )
     .catch(() => {
       // Sem ACK: o pai aplica o timeout e restaura a janela atual.
     });
@@ -229,6 +246,24 @@ export const postEmbeddedCompareState = (state: CompareState): boolean => {
       revision,
       'compare-state',
       state
+    )
+  );
+  return true;
+};
+
+export const postEmbeddedScenarioRuntimeRequest = (
+  scenarioKey: string,
+  runtime: KobaRuntime
+): boolean => {
+  if (!embedded || !sessionId || revision < 0) {
+    return false;
+  }
+  postToParent(
+    createViewportFrameMessage(
+      sessionId,
+      revision,
+      'scenario-runtime-request',
+      { scenarioKey, runtime }
     )
   );
   return true;

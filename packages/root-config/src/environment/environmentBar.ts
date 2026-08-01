@@ -63,7 +63,9 @@ const summaryText = (
 const scenarioAnnouncementText = (state: EnvironmentState): string =>
   `${BRAND_LABELS[state.brand]} · ${state.locale} · ${
     state.theme === 'dark' ? 'Escuro' : 'Claro'
-  } · Janela atual · Grid ${state.grid ? 'ligado' : 'desligado'}`;
+  } · ${KOBA_VIEWPORT_PRESETS[state.viewport].label} · Grid ${
+    state.grid ? 'ligado' : 'desligado'
+  }`;
 
 const createMarkup = (): HTMLElement => {
   const root = document.createElement('section');
@@ -128,15 +130,12 @@ const createForm = (): HTMLFormElement => {
     </label>
     <div class="koba-environment-field">
       <label id="koba-environment-viewport-label" class="koba-environment-field__label" for="koba-environment-viewport">Viewport</label>
-      <select id="koba-environment-viewport" name="viewport" class="koba-environment-field__select" aria-describedby="koba-environment-viewport-note">
+      <select id="koba-environment-viewport" name="viewport" class="koba-environment-field__select">
         <option value="fluid">Janela atual</option>
         <option value="mobile">Mobile · 390 × 844</option>
         <option value="tablet">Tablet · 768 × 1024</option>
         <option value="desktop">Desktop · 1440 × 900</option>
       </select>
-      <small id="koba-environment-viewport-note" class="koba-environment-field__note" data-environment-viewport-note hidden>
-        Em cenários, a validação usa a janela atual. Viewports fixos entram na próxima etapa.
-      </small>
     </div>
     <label class="koba-environment-switch">
       <input type="checkbox" name="theme" value="dark">
@@ -217,8 +216,7 @@ export const mountEnvironmentBar = ({
     (form.elements.namedItem('locale') as HTMLSelectElement).value =
       state.locale;
     const viewport = form.elements.namedItem('viewport') as HTMLSelectElement;
-    viewport.value = scenarioMode ? 'fluid' : state.viewport;
-    viewport.disabled = scenarioMode;
+    viewport.value = state.viewport;
     (form.elements.namedItem('theme') as HTMLInputElement).checked = state.theme === 'dark';
     (form.elements.namedItem('grid') as HTMLInputElement).checked = state.grid;
     form.querySelectorAll<HTMLInputElement>('input[name="runtime"]').forEach((input) => {
@@ -243,19 +241,17 @@ export const mountEnvironmentBar = ({
     }
     if (localeBadge) {
       localeBadge.textContent =
-        !availability.locale.componentSelected
+        availability.locale.badge ??
+        (!availability.locale.componentSelected
           ? 'sem componente'
           : availability.locale.binding === 'date-fns-object'
           ? 'objeto'
           : availability.locale.binding === 'string-code'
             ? 'código'
-            : 'lang apenas';
+            : 'lang apenas');
     }
     const runtimeGroup = form.querySelector<HTMLElement>(
       '[data-environment-runtimes]'
-    );
-    const viewportNote = form.querySelector<HTMLElement>(
-      '[data-environment-viewport-note]'
     );
     if (runtimeGroup) {
       runtimeGroup.hidden = scenarioMode;
@@ -266,16 +262,10 @@ export const mountEnvironmentBar = ({
         runtimeGroup.removeAttribute('aria-hidden');
       }
     }
-    if (viewportNote) {
-      viewportNote.hidden = !scenarioMode;
-    }
-    const summaryState = scenarioMode
-      ? { ...state, viewport: 'fluid' as const }
-      : state;
     summary.textContent = scenarioMode
-      ? summaryText(summaryState, undefined, { compact: true })
+      ? summaryText(state, undefined, { compact: true })
           .replace(/ · \d+ runtimes?$/, '')
-      : summaryText(summaryState, availability, { compact: true });
+      : summaryText(state, availability, { compact: true });
   };
 
   const moveForm = (): void => {
@@ -349,7 +339,7 @@ export const mountEnvironmentBar = ({
       brand,
       theme,
       locale,
-      viewport: scenarioMode ? previous.viewport : viewport,
+      viewport,
       grid,
       runtimes
     };
@@ -423,11 +413,9 @@ export const mountEnvironmentBar = ({
       const runtimeGroup = form.querySelector<HTMLElement>(
         '[data-environment-runtimes]'
       );
-      const viewport = form.elements.namedItem('viewport') as HTMLSelectElement;
       if (
         active &&
-        (runtimeGroup?.contains(document.activeElement) ||
-          document.activeElement === viewport)
+        runtimeGroup?.contains(document.activeElement)
       ) {
         (form.elements.namedItem('locale') as HTMLSelectElement).focus();
       }

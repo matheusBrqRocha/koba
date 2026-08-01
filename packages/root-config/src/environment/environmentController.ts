@@ -39,12 +39,27 @@ export type ScenarioEnvironmentContext =
       readonly componentKeys: readonly string[];
     }
   | {
+      readonly kind: 'framed';
+      readonly runtime: KobaRuntime;
+      readonly componentKeys: readonly string[];
+      readonly blocked: boolean;
+      readonly prepareCommit: (
+        environment: EnvironmentState,
+        announcement: string
+      ) => void;
+    }
+  | {
       readonly kind: 'executable';
       readonly runtime: KobaRuntime;
       readonly componentKeys: readonly string[];
-      readonly requestCommit: (
+      readonly executionViewport: 'fluid' | 'current';
+      readonly prepareFramedCommit?: (
         environment: EnvironmentState,
         announcement: string
+      ) => void;
+      readonly requestCommit: (
+        environment: EnvironmentState,
+        announcement?: string
       ) => void;
     };
 
@@ -55,17 +70,23 @@ const resolveAvailability = (): EnvironmentAvailability => {
   return scenarioContext
     ? scenarioEnvironmentAvailability(
         currentCatalog,
-        scenarioContext.componentKeys
+        scenarioContext.componentKeys,
+        {
+          blocked:
+            scenarioContext.kind === 'terminal' ||
+            (scenarioContext.kind === 'framed' && scenarioContext.blocked)
+        }
       )
     : layoutAvailability;
 };
 
 const scenarioExecutionEnvironment = (
   state: EnvironmentState,
-  runtime: KobaRuntime
+  runtime: KobaRuntime,
+  viewport: 'fluid' | 'current'
 ): EnvironmentState => ({
   ...state,
-  viewport: 'fluid',
+  viewport: viewport === 'fluid' ? 'fluid' : state.viewport,
   runtimes: [runtime]
 });
 
@@ -84,16 +105,48 @@ const applyCurrentState = ({
   readonly announce?: string;
   readonly writeUrl: boolean;
 }): void => {
+  const contextAtStart = scenarioContext;
+  let deferredToFrame = false;
+  if (
+    announce &&
+    (contextAtStart?.kind === 'framed' ||
+      contextAtStart?.kind === 'executable') &&
+    currentState.viewport !== 'fluid'
+  ) {
+    if (contextAtStart.kind === 'framed') {
+      contextAtStart.prepareCommit(currentState, announce);
+      deferredToFrame = true;
+    } else {
+      if (contextAtStart.prepareFramedCommit) {
+        contextAtStart.prepareFramedCommit(currentState, announce);
+        deferredToFrame = true;
+      }
+    }
+  }
   applyEnvironmentState(currentState);
   availability = resolveAvailability();
   mountedBar?.refresh();
   if (announce) {
-    if (scenarioContext?.kind === 'executable') {
-      scenarioContext.requestCommit(
-        scenarioExecutionEnvironment(currentState, scenarioContext.runtime),
+    if (
+      contextAtStart?.kind === 'executable' &&
+      !(
+        contextAtStart.executionViewport === 'fluid' &&
+        currentState.viewport !== 'fluid'
+      )
+    ) {
+      contextAtStart.requestCommit(
+        scenarioExecutionEnvironment(
+          currentState,
+          contextAtStart.runtime,
+          contextAtStart.executionViewport
+        ),
         announce
       );
-    } else {
+    } else if (
+      !deferredToFrame &&
+      (contextAtStart?.kind !== 'framed' ||
+        currentState.viewport === 'fluid')
+    ) {
       mountedBar?.announce(announce);
     }
   }
@@ -125,6 +178,20 @@ export const applyEnvironmentStateFromParent = (
 ): void => {
   currentState = normalizeEnvironmentState(nextState, defaultEnvironmentState());
   applyCurrentState({ writeUrl: false });
+};
+
+export const commitScenarioEnvironmentFromParent = (): void => {
+  if (scenarioContext?.kind !== 'executable') {
+    return;
+  }
+  scenarioContext.requestCommit(
+    scenarioExecutionEnvironment(
+      currentState,
+      scenarioContext.runtime,
+      scenarioContext.executionViewport
+    ),
+    undefined
+  );
 };
 
 export const initializeEnvironmentState = (

@@ -18,6 +18,7 @@ export interface LocaleAvailability {
   readonly binding: EnvironmentLocaleBinding;
   readonly componentSelected: boolean;
   readonly message: string;
+  readonly badge?: 'misto' | 'bloqueado';
 }
 
 export type EnvironmentAvailability = Readonly<
@@ -82,7 +83,8 @@ export const runtimeAvailability = (
 
 export const scenarioEnvironmentAvailability = (
   catalog: readonly CatalogComponent[],
-  componentKeys: readonly string[]
+  componentKeys: readonly string[],
+  { blocked = false }: { readonly blocked?: boolean } = {}
 ): EnvironmentAvailability => {
   const selected = componentKeys
     .map((key) => catalog.find((component) => component.key === key))
@@ -112,8 +114,12 @@ export const scenarioEnvironmentAvailability = (
       ? 'string-code'
       : 'unsupported';
   const message =
-    selected.length === 0
+    blocked
+      ? 'A execução do cenário está bloqueada; consulte os diagnósticos do canvas para validar o suporte de locale.'
+      : selected.length === 0
       ? 'O cenário não referencia componentes do manifesto atual.'
+      : bindings.size > 1
+        ? 'O cenário combina bindings de locale; o Koba aplica a projeção declarada individualmente em cada node.'
       : binding === 'date-fns-object'
         ? 'O cenário inclui componente com locale por objeto date-fns; o Koba aplica a projeção declarada em cada node.'
         : binding === 'string-code'
@@ -124,7 +130,12 @@ export const scenarioEnvironmentAvailability = (
     locale: {
       binding,
       componentSelected: selected.length > 0,
-      message
+      message,
+      ...(blocked
+        ? { badge: 'bloqueado' as const }
+        : bindings.size > 1
+          ? { badge: 'misto' as const }
+          : {})
     }
   };
 };

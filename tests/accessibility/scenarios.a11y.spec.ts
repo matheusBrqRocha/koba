@@ -5,6 +5,31 @@ const SCENARIO_KEY = 'card-action-smoke';
 const scenarioHref = (runtime = 'wc'): string =>
   `/scenarios/${SCENARIO_KEY}?runtime=${runtime}`;
 
+const fixedScenarioHref = (
+  runtime: 'wc' | 'react' | 'angular' = 'wc',
+  locale: 'pt-BR' | 'en-US' | 'es' = 'pt-BR',
+  scenarioKey = SCENARIO_KEY,
+  viewport: 'mobile' | 'tablet' | 'desktop' = 'mobile'
+): string => {
+  const target = new URL(
+    `/scenarios/${scenarioKey}?runtime=${runtime}`,
+    'http://localhost'
+  );
+  target.searchParams.set(
+    'env',
+    JSON.stringify({
+      version: 3,
+      brand: 'gol',
+      theme: 'light',
+      locale,
+      viewport,
+      grid: false,
+      runtimes: ['wc', 'react', 'angular']
+    })
+  );
+  return `${target.pathname}${target.search}`;
+};
+
 const formatViolations = (
   violations: Awaited<ReturnType<AxeBuilder['analyze']>>['violations']
 ): string =>
@@ -188,7 +213,7 @@ test.describe('cenários públicos de integração', () => {
         brand: 'gol',
         theme: 'light',
         locale: 'pt-BR',
-        viewport: 'mobile',
+        viewport: 'fluid',
         grid: false,
         runtimes: ['wc', 'react', 'angular']
       })
@@ -209,11 +234,11 @@ test.describe('cenários públicos de integração', () => {
     await expect(environment.locator('[data-environment-runtimes]')).toBeHidden();
     await expect(
       environment.getByRole('combobox', { name: 'Viewport' })
-    ).toBeDisabled();
+    ).toBeEnabled();
     await expect(
       environment.getByRole('combobox', { name: 'Viewport' })
     ).toHaveValue('fluid');
-    await expect(environment).toContainText(
+    await expect(environment).not.toContainText(
       'Viewports fixos entram na próxima etapa.'
     );
 
@@ -239,13 +264,302 @@ test.describe('cenários públicos de integração', () => {
     expect(destination.pathname).toBe('/inventory');
     expect(destination.searchParams.get('runtime')).toBeNull();
     expect(destination.searchParams.get('env')).toContain('"brand":"smiles"');
-    expect(destination.searchParams.get('env')).toContain('"viewport":"mobile"');
+    expect(destination.searchParams.get('env')).toContain('"viewport":"fluid"');
     await expect(
       environment.getByRole('combobox', { name: 'Viewport' })
     ).toBeEnabled();
     await expect(
       environment.getByRole('combobox', { name: 'Viewport' })
-    ).toHaveValue('mobile');
+    ).toHaveValue('fluid');
+  });
+
+  test('valida WC, React e Angular no viewport fixo com URL, ambiente, foco e axe correlacionados', async ({
+    page
+  }) => {
+    await page.goto(fixedScenarioHref());
+    const viewportStatus = page.locator('[data-viewport-status]');
+    const iframe = page.locator('#koba-viewport-frame');
+    const frame = page.frameLocator('#koba-viewport-frame');
+    const scenarioStatus = frame.locator('#koba-scenario-status');
+
+    await expect(viewportStatus).toContainText('Mobile · 390 × 844 aplicado');
+    await expect(viewportStatus).not.toHaveAttribute('role');
+    await expect(viewportStatus).not.toHaveAttribute('aria-live');
+    await expect(iframe).toHaveAttribute(
+      'title',
+      /Ação em card.*Web Component.*Mobile/
+    );
+    await expect(scenarioStatus).toHaveText(
+      'Cenário pronto em Web Component.'
+    );
+    await expect
+      .poll(() =>
+        frame.locator('body').evaluate(() => ({
+          tag: document.activeElement?.tagName,
+          text: document.activeElement?.textContent?.trim()
+        }))
+      )
+      .toMatchObject({
+        tag: 'H1',
+        text: expect.stringContaining('Ação em card')
+      });
+    expect(await mountedScenarioApps(page)).toEqual([]);
+    await expect(
+      page.locator('[id^="single-spa-application:@koba/scenario-"]')
+    ).toHaveCount(0);
+    await expect(
+      frame.locator('[id="single-spa-application:@koba/scenario-wc"]')
+    ).toHaveCount(1);
+    await iframe.evaluate((element) => {
+      element.setAttribute('data-scenario-frame', 'preserved');
+    });
+
+    const runtime = frame.getByRole('combobox', {
+      name: 'Runtime em execução'
+    });
+    await runtime.focus();
+    await runtime.selectOption('react');
+    await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}.*runtime=react`));
+    await expect(scenarioStatus).toHaveText('Cenário pronto em React.');
+    await expect(runtime).toHaveValue('react');
+    await expect(runtime).toBeFocused();
+    await expect(iframe).toHaveAttribute('data-scenario-frame', 'preserved');
+    await expect(
+      frame.locator('[id="single-spa-application:@koba/scenario-react"]')
+    ).toHaveCount(1);
+    await frame
+      .locator('[id="single-spa-application:@koba/scenario-react"]')
+      .evaluate((element) => {
+        element.setAttribute('data-preserved-host', 'true');
+      });
+
+    const environment = page.getByRole('region', {
+      name: 'Ambiente de validação'
+    });
+    await environment
+      .getByRole('combobox', { name: 'Locale do componente' })
+      .selectOption('en-US');
+    await expect(environment.getByRole('status')).toContainText('en-US');
+    await environment
+      .getByRole('combobox', { name: 'Marca' })
+      .selectOption('smiles');
+    await expect(environment.getByRole('status')).toContainText('Smiles');
+    await environment.getByRole('checkbox', { name: 'Grid' }).check();
+    await expect(scenarioStatus).toHaveText('Cenário pronto em React.');
+    await expect(frame.locator('[data-preserved-host="true"]')).toHaveCount(1);
+    await expect(frame.locator('html')).toHaveAttribute(
+      'data-koba-locale',
+      'en-US'
+    );
+    await expect(frame.locator('body')).toHaveAttribute(
+      'data-tgr-brand',
+      'smiles'
+    );
+    await expect(
+      frame.locator('.koba-scenario-canvas > .koba-grid-overlay')
+    ).toBeVisible();
+    await expect(
+      frame.locator('.koba-scenario-canvas > .koba-grid-overlay > span')
+    ).toHaveCount(12);
+
+    await runtime.focus();
+    await runtime.selectOption('angular');
+    await expect(page).toHaveURL(
+      new RegExp(`${SCENARIO_KEY}.*runtime=angular`)
+    );
+    await expect(scenarioStatus).toHaveText('Cenário pronto em Angular.');
+    await expect(runtime).toBeFocused();
+    await environment
+      .getByRole('combobox', { name: 'Locale do componente' })
+      .selectOption('es');
+    await expect(frame.locator('html')).toHaveAttribute('data-koba-locale', 'es');
+    await expect(runtime).toHaveValue('angular');
+    expect(await mountedScenarioApps(page)).toEqual([]);
+    await expect(
+      frame.locator('[id^="single-spa-application:@koba/scenario-"]')
+    ).toHaveCount(1);
+
+    const urlParity = await page.evaluate(() => {
+      const parent = new URL(window.location.href);
+      const child = new URL(
+        document.querySelector<HTMLIFrameElement>('#koba-viewport-frame')!
+          .contentWindow!.location.href
+      );
+      return {
+        parent: [parent.pathname, parent.searchParams.get('runtime')],
+        child: [child.pathname, child.searchParams.get('runtime')],
+        childViewport: (
+          JSON.parse(child.searchParams.get('env')!) as {
+            viewport: string;
+          }
+        ).viewport
+      };
+    });
+    expect(urlParity).toEqual({
+      parent: [`/scenarios/${SCENARIO_KEY}`, 'angular'],
+      child: [`/scenarios/${SCENARIO_KEY}`, 'angular'],
+      childViewport: 'mobile'
+    });
+
+    const parentAxe = await new AxeBuilder({ page })
+      .exclude('#koba-viewport-frame')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      parentAxe.violations,
+      formatViolations(parentAxe.violations)
+    ).toEqual([]);
+    const frameAxe = await new AxeBuilder({ page })
+      .include('#koba-viewport-frame')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      frameAxe.violations,
+      formatViolations(frameAxe.violations)
+    ).toEqual([]);
+  });
+
+  test('mantém o canvas do cenário na primeira dobra em todos os presets fixos e parent estreito', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    const presets = [
+      { name: 'mobile', width: 390, height: 844 },
+      { name: 'tablet', width: 768, height: 1024 },
+      { name: 'desktop', width: 1440, height: 900 }
+    ] as const;
+
+    for (const preset of presets) {
+      await page.goto(
+        fixedScenarioHref('wc', 'pt-BR', SCENARIO_KEY, preset.name)
+      );
+      const frame = page.frameLocator('#koba-viewport-frame');
+      await expect(frame.locator('#koba-scenario-status')).toHaveText(
+        'Cenário pronto em Web Component.'
+      );
+
+      const frameMetrics = await frame.locator('body').evaluate(() => {
+        const mount = document.querySelector('[data-koba-scenario-mount]');
+        const canvas = document.querySelector('.koba-scenario-canvas');
+        if (!(mount instanceof HTMLElement) || !(canvas instanceof HTMLElement)) {
+          throw new Error('Canvas do cenário não encontrado.');
+        }
+        return {
+          width: window.innerWidth,
+          height: window.innerHeight,
+          mountTop: mount.getBoundingClientRect().top,
+          canvasTop: canvas.getBoundingClientRect().top
+        };
+      });
+      expect(frameMetrics.width).toBe(preset.width);
+      expect(frameMetrics.height).toBe(preset.height);
+      expect(frameMetrics.canvasTop).toBeLessThan(frameMetrics.height * 0.35);
+      expect(frameMetrics.mountTop).toBeLessThan(frameMetrics.height * 0.5);
+
+      const parentMetrics = await page.evaluate(() => {
+        const scroller = document.querySelector('.koba-viewport__scroller');
+        if (!(scroller instanceof HTMLElement)) {
+          throw new Error('Scroller do viewport não encontrado.');
+        }
+        return {
+          documentWidth: document.documentElement.scrollWidth,
+          viewportWidth: document.documentElement.clientWidth,
+          scrollerWidth: scroller.scrollWidth,
+          scrollerClientWidth: scroller.clientWidth
+        };
+      });
+      expect(parentMetrics.documentWidth).toBe(parentMetrics.viewportWidth);
+      expect(parentMetrics.scrollerWidth).toBeGreaterThanOrEqual(
+        parentMetrics.scrollerClientWidth
+      );
+    }
+  });
+
+  test('confirma unknown no viewport fixo sem timeout nem runtime local', async ({
+    page
+  }) => {
+    await page.goto(fixedScenarioHref('wc', 'pt-BR', 'inexistente'));
+    const frame = page.frameLocator('#koba-viewport-frame');
+    const title = frame.getByRole('heading', {
+      level: 1,
+      name: 'Cenário não encontrado'
+    });
+
+    await expect(title).toBeVisible();
+    await expect(frame.locator('#koba-scenario-status')).toHaveText(
+      'Execução bloqueada. Confira o link do cenário ou volte ao catálogo.'
+    );
+    await expect(page.locator('[data-viewport-status]')).toContainText(
+      'Mobile · 390 × 844 aplicado'
+    );
+    await expect
+      .poll(() =>
+        frame
+          .locator('body')
+          .evaluate(() => document.activeElement?.textContent)
+      )
+      .toContain('Cenário não encontrado');
+    expect(await mountedScenarioApps(page)).toEqual([]);
+    await expect(
+      frame.locator('[id^="single-spa-application:@koba/scenario-"]')
+    ).toHaveCount(0);
+  });
+
+  test('preserva runtime, locale e foco estável no reload e histórico do parent fixed', async ({
+    page
+  }) => {
+    await page.goto(fixedScenarioHref());
+    let frame = page.frameLocator('#koba-viewport-frame');
+    await expect(frame.locator('#koba-scenario-status')).toHaveText(
+      'Cenário pronto em Web Component.'
+    );
+    let runtime = frame.getByRole('combobox', {
+      name: 'Runtime em execução'
+    });
+    await runtime.focus();
+    await runtime.selectOption('react');
+    await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}.*runtime=react`));
+    await expect(frame.locator('#koba-scenario-status')).toHaveText(
+      'Cenário pronto em React.'
+    );
+    await expect(runtime).toBeFocused();
+
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}.*runtime=wc`));
+    await expect(frame.locator('#koba-scenario-status')).toHaveText(
+      'Cenário pronto em Web Component.'
+    );
+    await expect(runtime).toHaveValue('wc');
+    await expect(runtime).toBeFocused();
+
+    await page.goForward();
+    await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}.*runtime=react`));
+    await expect(frame.locator('#koba-scenario-status')).toHaveText(
+      'Cenário pronto em React.'
+    );
+    await expect(runtime).toHaveValue('react');
+    await expect(runtime).toBeFocused();
+    await page
+      .getByRole('region', { name: 'Ambiente de validação' })
+      .getByRole('combobox', { name: 'Locale do componente' })
+      .selectOption('en-US');
+    await expect(frame.locator('html')).toHaveAttribute(
+      'data-koba-locale',
+      'en-US'
+    );
+
+    await page.reload();
+    frame = page.frameLocator('#koba-viewport-frame');
+    runtime = frame.getByRole('combobox', { name: 'Runtime em execução' });
+    await expect(frame.locator('#koba-scenario-status')).toHaveText(
+      'Cenário pronto em React.'
+    );
+    await expect(runtime).toHaveValue('react');
+    await expect(frame.locator('html')).toHaveAttribute(
+      'data-koba-locale',
+      'en-US'
+    );
+    expect(await mountedScenarioApps(page)).toEqual([]);
   });
 
   test('restaura a runtime por back/forward sem perder exclusividade', async ({

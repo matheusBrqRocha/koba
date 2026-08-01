@@ -9,7 +9,8 @@ const GRID_STAGE_SELECTOR = [
   '.koba-react-playground__stage',
   '.koba-react-compare__stage',
   '.koba-angular-playground__stage',
-  '.koba-angular-compare__stage'
+  '.koba-angular-compare__stage',
+  '.koba-scenario-canvas'
 ].join(',');
 
 const ensureGridOverlay = (stage: Element): void => {

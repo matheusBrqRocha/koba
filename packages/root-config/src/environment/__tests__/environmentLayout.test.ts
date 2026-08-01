@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CatalogComponent, EnvironmentState } from '@koba/contract';
 import {
   runtimeAvailability,
+  scenarioEnvironmentAvailability,
   syncEnvironmentLayout
 } from '../environmentLayout';
 
@@ -99,6 +100,53 @@ describe('environmentLayout', () => {
       binding: 'date-fns-object',
       componentSelected: true,
       message: expect.stringContaining('objeto date-fns')
+    });
+  });
+
+  it('expõe bindings mistos e terminal bloqueado sem alegar ausência de componente', () => {
+    const dateComponent: CatalogComponent = {
+      ...COMPONENT,
+      key: 'date',
+      props: [
+        {
+          name: 'locale',
+          kind: 'json',
+          default: null,
+          type: 'Locale',
+          resolvedType: 'import("date-fns").Locale'
+        }
+      ]
+    };
+    const stringComponent: CatalogComponent = {
+      ...COMPONENT,
+      key: 'text',
+      props: [
+        {
+          name: 'locale',
+          kind: 'text',
+          default: 'pt-BR',
+          type: 'string',
+          resolvedType: 'string'
+        }
+      ]
+    };
+
+    expect(
+      scenarioEnvironmentAvailability(
+        [dateComponent, stringComponent],
+        ['date', 'text']
+      ).locale
+    ).toMatchObject({
+      badge: 'misto',
+      componentSelected: true,
+      message: expect.stringContaining('combina bindings')
+    });
+    expect(
+      scenarioEnvironmentAvailability([], [], { blocked: true }).locale
+    ).toMatchObject({
+      badge: 'bloqueado',
+      componentSelected: false,
+      message: expect.stringContaining('bloqueada')
     });
   });
 

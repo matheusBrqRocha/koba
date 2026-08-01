@@ -36,6 +36,13 @@ prop declarada no metadata, sem traduzir o shell nem serializar objetos `date-fn
 presets validam integração e breakpoints; não emulam dispositivo, nem replicam Controls,
 stories ou documentação de API. Esses conteúdos continuam no Storybook.
 
+O catálogo **Cenários** (`/scenarios`) executa composições declarativas mantidas pelo Koba
+em exatamente uma integração por vez. No detalhe, Dev e QA podem alternar WC, React e
+Angular, locale, marca, tema, grid e viewport real. Em presets fixos, a execução ocorre no
+iframe same-origin e o shell só confirma o snapshot depois do settlement exato do cenário;
+URL, reload e histórico continuam pertencendo ao parent. Cenários validam integração e
+jornadas reproduzíveis — não substituem stories, Controls ou documentação do Storybook.
+
 ## Como usar
 
 O fluxo completo para Dev e QA, incluindo ambiente global, profiles, tarballs, troca
@@ -86,6 +93,7 @@ Vitest multi-projeto na raiz, com cinco projetos:
 | `contracts`   | Layout Single-SPA, import maps, isolamento por runtime, manifesto normalizado, catálogo e contratos compartilhados             |
 
 Os testes de contrato garantem que cada micro-frontend consome somente sua integração prevista e
-que o shell aponta cada rota para a application correta. A suíte Playwright/axe cobre o inventário,
-a runtime Web Component e navegação assistiva; os presets reais de viewport também executam em
-Chromium, Firefox e WebKit.
+que o shell aponta cada rota para a application correta. A suíte Playwright/axe cobre o
+inventário, a runtime Web Component, cenários fluidos e fixed, navegação assistiva e axe no
+parent e no iframe; os presets reais de viewport também executam em Chromium, Firefox e
+WebKit.

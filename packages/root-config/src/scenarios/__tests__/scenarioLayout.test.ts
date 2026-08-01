@@ -37,6 +37,15 @@ it('ships the inactive scenario layout contract in one isolated stylesheet', () 
   expect(css).toMatch(/scroll-margin-block-start:\s*calc\(var\(--koba-header-height\) \+ 16px\)/);
   expect(css).toContain('@media (forced-colors: active)');
   expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+  expect(css).toMatch(
+    /html\[data-koba-embedded='true'\][\s\S]*?\.koba-scenario-detail__header[\s\S]*?margin-bottom:\s*12px/
+  );
+  expect(css).toMatch(
+    /html\[data-koba-embedded='true'\][\s\S]*?\.koba-scenario-metadata[\s\S]*?display:\s*none/
+  );
+  expect(css).toMatch(
+    /html\[data-koba-embedded='true'\][\s\S]*?\.koba-scenario-runtime-field__help[\s\S]*?clip:\s*rect\(0,\s*0,\s*0,\s*0\)/
+  );
   expect(css).not.toMatch(/\.koba-scenario-mount\s+[>+~ ]/);
   expect(css).not.toMatch(/position:\s*sticky/);
 });

@@ -277,7 +277,7 @@ describe('environmentBar', () => {
     mounted.dispose();
   });
 
-  it('remove runtimes e viewport fixo da interação durante um cenário e restaura ao sair', () => {
+  it('remove runtimes, mas mantém o viewport global editável durante um cenário', () => {
     state = {
       ...defaultEnvironmentState(),
       viewport: 'mobile',
@@ -307,14 +307,11 @@ describe('environmentBar', () => {
     ).toBe('true');
     expect(runtimes.hidden).toBe(true);
     expect(runtimes.inert).toBe(true);
-    expect(viewport.disabled).toBe(true);
-    expect(viewport.value).toBe('fluid');
-    expect(root.querySelector('[data-environment-viewport-note]')).not.toHaveProperty(
-      'hidden',
-      true
-    );
+    expect(viewport.disabled).toBe(false);
+    expect(viewport.value).toBe('mobile');
+    expect(root.querySelector('[data-environment-viewport-note]')).toBeNull();
     expect(root.querySelector('[data-environment-summary]')?.textContent).toContain(
-      'Janela atual'
+      'Mobile'
     );
     expect(root.querySelector('[data-environment-summary]')?.textContent).not.toContain(
       '1 runtime'
@@ -324,7 +321,7 @@ describe('environmentBar', () => {
     });
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ brand: 'smiles', viewport: 'mobile' }),
-      'Ambiente do cenário atualizado: Smiles · pt-BR · Claro · Janela atual · Grid desligado.'
+      'Ambiente do cenário atualizado: Smiles · pt-BR · Claro · Mobile · Grid desligado.'
     );
     expect(state.viewport).toBe('mobile');
 
@@ -345,7 +342,7 @@ describe('environmentBar', () => {
     mounted.dispose();
   });
 
-  it.each(['Web Component', 'Viewport'])(
+  it.each(['Web Component'])(
     'move o foco de %s antes de ocultar ou desabilitar o controle no modo cenário',
     (label) => {
       const mounted = mountEnvironmentBar({
@@ -365,4 +362,21 @@ describe('environmentBar', () => {
       mounted.dispose();
     }
   );
+
+  it('preserva o foco do viewport ao entrar no modo cenário', () => {
+    const mounted = mountEnvironmentBar({
+      getState: () => state,
+      getAvailability: () => runtimeAvailability(),
+      onChange: () => {}
+    });
+    const root = document.getElementById('koba-environment')!;
+    const viewport = getByLabelText<HTMLSelectElement>(root, 'Viewport');
+    viewport.focus();
+
+    mounted.setScenarioMode(true);
+
+    expect(document.activeElement).toBe(viewport);
+    expect(viewport.disabled).toBe(false);
+    mounted.dispose();
+  });
 });

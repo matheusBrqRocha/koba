@@ -10,6 +10,7 @@ import {
   type ScenarioExecutionContext,
   type ScenarioPlanNode,
   type ScenarioExecutionLedger,
+  type ScenarioExecutionRequestDetail,
   type VerifiedScenarioExecutionRequestDetail
 } from '@koba/contract';
 import {
@@ -43,7 +44,7 @@ export type ScenarioExecutionBeginInput =
     })
   | (ScenarioExecutionBeginBase & {
       readonly operation: 'environment';
-      readonly announcement: string;
+      readonly announcement?: string;
     })
   | (ScenarioExecutionBeginBase & {
       readonly operation: 'runtime-switch' | 'popstate';
@@ -126,7 +127,8 @@ export const createScenarioExecutionCoordinator = ({
   main,
   embedded = false,
   announceEnvironmentFailure,
-  announceEnvironmentSuccess
+  announceEnvironmentSuccess,
+  onExecutionBegin
 }: {
   readonly screen?: MountedScenarioDetail;
   readonly eventTarget: EventTarget;
@@ -140,6 +142,9 @@ export const createScenarioExecutionCoordinator = ({
   readonly announceEnvironmentSuccess: (
     message: string,
     execution: ScenarioExecutionLedger
+  ) => void;
+  readonly onExecutionBegin?: (
+    execution: ScenarioExecutionRequestDetail | ScenarioExecutionContext
   ) => void;
 }): ScenarioExecutionCoordinator => {
   const focus: ScenarioFocusCoordinator = createScenarioFocusCoordinator({
@@ -272,6 +277,7 @@ export const createScenarioExecutionCoordinator = ({
       };
       active = pending;
       latestExecution = ledger;
+      onExecutionBegin?.(verification.request);
       if (
         input.operation === 'runtime-switch' ||
         input.operation === 'popstate'
@@ -389,6 +395,7 @@ export const createScenarioExecutionCoordinator = ({
       };
       active = pending;
       latestExecution = execution;
+      onExecutionBegin?.(execution);
       if (
         input.operation === 'blocked-switch' ||
         input.operation === 'blocked-popstate'

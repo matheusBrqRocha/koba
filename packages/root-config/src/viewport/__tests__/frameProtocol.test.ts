@@ -15,7 +15,12 @@ describe('frameProtocol', () => {
   it('reconhece somente detalhes executáveis', () => {
     expect(isValidationDetailPath('/compare/button')).toBe(true);
     expect(isValidationDetailPath('/wc/select')).toBe(true);
+    expect(isValidationDetailPath('/scenarios/card-action-smoke')).toBe(true);
     expect(isValidationDetailPath('/compare')).toBe(false);
+    expect(isValidationDetailPath('/scenarios')).toBe(false);
+    expect(isValidationDetailPath('/scenarios/card-action-smoke/extra')).toBe(
+      false
+    );
     expect(isValidationDetailPath('/inventory/button')).toBe(false);
     expect(isValidationDetailPath('/compare/button/extra')).toBe(false);
   });
@@ -52,6 +57,15 @@ describe('frameProtocol', () => {
     expect(() =>
       buildEmbeddedFrameUrl('/compare', 'session-a', 'http://localhost')
     ).toThrow();
+    expect(
+      buildEmbeddedFrameUrl(
+        '/scenarios/card-action-smoke?runtime=react',
+        'session-a',
+        'http://localhost'
+      )
+    ).toBe(
+      '/scenarios/card-action-smoke?runtime=react&kobaFrame=1&kobaSession=session-a'
+    );
   });
 
   it('promove apenas rotas same-origin e remove parâmetros técnicos', () => {
@@ -73,6 +87,12 @@ describe('frameProtocol', () => {
         'http://localhost/compare/button'
       )
     ).toBeNull();
+    expect(
+      sanitizeParentNavigation(
+        '/scenarios/card-action-smoke?runtime=angular&kobaFrame=1&kobaSession=old',
+        'http://localhost/scenarios/card-action-smoke?runtime=wc'
+      )
+    ).toBe('/scenarios/card-action-smoke?runtime=angular');
   });
 
   it('limpa uma URL técnica aberta diretamente no topo', () => {
@@ -102,6 +122,38 @@ describe('frameProtocol', () => {
       parseViewportFrameMessage({
         ...message,
         payload: { ...message.payload, environment: { version: 2 } }
+      })
+    ).toBeNull();
+  });
+
+  it('valida scenario-runtime-request como payload fechado e canônico', () => {
+    const message = createViewportFrameMessage(
+      'session-a',
+      4,
+      'scenario-runtime-request',
+      {
+        scenarioKey: 'card-action-smoke',
+        runtime: 'angular'
+      }
+    );
+
+    expect(parseViewportFrameMessage(message)).toEqual(message);
+    expect(
+      parseViewportFrameMessage({
+        ...message,
+        payload: { ...message.payload, extra: true }
+      })
+    ).toBeNull();
+    expect(
+      parseViewportFrameMessage({
+        ...message,
+        payload: { ...message.payload, scenarioKey: 'Card Action' }
+      })
+    ).toBeNull();
+    expect(
+      parseViewportFrameMessage({
+        ...message,
+        payload: { ...message.payload, runtime: 'vue' }
       })
     ).toBeNull();
   });

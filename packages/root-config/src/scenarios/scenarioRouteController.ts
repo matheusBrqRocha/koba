@@ -44,6 +44,9 @@ export interface ScenarioRouteController {
     runtime: KobaRuntime,
     location: Location
   ): ScenarioExecutionRequestDetail | undefined;
+  getCurrentExecution(
+    location?: Location
+  ): ScenarioExecutionRequestDetail | ScenarioExecutionContext | undefined;
   dispose(): void;
 }
 
@@ -60,6 +63,18 @@ export interface ScenarioRouteControllerOptions {
   ) => void;
   readonly sessionId: string;
   readonly embedded?: boolean;
+  readonly isFramedParent?: () => boolean;
+  readonly prepareFramedEnvironmentCommit?: (
+    environment: EnvironmentState,
+    announcement: string
+  ) => void;
+  readonly onExecutionBegin?: (
+    execution: ScenarioExecutionRequestDetail | ScenarioExecutionContext
+  ) => void;
+  readonly requestEmbeddedRuntimeChange?: (
+    scenarioKey: string,
+    runtime: KobaRuntime
+  ) => boolean;
 }
 
 interface StagedRouteBase {
@@ -96,6 +111,14 @@ type StagedRoute =
       readonly context: ScenarioExecutionContext;
     })
   | (StagedRouteBase & {
+      readonly kind: 'framed';
+      readonly route:
+        | Extract<ScenarioRoute, { kind: 'detail' }>
+        | Extract<ScenarioRoute, { kind: 'unknown' }>;
+      readonly componentKeys: readonly string[];
+      readonly blocked: boolean;
+    })
+  | (StagedRouteBase & {
       readonly kind: 'detail';
       readonly route: Extract<ScenarioRoute, { kind: 'detail' }>;
       readonly entry: CompiledScenarioCatalogEntry;
@@ -115,20 +138,24 @@ interface ActiveDetail {
   host?: HTMLElement;
 }
 
-interface ActiveUnknown {
-  readonly kind: 'unknown';
+interface ActiveTerminal {
+  readonly kind: 'terminal';
   readonly coordinator: ScenarioExecutionCoordinator;
+  readonly scenarioKey: string;
+  readonly runtime: KobaRuntime;
+  readonly execution: ScenarioExecutionContext;
   cancelAnnouncement?: () => void;
 }
 
-type ActiveRoute = ActiveDetail | ActiveUnknown;
+type ActiveRoute = ActiveDetail | ActiveTerminal;
 
 const executionEnvironment = (
   state: EnvironmentState,
-  runtime: KobaRuntime
+  runtime: KobaRuntime,
+  embedded: boolean
 ): EnvironmentState => ({
   ...state,
-  viewport: 'fluid',
+  viewport: embedded ? state.viewport : 'fluid',
   runtimes: [runtime]
 });
 
@@ -153,7 +180,11 @@ export const createScenarioRouteController = (
     announceEnvironmentStatus,
     setEnvironmentContext,
     sessionId,
-    embedded = false
+    embedded = false,
+    isFramedParent = () => false,
+    prepareFramedEnvironmentCommit = () => {},
+    onExecutionBegin,
+    requestEmbeddedRuntimeChange = () => false
   } = options;
   const ownerDocument = main.ownerDocument;
   const eventTarget = options.eventTarget ?? ownerDocument.defaultView ?? window;
@@ -239,7 +270,8 @@ export const createScenarioRouteController = (
         announceEnvironmentStatus(
           'Não foi possível atualizar o ambiente do cenário.'
         );
-      }
+      },
+      onExecutionBegin
     });
 
   const routeIntent = (
@@ -254,7 +286,7 @@ export const createScenarioRouteController = (
   const beginEnvironmentCommit = (
     route: ActiveDetail,
     environment: EnvironmentState,
-    announcement: string
+    announcement?: string
   ): boolean => {
     const result = route.entry.runtimes[route.runtime];
     if (result.status !== 'ready') {
@@ -262,6 +294,13 @@ export const createScenarioRouteController = (
         'Não foi possível atualizar o ambiente do cenário.'
       );
       return false;
+    }
+    if (
+      isExecutionRequest(route.execution) &&
+      route.execution.environmentFingerprint ===
+        fingerprintScenarioEnvironment(environment)
+    ) {
+      return true;
     }
     const context = nextContext(route.entry.key, route.runtime, environment);
     const request: ScenarioExecutionRequestDetail = {
@@ -302,9 +341,13 @@ export const createScenarioRouteController = (
           kind: 'executable',
           runtime: route.runtime,
           componentKeys: route.entry.componentCoverage.uniqueComponentKeys,
+          executionViewport: embedded ? 'current' : 'fluid',
+          ...(!embedded
+            ? { prepareFramedCommit: prepareFramedEnvironmentCommit }
+            : {}),
           requestCommit: (
             environment: EnvironmentState,
-            announcement: string
+            announcement?: string
           ) => {
             beginEnvironmentCommit(route, environment, announcement);
           }
@@ -325,7 +368,8 @@ export const createScenarioRouteController = (
     }
     const environment = executionEnvironment(
       getEnvironmentState(),
-      route.runtime
+      route.runtime,
+      embedded
     );
     const context = nextContext(route.entry.key, route.runtime, environment);
     const request: ScenarioExecutionRequestDetail = {
@@ -352,6 +396,15 @@ export const createScenarioRouteController = (
   };
 
   const runtimeChange = (runtime: KobaRuntime): void => {
+    if (embedded) {
+      const current = active?.kind === 'detail' ? active : undefined;
+      if (!current) {
+        return;
+      }
+      requestEmbeddedRuntimeChange(current.entry.key, runtime);
+      current.screen.focusTargets.runtimeSelect.value = current.runtime;
+      return;
+    }
     const target = new URL(ownerDocument.defaultView?.location.href ?? '/');
     target.searchParams.set('runtime', runtime);
     navigate(`${target.pathname}${target.search}${target.hash}`);
@@ -551,13 +604,42 @@ export const createScenarioRouteController = (
       };
       return;
     }
+    if (isFramedParent()) {
+      const entry =
+        route.kind === 'detail'
+          ? catalog.entries.find(
+              (candidate) => candidate.key === route.scenarioKey
+            )
+          : undefined;
+      const signature = `framed:${route.scenarioKey}:${route.runtime}`;
+      if (staged?.signature === signature) {
+        staged = { ...staged, cause, focus };
+        return;
+      }
+      staged = {
+        kind: 'framed',
+        route,
+        componentKeys: entry?.componentCoverage.uniqueComponentKeys ?? [],
+        blocked:
+          !entry ||
+          catalog.artifact.id === MANIFEST_UNAVAILABLE_SCENARIO_ARTIFACT_ID ||
+          entry.runtimes[route.runtime].status === 'blocked',
+        signature,
+        cause,
+        focus
+      };
+      return;
+    }
     const environment = executionEnvironment(
       getEnvironmentState(),
-      route.runtime
+      route.runtime,
+      embedded
     );
     const environmentFingerprint = fingerprintScenarioEnvironment(environment);
     if (route.kind === 'unknown') {
-      const signature = `unknown:${route.scenarioKey}:${route.runtime}`;
+      const signature = `unknown:${route.scenarioKey}:${route.runtime}${
+        embedded ? `:${environmentFingerprint}` : ''
+      }`;
       if (staged?.signature === signature) {
         staged = { ...staged, cause, focus };
         return;
@@ -575,7 +657,9 @@ export const createScenarioRouteController = (
     if (
       catalog.artifact.id === MANIFEST_UNAVAILABLE_SCENARIO_ARTIFACT_ID
     ) {
-      const signature = `manifest-unavailable:${route.scenarioKey}:${route.runtime}`;
+      const signature = `manifest-unavailable:${route.scenarioKey}:${route.runtime}${
+        embedded ? `:${environmentFingerprint}` : ''
+      }`;
       if (staged?.signature === signature) {
         staged = { ...staged, cause, focus };
         return;
@@ -600,7 +684,9 @@ export const createScenarioRouteController = (
         runtime: route.runtime,
         runtimeWasCanonical: route.runtimeWasCanonical
       };
-      const signature = `unknown:${route.scenarioKey}:${route.runtime}`;
+      const signature = `unknown:${route.scenarioKey}:${route.runtime}${
+        embedded ? `:${environmentFingerprint}` : ''
+      }`;
       if (staged?.signature === signature) {
         staged = { ...staged, cause, focus };
         return;
@@ -618,6 +704,10 @@ export const createScenarioRouteController = (
     const result = entry.runtimes[route.runtime];
     const signature = `detail:${entry.key}:${route.runtime}:${
       result.status === 'ready' ? result.plan.fingerprint : 'blocked'
+    }${
+      embedded && result.status === 'blocked'
+        ? `:${environmentFingerprint}`
+        : ''
     }`;
     if (staged?.signature === signature) {
       staged = { ...staged, cause, focus };
@@ -663,6 +753,17 @@ export const createScenarioRouteController = (
         setEnvironmentContext(undefined);
         return;
       }
+      if (pending.kind === 'framed') {
+        retireActive();
+        setEnvironmentContext({
+          kind: 'framed',
+          runtime: pending.route.runtime,
+          componentKeys: pending.componentKeys,
+          blocked: pending.blocked,
+          prepareCommit: prepareFramedEnvironmentCommit
+        });
+        return;
+      }
       const slot = container();
       if (!slot) {
         committedSignature = undefined;
@@ -682,7 +783,13 @@ export const createScenarioRouteController = (
       if (pending.kind === 'manifest-unavailable') {
         retireActive();
         const coordinator = makeCoordinator();
-        const current: ActiveUnknown = { kind: 'unknown', coordinator };
+        const current: ActiveTerminal = {
+          kind: 'terminal',
+          coordinator,
+          scenarioKey: pending.route.scenarioKey,
+          runtime: pending.route.runtime,
+          execution: pending.context
+        };
         active = current;
         setEnvironmentContext({
           kind: 'terminal',
@@ -732,7 +839,13 @@ export const createScenarioRouteController = (
       if (pending.kind === 'unknown') {
         retireActive();
         const coordinator = makeCoordinator();
-        const current: ActiveUnknown = { kind: 'unknown', coordinator };
+        const current: ActiveTerminal = {
+          kind: 'terminal',
+          coordinator,
+          scenarioKey: pending.route.scenarioKey,
+          runtime: pending.route.runtime,
+          execution: pending.context
+        };
         active = current;
         setEnvironmentContext({
           kind: 'terminal',
@@ -795,6 +908,33 @@ export const createScenarioRouteController = (
             ? staged.execution
             : undefined;
       return candidate && isExecutionRequest(candidate) ? candidate : undefined;
+    },
+    getCurrentExecution: (location = ownerDocument.defaultView!.location) => {
+      if (disposed) {
+        return undefined;
+      }
+      const route = parseScenarioRoute(hrefForLocation(location));
+      if (
+        (route.kind !== 'detail' && route.kind !== 'unknown') ||
+        !route.runtimeWasCanonical
+      ) {
+        return undefined;
+      }
+      if (
+        active?.kind === 'detail' &&
+        active.entry.key === route.scenarioKey &&
+        active.runtime === route.runtime
+      ) {
+        return active.execution;
+      }
+      if (
+        active?.kind === 'terminal' &&
+        active.scenarioKey === route.scenarioKey &&
+        active.runtime === route.runtime
+      ) {
+        return active.execution;
+      }
+      return undefined;
     },
     dispose: () => {
       if (disposed) {

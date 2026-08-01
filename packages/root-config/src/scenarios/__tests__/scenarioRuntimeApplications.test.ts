@@ -101,6 +101,29 @@ describe('scenarioRuntimeApplications', () => {
     }
   );
 
+  it('bloqueia todas as registrations no pai fixed e mantém uma no filho', () => {
+    const location = new URL(
+      `http://localhost/scenarios/${catalog.entries[0]!.key}?runtime=react`
+    ) as unknown as Location;
+    const runtimeRequest = requestFor('react');
+    const parent = createScenarioRuntimeApplications(
+      catalog,
+      () => runtimeRequest,
+      { isBlocked: () => true }
+    );
+    const child = createScenarioRuntimeApplications(
+      catalog,
+      () => runtimeRequest,
+      { isBlocked: () => false }
+    );
+
+    expect(parent.filter(({ activeWhen }) => activeWhen(location))).toEqual([]);
+    expect(parent[1]!.customProps('', location)).toEqual({});
+    expect(
+      child.filter(({ activeWhen }) => activeWhen(location)).map(({ name }) => name)
+    ).toEqual(['@koba/scenario-react']);
+  });
+
   it.each([
     '',
     '?runtime=vue',

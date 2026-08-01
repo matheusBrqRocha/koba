@@ -27,6 +27,7 @@ import { suspendWcScreen, syncWcScreen } from './wc/wcScreen';
 import {
   applyEnvironmentStateFromParent,
   announceEnvironmentStatus,
+  commitScenarioEnvironmentFromParent,
   getCurrentEnvironmentState,
   initializeEnvironmentState,
   mountEnvironmentController,
@@ -46,8 +47,10 @@ import {
   initializeEmbeddedFrame,
   isEmbeddedKobaFrame,
   markEmbeddedFrameBootstrapped,
+  postEmbeddedScenarioRuntimeRequest,
   promoteEmbeddedNavigation,
-  setEmbeddedSnapshotHandler
+  setEmbeddedSnapshotHandler,
+  type EmbeddedViewportSnapshot
 } from './viewport/embeddedFrame';
 import {
   mountViewportController,
@@ -56,6 +59,7 @@ import {
 } from './viewport/viewportController';
 import { stripTopLevelFrameParams } from './viewport/frameProtocol';
 import { guardApplicationActivity } from './viewport/applicationActivity';
+import { createScenarioFrameSettlementTracker } from './viewport/scenarioFrameSettlementTracker';
 import {
   compileScenarioCatalog,
   createUnavailableScenarioCatalog
@@ -128,7 +132,10 @@ const bindShellNavigation = (
 
 const bootstrap = async (): Promise<void> => {
   const initialSnapshot = await initializeEmbeddedFrame();
-  initializeEnvironmentState(initialSnapshot?.environment);
+  initializeEnvironmentState(initialSnapshot?.snapshot.environment);
+  const scenarioSettlementTracker = embedded
+    ? createScenarioFrameSettlementTracker()
+    : undefined;
   const manifest = await fetchKobaManifest();
   const catalog = manifest?.components ?? [];
   const scenarioCatalog = manifest
@@ -160,16 +167,39 @@ const bootstrap = async (): Promise<void> => {
   const layoutEngine = constructLayoutEngine({ routes, applications });
   let scenarioController: ScenarioRouteController | undefined;
   let activePath = window.location.pathname;
+  const routeIdentity = (): string => {
+    const route = parseScenarioRoute(new URL(window.location.href));
+    return route.kind === 'detail' || route.kind === 'unknown'
+      ? `${window.location.pathname}?runtime=${route.runtime}`
+      : window.location.pathname;
+  };
+  let activeRouteIdentity = routeIdentity();
+  let firstViewportSync = true;
   let activeEnvironmentCommit: AbortController | undefined;
 
   const syncShellScreens = (): void => {
     const nextPath = window.location.pathname;
-    const routeChanged = nextPath !== activePath;
+    const pathnameChanged = nextPath !== activePath;
+    const nextRouteIdentity = routeIdentity();
+    const routeChanged = nextRouteIdentity !== activeRouteIdentity;
     syncActiveNavigationLink();
     syncDocumentTitle();
     syncEnvironmentContext(catalog);
+    const currentScenarioRoute = parseScenarioRoute(
+      new URL(window.location.href)
+    );
+    const initialScenarioFocus =
+      firstViewportSync &&
+      (currentScenarioRoute.kind === 'detail' ||
+        currentScenarioRoute.kind === 'unknown');
     const framed =
-      viewportController?.sync({ routeChanged }) ?? false;
+      viewportController?.sync({
+        routeChanged,
+        focusContent: pathnameChanged || initialScenarioFocus
+      }) ?? false;
+    if (viewportController) {
+      firstViewportSync = false;
+    }
     if (framed) {
       suspendCompareScreen();
       suspendWcScreen();
@@ -180,24 +210,59 @@ const bootstrap = async (): Promise<void> => {
     }
     syncGlobalNavigationHrefs();
     if (
-      routeChanged &&
+      pathnameChanged &&
       !framed &&
       !embedded &&
       parseScenarioRoute(new URL(window.location.href)).kind === 'outside'
     ) {
       activePath = nextPath;
+      activeRouteIdentity = nextRouteIdentity;
       window.requestAnimationFrame(focusRouteHeading);
     } else {
       activePath = nextPath;
+      activeRouteIdentity = nextRouteIdentity;
     }
   };
 
   const applyEmbeddedSnapshot = async (
-    snapshot: NonNullable<typeof initialSnapshot>
+    envelope: EmbeddedViewportSnapshot
   ): Promise<void> => {
+    const { revision: frameRevision, snapshot } = envelope;
     activeEnvironmentCommit?.abort();
     const controller = new AbortController();
     activeEnvironmentCommit = controller;
+    const route = parseScenarioRoute(new URL(window.location.href));
+    const scenarioSnapshot =
+      route.kind === 'detail' || route.kind === 'unknown';
+    if (scenarioSnapshot) {
+      scenarioSettlementTracker?.arm(frameRevision);
+      applyEnvironmentStateFromParent(snapshot.environment);
+      await triggerAppChange();
+      if (controller.signal.aborted) {
+        return;
+      }
+      syncShellScreens();
+      if (controller.signal.aborted) {
+        return;
+      }
+      applyEnvironmentStateFromParent(snapshot.environment);
+      commitScenarioEnvironmentFromParent();
+      const execution = ensureScenarioController()?.getCurrentExecution();
+      if (!execution || !scenarioSettlementTracker) {
+        throw new Error(
+          'O cenário do snapshot não produziu uma execução correlacionável.'
+        );
+      }
+      scenarioSettlementTracker.observeExecution(execution);
+      await scenarioSettlementTracker.wait(frameRevision);
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (activeEnvironmentCommit === controller) {
+        activeEnvironmentCommit = undefined;
+      }
+      return;
+    }
     const committed = waitForRuntimeEnvironmentCommit(
       snapshot.environment.locale,
       validationRuntimesForPath(
@@ -245,7 +310,25 @@ const bootstrap = async (): Promise<void> => {
       sessionId:
         globalThis.crypto?.randomUUID?.() ??
         `koba-scenario-${Date.now().toString(36)}`,
-      embedded
+      embedded,
+      isFramedParent: () => !embedded && shouldUseViewportFrame(),
+      prepareFramedEnvironmentCommit: (environment, announcement) => {
+        viewportController?.prepareScenarioEnvironmentCommit(
+          environment,
+          announcement
+        );
+      },
+      onExecutionBegin: (execution) => {
+        const route = parseScenarioRoute(new URL(window.location.href));
+        if (
+          (route.kind === 'detail' || route.kind === 'unknown') &&
+          route.scenarioKey === execution.scenarioKey &&
+          route.runtime === execution.runtime
+        ) {
+          scenarioSettlementTracker?.observeExecution(execution);
+        }
+      },
+      requestEmbeddedRuntimeChange: postEmbeddedScenarioRuntimeRequest
     });
     return scenarioController;
   };
@@ -274,7 +357,10 @@ const bootstrap = async (): Promise<void> => {
   applications.forEach(registerApplication);
   createScenarioRuntimeApplications(
     scenarioCatalog,
-    (runtime, location) => scenarioController?.getRequest(runtime, location)
+    (runtime, location) => scenarioController?.getRequest(runtime, location),
+    {
+      isBlocked: (location) => shouldUseViewportFrame(location.pathname)
+    }
   ).forEach(registerApplication);
   layoutEngine.activate();
   window.addEventListener('single-spa:before-routing-event', (event) => {
@@ -288,9 +374,17 @@ const bootstrap = async (): Promise<void> => {
   });
   window.addEventListener('single-spa:routing-event', syncShellScreens);
   window.addEventListener(KOBA_ENVIRONMENT_STATE_EVENT, syncShellScreens);
+  const initialRoute = parseScenarioRoute(new URL(window.location.href));
+  if (
+    embedded &&
+    initialSnapshot &&
+    (initialRoute.kind === 'detail' || initialRoute.kind === 'unknown')
+  ) {
+    scenarioSettlementTracker?.arm(initialSnapshot.revision);
+  }
   start({ urlRerouteOnly: true });
   if (!embedded) {
-    viewportController = mountViewportController(catalog);
+    viewportController = mountViewportController(catalog, scenarioCatalog);
   }
   syncShellScreens();
   if (embedded) {

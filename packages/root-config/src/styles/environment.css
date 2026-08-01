@@ -384,7 +384,8 @@ html[data-koba-grid='true'] .koba-grid-overlay {
   .koba-react-playground__stage,
   .koba-react-compare__stage,
   .koba-angular-playground__stage,
-  .koba-angular-compare__stage
+  .koba-angular-compare__stage,
+  .koba-scenario-canvas
 ) {
   position: relative;
   isolation: isolate;
@@ -396,7 +397,8 @@ html[data-koba-grid='true'] .koba-grid-overlay {
   .koba-react-playground__stage,
   .koba-react-compare__stage,
   .koba-angular-playground__stage,
-  .koba-angular-compare__stage
+  .koba-angular-compare__stage,
+  .koba-scenario-canvas
 ) > :not(.koba-grid-overlay) {
   position: relative;
   z-index: 1;
@@ -408,7 +410,8 @@ html .koba-content :is(
   .koba-react-playground__stage,
   .koba-react-compare__stage,
   .koba-angular-playground__stage,
-  .koba-angular-compare__stage
+  .koba-angular-compare__stage,
+  .koba-scenario-canvas
 ) {
   border-color: var(--unselected-background, #d5d5de);
   background-color: var(--surface-01, #fafafc);

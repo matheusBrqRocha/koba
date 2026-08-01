@@ -1,7 +1,9 @@
 import {
+  KOBA_RUNTIMES,
   isEnvironmentState,
   type CompareState,
-  type EnvironmentState
+  type EnvironmentState,
+  type KobaRuntime
 } from '@koba/contract';
 
 export const KOBA_FRAME_QUERY_PARAM = 'kobaFrame';
@@ -15,7 +17,8 @@ const KOBA_ROUTE_ROOTS = new Set([
   'react',
   'angular',
   'compare',
-  'inventory'
+  'inventory',
+  'scenarios'
 ]);
 
 export interface ViewportSnapshot {
@@ -59,6 +62,13 @@ export type ViewportFrameMessage =
   | (FrameMessageBase & {
       readonly type: 'focus-applied';
       readonly payload: null;
+    })
+  | (FrameMessageBase & {
+      readonly type: 'scenario-runtime-request';
+      readonly payload: {
+        readonly scenarioKey: string;
+        readonly runtime: KobaRuntime;
+      };
     });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -93,6 +103,18 @@ const isSnapshot = (value: unknown): value is ViewportSnapshot =>
   typeof value.focusContent === 'boolean' &&
   isEnvironmentState(value.environment);
 
+const isScenarioRuntimeRequest = (
+  value: unknown
+): value is {
+  readonly scenarioKey: string;
+  readonly runtime: KobaRuntime;
+} =>
+  isRecord(value) &&
+  Object.keys(value).length === 2 &&
+  typeof value.scenarioKey === 'string' &&
+  /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.scenarioKey) &&
+  KOBA_RUNTIMES.includes(value.runtime as KobaRuntime);
+
 export const parseViewportFrameMessage = (
   value: unknown
 ): ViewportFrameMessage | null => {
@@ -117,6 +139,8 @@ export const parseViewportFrameMessage = (
     (value.type === 'snapshot' && isSnapshot(value.payload)) ||
     (value.type === 'snapshot-applied' && isDimensions(value.payload)) ||
     (value.type === 'compare-state' && isCompareState(value.payload)) ||
+    (value.type === 'scenario-runtime-request' &&
+      isScenarioRuntimeRequest(value.payload)) ||
     (value.type === 'navigate' &&
       isRecord(value.payload) &&
       typeof value.payload.url === 'string');
@@ -165,7 +189,7 @@ export const isKobaInternalPath = (pathname: string): boolean => {
 export const isValidationDetailPath = (pathname: string): boolean => {
   const [root, key, extra] = pathname.split('/').filter(Boolean);
   return (
-    ['wc', 'react', 'angular', 'compare'].includes(root ?? '') &&
+    ['wc', 'react', 'angular', 'compare', 'scenarios'].includes(root ?? '') &&
     Boolean(key) &&
     !extra
   );

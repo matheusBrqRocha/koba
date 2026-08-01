@@ -4,9 +4,12 @@ import {
   KOBA_SCENARIO_SETTLED_EVENT,
   defaultEnvironmentState,
   type EnvironmentState,
+  type KobaRuntime,
   type KobaManifest,
   type ScenarioCompileResult,
   type ScenarioDiagnostic,
+  type ScenarioExecutionContext,
+  type ScenarioExecutionRequestDetail,
   type ScenarioSettledDetail
 } from '@koba/contract';
 import manifest from '../../../public/koba-manifest.json';
@@ -55,7 +58,32 @@ const catalogWithBlockedAngular = (): CompiledScenarioCatalog => {
   };
 };
 
-const createFixture = (fixtureCatalog = catalog) => {
+const createFixture = (
+  fixtureCatalog = catalog,
+  {
+    isFramedParent = () => false,
+    prepareFramedEnvironmentCommit = vi.fn(),
+    embedded = false,
+    getEnvironmentState = defaultEnvironmentState,
+    onExecutionBegin = vi.fn(),
+    requestEmbeddedRuntimeChange = vi.fn(() => true)
+  }: {
+    readonly isFramedParent?: () => boolean;
+    readonly prepareFramedEnvironmentCommit?: (
+      environment: EnvironmentState,
+      announcement: string
+    ) => void;
+    readonly embedded?: boolean;
+    readonly getEnvironmentState?: () => EnvironmentState;
+    readonly onExecutionBegin?: (
+      execution: ScenarioExecutionRequestDetail | ScenarioExecutionContext
+    ) => void;
+    readonly requestEmbeddedRuntimeChange?: (
+      scenarioKey: string,
+      runtime: KobaRuntime
+    ) => boolean;
+  } = {}
+) => {
   const eventTarget = new EventTarget();
   const navigate = vi.fn();
   const replaceUrl = vi.fn((href: string) => {
@@ -68,11 +96,16 @@ const createFixture = (fixtureCatalog = catalog) => {
     catalog: fixtureCatalog,
     main,
     eventTarget,
-    getEnvironmentState: defaultEnvironmentState,
+    getEnvironmentState,
     navigate,
     replaceUrl,
     announceEnvironmentStatus,
     setEnvironmentContext,
+    isFramedParent,
+    prepareFramedEnvironmentCommit,
+    embedded,
+    onExecutionBegin,
+    requestEmbeddedRuntimeChange,
     sessionId: 'route-controller-test'
   });
   return {
@@ -81,7 +114,9 @@ const createFixture = (fixtureCatalog = catalog) => {
     navigate,
     replaceUrl,
     announceEnvironmentStatus,
-    setEnvironmentContext
+    setEnvironmentContext,
+    onExecutionBegin,
+    requestEmbeddedRuntimeChange
   };
 };
 
@@ -157,6 +192,58 @@ describe('scenarioRouteController', () => {
     expect(document.activeElement).toBe(
       document.querySelector('[data-scenario-detail] h1')
     );
+    fixture.controller.dispose();
+  });
+
+  it('transiciona fluid → fixed → fluid na mesma rota sem remontar fixed → fixed', () => {
+    history.replaceState(
+      null,
+      '',
+      `/scenarios/${scenarioKey}?runtime=wc`
+    );
+    let framed = false;
+    const prepareFramedEnvironmentCommit = vi.fn();
+    const fixture = createFixture(catalog, {
+      isFramedParent: () => framed,
+      prepareFramedEnvironmentCommit
+    });
+
+    fixture.controller.stage(new URL(window.location.href), 'initial');
+    fixture.controller.commit();
+    expect(
+      document.getElementById('single-spa-application:@koba/scenario-wc')
+    ).toBeTruthy();
+
+    framed = true;
+    fixture.controller.stage(new URL(window.location.href), 'navigation');
+    fixture.controller.commit();
+    expect(
+      document.getElementById('single-spa-application:@koba/scenario-wc')
+    ).toBeNull();
+    expect(
+      fixture.controller.getRequest('wc', window.location as Location)
+    ).toBeUndefined();
+    expect(fixture.setEnvironmentContext).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        kind: 'framed',
+        runtime: 'wc',
+        prepareCommit: prepareFramedEnvironmentCommit
+      })
+    );
+    const fixedCommitCount = fixture.setEnvironmentContext.mock.calls.length;
+
+    fixture.controller.stage(new URL(window.location.href), 'navigation');
+    fixture.controller.commit();
+    expect(fixture.setEnvironmentContext).toHaveBeenCalledTimes(
+      fixedCommitCount
+    );
+
+    framed = false;
+    fixture.controller.stage(new URL(window.location.href), 'navigation');
+    fixture.controller.commit();
+    expect(
+      document.getElementById('single-spa-application:@koba/scenario-wc')
+    ).toBeTruthy();
     fixture.controller.dispose();
   });
 
@@ -402,6 +489,77 @@ describe('scenarioRouteController', () => {
       revision: 2,
       runtime: 'react'
     });
+    fixture.controller.dispose();
+  });
+
+  it('no child embedded solicita runtime ao parent e só altera após o snapshot canônico', () => {
+    history.replaceState(
+      null,
+      '',
+      `/scenarios/${scenarioKey}?runtime=wc&kobaFrame=1&kobaSession=frame`
+    );
+    const fixture = createFixture(catalog, { embedded: true });
+    fixture.controller.stage(new URL(window.location.href), 'initial');
+    fixture.controller.commit();
+    const select = document.querySelector<HTMLSelectElement>(
+      '#koba-scenario-runtime'
+    )!;
+
+    select.value = 'react';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(fixture.requestEmbeddedRuntimeChange).toHaveBeenCalledWith(
+      scenarioKey,
+      'react'
+    );
+    expect(fixture.navigate).not.toHaveBeenCalled();
+    expect(select.value).toBe('wc');
+
+    history.replaceState(
+      null,
+      '',
+      `/scenarios/${scenarioKey}?runtime=react&kobaFrame=1&kobaSession=frame`
+    );
+    fixture.controller.stage(new URL(window.location.href), 'navigation');
+    fixture.controller.commit();
+
+    expect(select.value).toBe('react');
+    expect(fixture.controller.getCurrentExecution()).toMatchObject({
+      runtime: 'react',
+      environment: { viewport: 'fluid', runtimes: ['react'] }
+    });
+    expect(fixture.onExecutionBegin).toHaveBeenCalledTimes(2);
+    fixture.controller.dispose();
+  });
+
+  it('republica terminal embedded com fingerprint novo para cada snapshot de ambiente', () => {
+    history.replaceState(
+      null,
+      '',
+      '/scenarios/cenario-inexistente?runtime=wc&kobaFrame=1&kobaSession=frame'
+    );
+    let environment: EnvironmentState = {
+      ...defaultEnvironmentState(),
+      viewport: 'mobile'
+    };
+    const fixture = createFixture(catalog, {
+      embedded: true,
+      getEnvironmentState: () => environment
+    });
+    fixture.controller.stage(new URL(window.location.href), 'initial');
+    fixture.controller.commit();
+    const first = fixture.controller.getCurrentExecution()!;
+
+    environment = { ...environment, brand: 'smiles' };
+    fixture.controller.stage(new URL(window.location.href), 'navigation');
+    fixture.controller.commit();
+    const second = fixture.controller.getCurrentExecution()!;
+
+    expect(second.revision).toBeGreaterThan(first.revision);
+    expect(second.environmentFingerprint).not.toBe(
+      first.environmentFingerprint
+    );
+    expect(fixture.onExecutionBegin).toHaveBeenCalledTimes(2);
     fixture.controller.dispose();
   });
 
