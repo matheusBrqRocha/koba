@@ -179,7 +179,7 @@ export const syncEnvironmentLayout = (
       const containingDialog = runtimeGroup?.closest('dialog');
       if (containingDialog && !containingDialog.open) {
         document
-          .querySelector<HTMLButtonElement>('[data-environment-open]')
+          .querySelector<HTMLButtonElement>('[data-context-open], [data-environment-open]')
           ?.focus();
       } else {
         runtimeGroup?.focus();

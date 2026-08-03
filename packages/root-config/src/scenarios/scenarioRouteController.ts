@@ -57,7 +57,10 @@ export interface ScenarioRouteControllerOptions {
   readonly getEnvironmentState: () => EnvironmentState;
   readonly navigate: (href: string) => void;
   readonly replaceUrl: (href: string) => void;
-  readonly announceEnvironmentStatus: (message: string) => void;
+  readonly announceEnvironmentStatus: (
+    message: string,
+    kind?: 'failure' | 'confirmation'
+  ) => void;
   readonly setEnvironmentContext: (
     context: ScenarioEnvironmentContext | undefined
   ) => void;
@@ -268,7 +271,8 @@ export const createScenarioRouteController = (
       },
       announceEnvironmentFailure: () => {
         announceEnvironmentStatus(
-          'Não foi possível atualizar o ambiente do cenário.'
+          'Não foi possível atualizar o ambiente do cenário.',
+          'failure'
         );
       },
       onExecutionBegin
@@ -291,7 +295,8 @@ export const createScenarioRouteController = (
     const result = route.entry.runtimes[route.runtime];
     if (result.status !== 'ready') {
       announceEnvironmentStatus(
-        'Não foi possível atualizar o ambiente do cenário.'
+        'Não foi possível atualizar o ambiente do cenário.',
+        'failure'
       );
       return false;
     }
@@ -318,7 +323,8 @@ export const createScenarioRouteController = (
     });
     if (!accepted) {
       announceEnvironmentStatus(
-        'Não foi possível atualizar o ambiente do cenário.'
+        'Não foi possível atualizar o ambiente do cenário.',
+        'failure'
       );
       return false;
     }

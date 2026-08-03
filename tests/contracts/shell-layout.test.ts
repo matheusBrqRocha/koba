@@ -27,7 +27,13 @@ const queryRoute = (path: string): Element => {
 
 describe('layout Single-SPA do shell (index.html)', () => {
   it('define o template #single-spa-layout esperado pelo root-config', () => {
-    expect(layoutTemplate.content.querySelector('single-spa-router')).not.toBeNull();
+    const router = layoutTemplate.content.querySelector('single-spa-router');
+
+    expect(router).not.toBeNull();
+    expect(router?.getAttribute('containerel')).toBe('#koba-router-slot');
+    expect(document.getElementById('koba-environment-slot')?.nextElementSibling?.id).toBe(
+      'koba-router-slot'
+    );
   });
 
   it('oferece um atalho de teclado para o conteúdo principal', () => {

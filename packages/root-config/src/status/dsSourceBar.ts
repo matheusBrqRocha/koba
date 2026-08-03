@@ -19,6 +19,7 @@ const BAR_ID = 'koba-ds-source';
 const DETAILS_ID = 'koba-ds-source-details';
 interface MountOptions {
   controller?: DsSourceController;
+  managed?: boolean;
   client?: DsSourceClient;
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   reload?: () => void;
@@ -30,6 +31,18 @@ interface MountOptions {
 }
 
 export interface MountedDsSourceBar {
+  render(snapshot: DsSourceUiSnapshot): void;
+  handleAnnouncement(
+    announcement: NonNullable<DsSourceUiSnapshot['announcement']>
+  ): void;
+  getAnnouncementSurface(): {
+    readonly polite: HTMLElement;
+    readonly assertive: HTMLElement;
+  };
+  dispose(): void;
+}
+
+export interface MountedDsSourceLoadingBar {
   dispose(): void;
 }
 
@@ -433,8 +446,18 @@ const insertBar = (root: HTMLElement): void => {
   document.body.prepend(root);
 };
 
+export const mountDsSourceLoadingBar = (): MountedDsSourceLoadingBar => {
+  const elements = createBarElements();
+  insertBar(elements.root);
+  renderLoadingState(elements);
+  return {
+    dispose: () => elements.root.remove()
+  };
+};
+
 export const mountDsSourceBar = async ({
   controller,
+  managed = false,
   client,
   storage = window.sessionStorage,
   reload = () => window.location.reload(),
@@ -471,6 +494,7 @@ export const mountDsSourceBar = async ({
   let retryFocusPending = false;
   let retryProgressFocused = false;
   let disposed = false;
+  let lastRenderedSnapshot = sourceController.getSnapshot();
   const focusFrames = new Set<number>();
 
   const scheduleFocus = (target: HTMLElement): void => {
@@ -489,6 +513,7 @@ export const mountDsSourceBar = async ({
   };
 
   const render = (uiSnapshot: DsSourceUiSnapshot): void => {
+    lastRenderedSnapshot = uiSnapshot;
     const snapshot =
       uiSnapshot.source.active.manifest || !manifestSummary
         ? uiSnapshot.source
@@ -566,10 +591,11 @@ export const mountDsSourceBar = async ({
       presentation.kind === 'busy'
         ? presentation.message
         : snapshot.operation?.message || phaseMessage(snapshot.phase);
-    if (progress) {
+    if (!managed && progress) {
       setText(elements.status, progress);
       lastPoliteTerminalEventId = '';
     } else if (
+      !managed &&
       !busy &&
       !edge &&
       !lastPoliteTerminalEventId &&
@@ -617,11 +643,13 @@ export const mountDsSourceBar = async ({
       setText(elements.failureCode, '');
       elements.failureDiagnostics.replaceChildren();
       lastFailureAnnouncement = '';
-      setText(elements.assertiveStatus, '');
+      if (!managed) {
+        setText(elements.assertiveStatus, '');
+      }
       elements.root.removeAttribute('aria-describedby');
     }
 
-    if (edge?.kind === 'failure') {
+    if (!managed && edge?.kind === 'failure') {
       setText(elements.status, '');
       lastPoliteTerminalEventId = '';
       if (edge.eventId !== lastAssertiveEventId) {
@@ -633,7 +661,7 @@ export const mountDsSourceBar = async ({
         retryProgressFocused = false;
         scheduleFocus(uiSnapshot.canRetry ? elements.retry : elements.alert);
       }
-    } else if (edge) {
+    } else if (!managed && edge) {
       setText(elements.status, edge.message);
       if (edge.kind === 'success' || edge.kind === 'confirmation') {
         lastPoliteTerminalEventId = edge.eventId;
@@ -665,7 +693,10 @@ export const mountDsSourceBar = async ({
     const selectedCandidate = nextSnapshot.source.candidates.find(
       (candidate) => candidate.id === nextSnapshot.selectedCandidateId
     );
-    if (nextSnapshot.selectedCandidateId !== nextSnapshot.source.active.id) {
+    if (
+      !managed &&
+      nextSnapshot.selectedCandidateId !== nextSnapshot.source.active.id
+    ) {
       setText(
         elements.status,
         `Seleção pendente: ${selectedCandidate?.label ?? nextSnapshot.selectedCandidateId}. Use “Aplicar origem e recarregar Koba” para continuar.`
@@ -711,9 +742,44 @@ export const mountDsSourceBar = async ({
   elements.retry.addEventListener('click', onRetry);
   elements.failureToggle.addEventListener('click', onFailureToggle);
 
-  const unsubscribe = sourceController.subscribe(render);
+  const unsubscribe = managed
+    ? () => {}
+    : sourceController.subscribe(render);
+
+  if (managed) {
+    setText(elements.status, '');
+    setText(elements.assertiveStatus, '');
+  }
 
   return {
+    render,
+    handleAnnouncement: (edge) => {
+      if (!managed) {
+        return;
+      }
+      if (edge.kind === 'failure' && retryFocusPending) {
+        retryFocusPending = false;
+        retryProgressFocused = false;
+        (lastRenderedSnapshot.canRetry ? elements.retry : elements.alert).focus();
+      } else if (
+        edge.kind === 'progress' &&
+        retryFocusPending &&
+        !retryProgressFocused
+      ) {
+        retryProgressFocused = true;
+        elements.status.focus();
+      } else if (edge.kind === 'success' && retryFocusPending) {
+        retryFocusPending = false;
+        retryProgressFocused = false;
+        elements.status.focus();
+      } else if (edge.kind === 'confirmation') {
+        elements.status.focus();
+      }
+    },
+    getAnnouncementSurface: () => ({
+      polite: elements.status,
+      assertive: elements.assertiveStatus
+    }),
     dispose: () => {
       disposed = true;
       focusFrames.forEach((frameId) => cancelFrame(frameId));

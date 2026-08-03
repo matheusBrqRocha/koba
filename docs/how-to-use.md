@@ -70,12 +70,25 @@ A barra **Origem do Design System**, logo abaixo do cabeçalho, mostra:
 `Sujo` significa que o checkout do Tangerina contém alterações não commitadas. A barra
 serve como evidência; ela não modifica o checkout.
 
-## Configurar o ambiente de validação
+## Configurar o contexto de validação
 
-A barra **Ambiente de validação** fica abaixo de **Origem do Design System** e controla o
-contexto transversal aplicado aos componentes. Ela é um instrumento do Koba, construído
-com controles HTML nativos; por isso continua operacional mesmo quando a origem Tangerina
-está parcial ou quebrada.
+Nas rotas de cenário, a faixa **Contexto de validação** reúne **Ambiente** e **Origem do
+Design System** em um único resumo antes do conteúdo operacional. A faixa reserva no
+máximo 96 px e oferece uma única ação, **Configurar contexto**. Isso reduz informação
+duplicada sem esconder a proveniência necessária para a evidência.
+
+O mesmo portal existe desde o primeiro frame e mostra **Identificando origem** enquanto o
+manifesto e a origem são resolvidos. **Configurar contexto** continua disponível nesse
+intervalo para ajustar o ambiente; a área de origem é hidratada no lugar, sem trocar o
+diálogo, perder foco ou deslocar o conteúdo e o rodapé.
+
+Nas demais rotas, as duas barras completas continuam disponíveis porque seleção de
+runtimes e inspeção ampla fazem parte desses fluxos. As duas apresentações usam o mesmo
+estado compartilhado; navegar entre elas não recria o controller nem repete anúncios.
+
+O portal é um instrumento do Koba, construído com controles HTML nativos; por isso
+continua operacional mesmo quando a origem Tangerina está parcial ou quebrada. Ele não
+substitui Storybook, Controls, stories nem a documentação canônica do componente.
 
 O Dev prepara esse ambiente antes de entregar a URL. QA pode conferir ou ajustar os
 campos durante a investigação:
@@ -89,13 +102,29 @@ campos durante a investigação:
 | Grid | Ligado ou desligado | Desligado | Sobrepõe o grid diagnóstico somente nos stages. |
 | Runtimes | WC, React e Angular | As três | Define quais panes participam da comparação. |
 
-As mudanças são imediatas. Não existe botão **Aplicar** e a página não recarrega. O
-resumo da barra e a região de status confirmam o estado ativo.
+As mudanças de ambiente são imediatas. Não existe botão **Aplicar** e a página não
+recarrega. O resumo e a região de status confirmam o estado ativo.
 
-Em larguras a partir de 1440 px, os controles aparecem na própria faixa. Em telas menores, acione
-**Configurar ambiente** para abrir o diálogo. `Escape` ou **Fechar configurações** fecha
-o diálogo e devolve o foco à ação que o abriu. A navegação por `Tab` segue os controles
-nativos; a barra não usa o padrão de teclado de toolbar.
+Em cenários, acione **Configurar contexto** para abrir o diálogo modal. O diálogo contém
+os controles de ambiente e os detalhes da origem. `Escape` ou **Fechar configurações** o
+fecha e devolve o foco à ação que o abriu; `Tab` e `Shift+Tab` permanecem contidos no
+diálogo enquanto ele está aberto.
+
+No resumo de origem, `Local` ou `Publicado`, nome, fingerprint abreviado e estado de
+procedência permanecem visíveis conforme o espaço. O nome e o fingerprint completos
+continuam disponíveis para tecnologia assistiva e aparecem selecionáveis no diálogo.
+**Alterações locais** é uma advertência de proveniência, não um erro.
+
+No modo Dev, o diálogo permite escolher uma origem e habilita **Aplicar origem e recarregar
+Koba** somente quando existe uma alteração pendente válida. No build entregue para QA,
+essa área é somente leitura. QA confere label, fingerprint e a seção **Integridade dos
+pacotes**; cada pacote mostra nome, versão, procedência e hash integral ou informa
+**Integridade indisponível**.
+
+Falha ou build local defasado é promovido para fora do diálogo. **Tentar novamente** só
+aparece quando a falha é recuperável. Confirmações usam anúncio educado; falhas usam anúncio
+assertivo, e uma troca entre faixa, diálogo ou barra completa não repete nem perde o
+resultado.
 
 ### Estado compartilhável por URL
 
@@ -948,11 +977,12 @@ A operação é transacional:
 Se a candidata falhar, o supervisor tenta restaurar a origem anterior e informa se ela
 foi preservada. Use **Tentar novamente** apenas depois de corrigir a causa exibida.
 
-### Como interpretar e operar a barra de origem
+### Como interpretar e operar a origem
 
-A barra usa uma única leitura compartilhada da origem durante toda a navegação. Assim,
-catálogo, comparação e cenários mostram a mesma identidade ativa, o mesmo estado da troca
-e a mesma orientação de recuperação. Ao iniciar, ela mantém seu espaço reservado e exibe
+As barras completas e o portal de cenário usam uma única leitura compartilhada da origem
+durante toda a navegação. Assim, catálogo, comparação e cenários mostram a mesma identidade
+ativa, o mesmo estado da troca e a mesma orientação de recuperação. Ao iniciar, a
+apresentação mantém seu espaço reservado e exibe
 **Identificando origem do Design System…**; aguarde os controles aparecerem antes de
 começar uma validação.
 
@@ -976,9 +1006,9 @@ ocupado, mantém uma falha persistente e oferece **Tentar novamente**, em vez de
 controles bloqueados indefinidamente.
 
 No modo Dev, selecionar uma candidata apenas cria uma alteração pendente; a troca começa
-somente em **Aplicar origem e recarregar Koba**. No build entregue para QA, a barra é
-somente leitura. QA deve conferir identidade, fingerprint e versões, mas não prepara nem
-troca a origem.
+somente em **Aplicar origem e recarregar Koba**. No build entregue para QA, a origem é
+somente leitura. QA deve conferir identidade, fingerprint, versões e integridade, mas não
+prepara nem troca a origem.
 
 ## Build para QA
 

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Koba · Playground do Design System Tangerina</title>
     <template id="single-spa-layout">
-      <single-spa-router>
+      <single-spa-router containerEl="#koba-router-slot">
         <main id="koba-main-content" class="koba-content" tabindex="-1">
           <div id="koba-viewport-slot"></div>
           <route path="wc">
@@ -159,6 +159,7 @@
     </header>
     <div id="koba-ds-source-slot"></div>
     <div id="koba-environment-slot"></div>
+    <div id="koba-router-slot"></div>
     <footer class="koba-footer">
       <span>Koba · Test-bed do Design System Tangerina</span>
       <span class="koba-footer__meta">Single-SPA + import maps nativos · Web Components · React 18 · Angular 20</span>

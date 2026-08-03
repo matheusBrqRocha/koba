@@ -167,21 +167,26 @@ describe('environmentBar', () => {
     mounted.dispose();
   });
 
-  it('mantém a mesma live region dentro do diálogo durante a edição mobile', () => {
+  it('mantém surfaces físicas estáveis e troca ownership no diálogo mobile', () => {
     vi.mocked(window.matchMedia).mockReturnValue({
       matches: false,
       media: '(min-width: 1440px)',
       addEventListener: vi.fn(),
       removeEventListener: vi.fn()
     } as unknown as MediaQueryList);
+    const onSurfaceTransitionStart = vi.fn();
+    const onSurfaceChange = vi.fn();
     const mounted = mountEnvironmentBar({
       getState: () => state,
       getAvailability: () => runtimeAvailability(),
-      onChange: () => {}
+      onChange: () => {},
+      onSurfaceTransitionStart,
+      onSurfaceChange
     });
     const root = document.getElementById('koba-environment')!;
     const dialog = root.querySelector<HTMLDialogElement>('dialog')!;
-    const status = root.querySelector<HTMLElement>('[role="status"]')!;
+    const stripSurface = mounted.getAnnouncementSurface('strip');
+    const dialogSurface = mounted.getAnnouncementSurface('dialog');
     dialog.showModal = vi.fn(() => dialog.setAttribute('open', ''));
     dialog.close = vi.fn(() => {
       dialog.removeAttribute('open');
@@ -189,10 +194,24 @@ describe('environmentBar', () => {
     });
 
     getByRole(root, 'button', { name: 'Configurar ambiente' }).click();
-    expect(dialog.contains(status)).toBe(true);
+    expect(dialog.contains(dialogSurface.polite)).toBe(true);
+    expect(dialog.contains(dialogSurface.assertive)).toBe(true);
+    expect(dialog.contains(stripSurface.polite)).toBe(false);
+    expect(onSurfaceTransitionStart).toHaveBeenCalledOnce();
+    expect(onSurfaceChange).toHaveBeenLastCalledWith('dialog');
     getByRole(dialog, 'button', { name: 'Fechar configurações' }).click();
-    expect(dialog.contains(status)).toBe(false);
-    expect(root.querySelector('.koba-environment__inner')?.contains(status)).toBe(true);
+    expect(dialog.contains(dialogSurface.polite)).toBe(true);
+    expect(root.querySelector('.koba-environment__inner')?.contains(stripSurface.polite)).toBe(true);
+    expect(onSurfaceTransitionStart).toHaveBeenCalledTimes(2);
+    expect(onSurfaceChange).toHaveBeenLastCalledWith('strip');
+
+    getByRole(root, 'button', { name: 'Configurar ambiente' }).click();
+    const cancel = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(dialog.open).toBe(false);
+    expect(onSurfaceTransitionStart).toHaveBeenCalledTimes(4);
+    expect(onSurfaceChange).toHaveBeenLastCalledWith('strip');
     mounted.dispose();
   });
 

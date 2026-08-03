@@ -62,6 +62,20 @@ const mountedScenarioApps = (page: Page): Promise<string[]> =>
       .filter((name) => name.startsWith('@koba/scenario-'));
   });
 
+const openValidationContext = async (page: Page) => {
+  const context = page.getByRole('region', {
+    name: 'Contexto de validação'
+  });
+  await context
+    .getByRole('button', { name: 'Configurar contexto' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Configurar contexto' });
+  await expect(
+    dialog.getByRole('heading', { level: 2, name: 'Configurar contexto' })
+  ).toBeFocused();
+  return { context, dialog, status: dialog.getByRole('status') };
+};
+
 test.describe('cenários públicos de integração', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -228,10 +242,9 @@ test.describe('cenários públicos de integração', () => {
       (window as Window & { __kobaScenarioHost?: Element | null }).__kobaScenarioHost =
         host;
     });
-    const environment = page.getByRole('region', {
-      name: 'Ambiente de validação'
-    });
-    await expect(environment.locator('[data-environment-runtimes]')).toBeHidden();
+    const { dialog: environment, status: environmentStatus } =
+      await openValidationContext(page);
+    await expect(environment.locator('[data-environment-runtimes]')).toHaveCount(0);
     await expect(
       environment.getByRole('combobox', { name: 'Viewport' })
     ).toBeEnabled();
@@ -243,7 +256,7 @@ test.describe('cenários públicos de integração', () => {
     );
 
     await environment.getByRole('combobox', { name: 'Marca' }).selectOption('smiles');
-    await expect(environment.getByRole('status')).toContainText(
+    await expect(environmentStatus).toContainText(
       'Ambiente do cenário atualizado: Smiles'
     );
 
@@ -259,17 +272,23 @@ test.describe('cenários públicos de integração', () => {
     await expect(scenarioStatus).toHaveText('Cenário pronto em React.');
     expect(await mountedScenarioApps(page)).toEqual(['@koba/scenario-react']);
 
+    await environment
+      .getByRole('button', { name: 'Fechar configurações' })
+      .click();
     await page.getByRole('link', { name: 'Inventário' }).click();
     const destination = new URL(page.url());
     expect(destination.pathname).toBe('/inventory');
     expect(destination.searchParams.get('runtime')).toBeNull();
     expect(destination.searchParams.get('env')).toContain('"brand":"smiles"');
     expect(destination.searchParams.get('env')).toContain('"viewport":"fluid"');
+    const fullEnvironment = page.getByRole('region', {
+      name: 'Ambiente de validação'
+    });
     await expect(
-      environment.getByRole('combobox', { name: 'Viewport' })
+      fullEnvironment.getByRole('combobox', { name: 'Viewport' })
     ).toBeEnabled();
     await expect(
-      environment.getByRole('combobox', { name: 'Viewport' })
+      fullEnvironment.getByRole('combobox', { name: 'Viewport' })
     ).toHaveValue('fluid');
   });
 
@@ -333,17 +352,16 @@ test.describe('cenários públicos de integração', () => {
         element.setAttribute('data-preserved-host', 'true');
       });
 
-    const environment = page.getByRole('region', {
-      name: 'Ambiente de validação'
-    });
+    const { dialog: environment, status: environmentStatus } =
+      await openValidationContext(page);
     await environment
       .getByRole('combobox', { name: 'Locale do componente' })
       .selectOption('en-US');
-    await expect(environment.getByRole('status')).toContainText('en-US');
+    await expect(environmentStatus).toContainText('en-US');
     await environment
       .getByRole('combobox', { name: 'Marca' })
       .selectOption('smiles');
-    await expect(environment.getByRole('status')).toContainText('Smiles');
+    await expect(environmentStatus).toContainText('Smiles');
     await environment.getByRole('checkbox', { name: 'Grid' }).check();
     await expect(scenarioStatus).toHaveText('Cenário pronto em React.');
     await expect(frame.locator('[data-preserved-host="true"]')).toHaveCount(1);
@@ -539,8 +557,8 @@ test.describe('cenários públicos de integração', () => {
     );
     await expect(runtime).toHaveValue('react');
     await expect(runtime).toBeFocused();
-    await page
-      .getByRole('region', { name: 'Ambiente de validação' })
+    const { dialog: environment } = await openValidationContext(page);
+    await environment
       .getByRole('combobox', { name: 'Locale do componente' })
       .selectOption('en-US');
     await expect(frame.locator('html')).toHaveAttribute(
@@ -641,15 +659,15 @@ test.describe('cenários públicos de integração', () => {
                 ? mutation.target
                 : mutation.target.parentElement;
             return Boolean(
-              target?.matches('[data-environment-status]') ||
-                target?.closest('[data-environment-status]')
+              target?.matches('[data-environment-status],.koba-context__strip-status') ||
+                target?.closest('[data-environment-status],.koba-context__strip-status')
             );
           });
           if (!statusChanged) {
             return;
           }
           const message = document.querySelector<HTMLElement>(
-            '[data-environment-status]'
+            '[data-environment-status],.koba-context__strip-status'
           )?.textContent;
           if (message?.startsWith('Runtime inválida')) {
             state.__kobaRuntimeWarnings?.push(message);
@@ -673,7 +691,7 @@ test.describe('cenários públicos de integração', () => {
       'Cenário pronto em Web Component.'
     );
     await expect(
-      page.getByRole('region', { name: 'Ambiente de validação' }).getByRole('status')
+      page.getByRole('region', { name: 'Contexto de validação' }).getByRole('status')
     ).toHaveText('Runtime inválida. O cenário foi aberto em Web Component.');
     expect(
       await page.evaluate(
@@ -762,13 +780,14 @@ test.describe('cenários públicos de integração', () => {
     await expect(page.locator('#koba-scenario-status')).toHaveText(
       'Cenário pronto em Web Component.'
     );
+    const { dialog: contextDialog } = await openValidationContext(page);
     expect(
-      await page
-        .locator('.koba-environment-form[data-scenario-mode="true"]')
+      await contextDialog
+        .locator('.koba-context-form')
         .evaluate((form) =>
           getComputedStyle(form).gridTemplateColumns.trim().split(/\s+/).length
         )
-    ).toBe(5);
+    ).toBe(3);
 
     for (const href of [
       '/scenarios',

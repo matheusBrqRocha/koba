@@ -9,17 +9,25 @@ import {
   type KobaViewport
 } from '@koba/contract';
 import type { EnvironmentAvailability } from './environmentLayout';
+import type { ContextAnnouncementSurface } from '../context/contextTypes';
 
 interface EnvironmentBarOptions {
   readonly getState: () => EnvironmentState;
   readonly getAvailability: () => EnvironmentAvailability;
   readonly onChange: (state: EnvironmentState, announcement: string) => void;
+  readonly onValidationFailure?: (message: string) => void;
+  readonly onSurfaceTransitionStart?: () => void;
+  readonly onSurfaceChange?: (surface: 'strip' | 'dialog') => void;
 }
 
 export interface MountedEnvironmentBar {
   readonly refresh: () => void;
   readonly announce: (message: string) => void;
+  readonly getAnnouncementSurface: (
+    surface?: 'strip' | 'dialog'
+  ) => ContextAnnouncementSurface;
   readonly setScenarioMode: (active: boolean) => void;
+  readonly close: (options?: { readonly restoreFocus?: boolean }) => void;
   readonly dispose: () => void;
 }
 
@@ -35,7 +43,7 @@ const RUNTIME_LABELS: Readonly<Record<KobaRuntime, string>> = {
   angular: 'Angular'
 };
 
-const summaryText = (
+export const environmentSummaryText = (
   state: EnvironmentState,
   availability?: EnvironmentAvailability,
   { compact = false }: { readonly compact?: boolean } = {}
@@ -85,7 +93,8 @@ const createMarkup = (): HTMLElement => {
         </button>
       </div>
       <div class="koba-environment__desktop" data-environment-desktop></div>
-      <p class="koba-environment__status" role="status" aria-atomic="true" data-environment-status></p>
+      <p class="koba-environment__status" role="status" aria-live="polite" aria-atomic="true" data-environment-status></p>
+      <p class="koba-sr-only koba-environment__assertive-status" role="alert" aria-live="assertive" aria-atomic="true" data-environment-assertive-status></p>
     </div>
     <dialog class="koba-environment-dialog" data-environment-dialog aria-labelledby="koba-environment-dialog-title">
       <div class="koba-environment-dialog__header">
@@ -98,6 +107,8 @@ const createMarkup = (): HTMLElement => {
         </button>
       </div>
       <div class="koba-environment-dialog__content" data-environment-dialog-content></div>
+      <p class="koba-sr-only koba-environment-dialog__status" role="status" aria-live="polite" aria-atomic="true" data-environment-dialog-status></p>
+      <p class="koba-sr-only koba-environment-dialog__assertive-status" role="alert" aria-live="assertive" aria-atomic="true" data-environment-dialog-assertive-status></p>
     </dialog>`;
   return root;
 };
@@ -180,7 +191,10 @@ const safeMatchMedia = (): MediaQueryList =>
 export const mountEnvironmentBar = ({
   getState,
   getAvailability,
-  onChange
+  onChange,
+  onValidationFailure,
+  onSurfaceTransitionStart,
+  onSurfaceChange
 }: EnvironmentBarOptions): MountedEnvironmentBar => {
   document.getElementById('koba-environment')?.remove();
   const root = createMarkup();
@@ -199,13 +213,25 @@ export const mountEnvironmentBar = ({
   const compact = root.querySelector<HTMLElement>('[data-environment-compact]')!;
   const summary = root.querySelector<HTMLElement>('[data-environment-summary]')!;
   const status = root.querySelector<HTMLElement>('[data-environment-status]')!;
+  const assertiveStatus = root.querySelector<HTMLElement>(
+    '[data-environment-assertive-status]'
+  )!;
   const openButton = root.querySelector<HTMLButtonElement>('[data-environment-open]')!;
   const closeButton = root.querySelector<HTMLButtonElement>('[data-environment-close]')!;
   const dialog = root.querySelector<HTMLDialogElement>('[data-environment-dialog]')!;
   const dialogContent = root.querySelector<HTMLElement>('[data-environment-dialog-content]')!;
+  const dialogStatus = root.querySelector<HTMLElement>(
+    '[data-environment-dialog-status]'
+  )!;
+  const dialogAssertiveStatus = root.querySelector<HTMLElement>(
+    '[data-environment-dialog-assertive-status]'
+  )!;
   const media = safeMatchMedia();
   let closingForDesktop = false;
+  let closingTransaction = false;
+  let activeSurface: 'strip' | 'dialog' = 'strip';
   let scenarioMode = false;
+  let announcementFrame: number | undefined;
 
   const refresh = (): void => {
     const state = getState();
@@ -263,9 +289,9 @@ export const mountEnvironmentBar = ({
       }
     }
     summary.textContent = scenarioMode
-      ? summaryText(state, undefined, { compact: true })
+      ? environmentSummaryText(state, undefined, { compact: true })
           .replace(/ · \d+ runtimes?$/, '')
-      : summaryText(state, availability, { compact: true });
+      : environmentSummaryText(state, availability, { compact: true });
   };
 
   const moveForm = (): void => {
@@ -276,15 +302,10 @@ export const mountEnvironmentBar = ({
     if (media.matches) {
       if (dialog.open) {
         closingForDesktop = true;
-        if (typeof dialog.close === 'function') {
-          dialog.close();
-        } else {
-          dialog.removeAttribute('open');
-          closingForDesktop = false;
-        }
+        closeDialog();
+        closingForDesktop = false;
       }
       desktop.append(form);
-      inner.append(status);
       compact.hidden = true;
       const visibleTarget =
         focusedControl ??
@@ -302,9 +323,14 @@ export const mountEnvironmentBar = ({
   };
 
   const announce = (message: string): void => {
-    status.textContent = '';
-    window.requestAnimationFrame(() => {
-      status.textContent = message;
+    if (announcementFrame !== undefined) {
+      window.cancelAnimationFrame(announcementFrame);
+    }
+    const target = activeSurface === 'dialog' ? dialogStatus : status;
+    target.textContent = '';
+    announcementFrame = window.requestAnimationFrame(() => {
+      announcementFrame = undefined;
+      target.textContent = message;
     });
   };
 
@@ -330,7 +356,13 @@ export const mountEnvironmentBar = ({
 
     if (runtimes.length === 0 || availableRuntimes.length === 0) {
       refresh();
-      announce('Mantenha pelo menos uma runtime disponível como participante.');
+      const message =
+        'Mantenha pelo menos uma runtime disponível como participante.';
+      if (onValidationFailure) {
+        onValidationFailure(message);
+      } else {
+        announce(message);
+      }
       return;
     }
 
@@ -350,33 +382,53 @@ export const mountEnvironmentBar = ({
         next,
         scenarioMode
           ? `Ambiente do cenário atualizado: ${scenarioAnnouncementText(next)}.`
-          : `Ambiente atualizado: ${summaryText(next, availability)}.`
+          : `Ambiente atualizado: ${environmentSummaryText(next, availability)}.`
       );
     }
   };
 
   const openDialog = (): void => {
-    dialogContent.append(status);
+    onSurfaceTransitionStart?.();
     if (typeof dialog.showModal === 'function') {
       dialog.showModal();
     } else {
       dialog.setAttribute('open', '');
     }
+    activeSurface = 'dialog';
+    onSurfaceChange?.('dialog');
     closeButton.focus();
   };
 
-  const closeDialog = (): void => {
+  function closeDialog(
+    { restoreFocus = true }: { readonly restoreFocus?: boolean } = {}
+  ): void {
+    if (!dialog.open) {
+      return;
+    }
+    onSurfaceTransitionStart?.();
+    closingTransaction = true;
     if (typeof dialog.close === 'function') {
       dialog.close();
     } else {
       dialog.removeAttribute('open');
-      inner.append(status);
+    }
+    closingTransaction = false;
+    activeSurface = 'strip';
+    onSurfaceChange?.('strip');
+    if (!closingForDesktop && restoreFocus) {
       openButton.focus();
     }
-  };
+  }
 
   const onDialogClose = (): void => {
-    inner.append(status);
+    if (closingTransaction) {
+      return;
+    }
+    if (activeSurface !== 'strip') {
+      onSurfaceTransitionStart?.();
+      activeSurface = 'strip';
+      onSurfaceChange?.('strip');
+    }
     if (closingForDesktop) {
       closingForDesktop = false;
       return;
@@ -384,11 +436,17 @@ export const mountEnvironmentBar = ({
     openButton.focus();
   };
 
+  const onDialogCancel = (event: Event): void => {
+    event.preventDefault();
+    closeDialog();
+  };
+
   const onDialogClick = (event: MouseEvent): void => {
     if (event.target === dialog) {
       closeDialog();
     }
   };
+  const onCloseButton = (): void => closeDialog();
   const onMediaChange = (): void => {
     moveForm();
     refresh();
@@ -396,8 +454,9 @@ export const mountEnvironmentBar = ({
 
   form.addEventListener('change', onFormChange);
   openButton.addEventListener('click', openDialog);
-  closeButton.addEventListener('click', closeDialog);
+  closeButton.addEventListener('click', onCloseButton);
   dialog.addEventListener('click', onDialogClick);
+  dialog.addEventListener('cancel', onDialogCancel);
   dialog.addEventListener('close', onDialogClose);
   media.addEventListener('change', onMediaChange);
   moveForm();
@@ -406,6 +465,17 @@ export const mountEnvironmentBar = ({
   return {
     refresh,
     announce,
+    getAnnouncementSurface: (surface = activeSurface) =>
+      surface === 'dialog'
+        ? {
+            polite: dialogStatus,
+            assertive: dialogAssertiveStatus
+          }
+        : {
+            polite: status,
+            assertive: assertiveStatus
+          },
+    close: closeDialog,
     setScenarioMode: (active) => {
       if (scenarioMode === active) {
         return;
@@ -423,10 +493,15 @@ export const mountEnvironmentBar = ({
       refresh();
     },
     dispose: () => {
+      if (announcementFrame !== undefined) {
+        window.cancelAnimationFrame(announcementFrame);
+        announcementFrame = undefined;
+      }
       form.removeEventListener('change', onFormChange);
       openButton.removeEventListener('click', openDialog);
-      closeButton.removeEventListener('click', closeDialog);
+      closeButton.removeEventListener('click', onCloseButton);
       dialog.removeEventListener('click', onDialogClick);
+      dialog.removeEventListener('cancel', onDialogCancel);
       dialog.removeEventListener('close', onDialogClose);
       media.removeEventListener('change', onMediaChange);
       root.remove();

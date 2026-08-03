@@ -231,7 +231,7 @@ export const mountViewportController = (
       return;
     }
     const viewportSelect = document.querySelector<HTMLSelectElement>(
-      '#koba-environment select[name="viewport"]'
+      '#koba-validation-context select[name="viewport"], #koba-environment select[name="viewport"]'
     );
     const containingDialog = viewportSelect?.closest('dialog');
     if (
@@ -242,7 +242,7 @@ export const mountViewportController = (
       return;
     }
     document
-      .querySelector<HTMLButtonElement>('[data-environment-open]')
+      .querySelector<HTMLButtonElement>('[data-context-open], [data-environment-open]')
       ?.focus();
   };
 

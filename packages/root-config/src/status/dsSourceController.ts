@@ -1,6 +1,6 @@
 import { createDsSourceClient } from './dsSourceClient';
+import type { ContextAnnouncement } from '../context/contextTypes';
 import type {
-  ContextAnnouncement,
   DsSourceClient,
   DsSourceController,
   DsSourceIdentity,

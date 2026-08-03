@@ -7,7 +7,8 @@ import {
 import { constructApplications, constructLayoutEngine, constructRoutes } from 'single-spa-layout';
 import {
   COMPARE_STATE_EVENT,
-  KOBA_ENVIRONMENT_STATE_EVENT
+  KOBA_ENVIRONMENT_STATE_EVENT,
+  type ManifestSummary
 } from '@koba/contract';
 import { fetchKobaManifest } from './catalog/fetchCatalog';
 import {
@@ -22,13 +23,18 @@ import {
   syncActiveNavigationLink,
   syncDocumentTitle
 } from './navigation/shellNavigation';
-import { mountDsSourceBar } from './status/dsSourceBar';
+import { createDsSourceController } from './status/dsSourceController';
+import {
+  createValidationContextCoordinator,
+  type ValidationContextCoordinator
+} from './context/validationContextCoordinator';
 import { suspendWcScreen, syncWcScreen } from './wc/wcScreen';
 import {
   applyEnvironmentStateFromParent,
   announceEnvironmentStatus,
   commitScenarioEnvironmentFromParent,
   getCurrentEnvironmentState,
+  getEnvironmentPresenterPort,
   initializeEnvironmentState,
   mountEnvironmentController,
   setScenarioEnvironmentContext,
@@ -78,6 +84,37 @@ const layoutTemplate = document.querySelector<HTMLTemplateElement>('#single-spa-
 const inventorySnapshot = sampleInventorySnapshot as unknown as SampleInventorySnapshot;
 const embedded = isEmbeddedKobaFrame();
 let viewportController: MountedViewportController | undefined;
+
+const waitForAbortable = <T>(
+  promise: Promise<T>,
+  signal: AbortSignal
+): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const handleAbort = (): void => {
+      cleanup();
+      reject(
+        new DOMException('Inicialização do Koba cancelada.', 'AbortError')
+      );
+    };
+    const cleanup = (): void => {
+      signal.removeEventListener('abort', handleAbort);
+    };
+    if (signal.aborted) {
+      handleAbort();
+      return;
+    }
+    signal.addEventListener('abort', handleAbort, { once: true });
+    promise.then(
+      (value) => {
+        cleanup();
+        resolve(value);
+      },
+      (error: unknown) => {
+        cleanup();
+        reject(error);
+      }
+    );
+  });
 
 if (!layoutTemplate) {
   throw new Error('Layout template "#single-spa-layout" não encontrado no index.html');
@@ -133,10 +170,58 @@ const bindShellNavigation = (
 const bootstrap = async (): Promise<void> => {
   const initialSnapshot = await initializeEmbeddedFrame();
   initializeEnvironmentState(initialSnapshot?.snapshot.environment);
+  const bootstrapLifecycle = new AbortController();
+  const initialContextRoute = parseScenarioRoute(new URL(window.location.href));
+  let resolvedManifestSummary: ManifestSummary | undefined;
+  const manifestPromise = fetchKobaManifest().then((resolvedManifest) => {
+    resolvedManifestSummary = resolvedManifest?.summary;
+    return resolvedManifest;
+  });
+  let validationContextCoordinator: ValidationContextCoordinator | undefined;
+  let scenarioController: ScenarioRouteController | undefined;
+  let activeEnvironmentCommit: AbortController | undefined;
+  let disposeEnvironmentController: (() => void) | undefined;
   const scenarioSettlementTracker = embedded
     ? createScenarioFrameSettlementTracker()
     : undefined;
-  const manifest = await fetchKobaManifest();
+  const handlePageHide = (event: PageTransitionEvent): void => {
+    if (event.persisted) {
+      return;
+    }
+    bootstrapLifecycle.abort();
+    activeEnvironmentCommit?.abort();
+    scenarioSettlementTracker?.dispose();
+    scenarioController?.dispose();
+    validationContextCoordinator?.dispose();
+    viewportController?.dispose();
+    disposeEnvironmentController?.();
+    window.removeEventListener('pagehide', handlePageHide);
+  };
+  window.addEventListener('pagehide', handlePageHide);
+  if (!embedded) {
+    validationContextCoordinator = createValidationContextCoordinator({
+      initialMode:
+        initialContextRoute.kind === 'outside' ? 'full' : 'compact',
+      environment: getEnvironmentPresenterPort(),
+      createSourceController: async (signal) => {
+        await waitForAbortable(manifestPromise, signal);
+        return createDsSourceController({ signal });
+      },
+      getManifestSummary: () => resolvedManifestSummary
+    });
+  }
+  let manifest: Awaited<ReturnType<typeof fetchKobaManifest>>;
+  try {
+    manifest = await waitForAbortable(
+      manifestPromise,
+      bootstrapLifecycle.signal
+    );
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return;
+    }
+    throw error;
+  }
   const catalog = manifest?.components ?? [];
   const scenarioCatalog = manifest
     ? compileScenarioCatalog(KOBA_SCENARIO_DEFINITIONS, manifest)
@@ -165,7 +250,6 @@ const bootstrap = async (): Promise<void> => {
   });
 
   const layoutEngine = constructLayoutEngine({ routes, applications });
-  let scenarioController: ScenarioRouteController | undefined;
   let activePath = window.location.pathname;
   const routeIdentity = (): string => {
     const route = parseScenarioRoute(new URL(window.location.href));
@@ -175,7 +259,6 @@ const bootstrap = async (): Promise<void> => {
   };
   let activeRouteIdentity = routeIdentity();
   let firstViewportSync = true;
-  let activeEnvironmentCommit: AbortController | undefined;
 
   const syncShellScreens = (): void => {
     const nextPath = window.location.pathname;
@@ -187,6 +270,9 @@ const bootstrap = async (): Promise<void> => {
     syncEnvironmentContext(catalog);
     const currentScenarioRoute = parseScenarioRoute(
       new URL(window.location.href)
+    );
+    void validationContextCoordinator?.sync(
+      currentScenarioRoute.kind === 'outside' ? 'full' : 'compact'
     );
     const initialScenarioFocus =
       firstViewportSync &&
@@ -352,8 +438,9 @@ const bootstrap = async (): Promise<void> => {
   bindShellNavigation((origin) => {
     ensureScenarioController()?.captureNavigationOrigin(origin);
   });
-  mountEnvironmentController(catalog, { renderBar: !embedded });
-
+  disposeEnvironmentController = mountEnvironmentController(catalog, {
+    renderBar: false
+  });
   applications.forEach(registerApplication);
   createScenarioRuntimeApplications(
     scenarioCatalog,
@@ -399,9 +486,6 @@ const bootstrap = async (): Promise<void> => {
     }
     markEmbeddedFrameBootstrapped();
     setEmbeddedSnapshotHandler(applyEmbeddedSnapshot);
-  }
-  if (!embedded) {
-    void mountDsSourceBar({ manifestSummary: manifest?.summary });
   }
 };
 

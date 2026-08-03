@@ -1,3 +1,6 @@
+import type { ManifestSummary } from '@koba/contract';
+import type { ContextAnnouncement } from '../context/contextTypes';
+
 export type DsSourceMode = 'dev' | 'build-readonly';
 
 export type DsSourceKind = 'local' | 'published';
@@ -75,16 +78,6 @@ export interface DsSourceSnapshot {
   readonly lastFailure?: DsSourceFailure;
 }
 
-export interface ContextAnnouncement {
-  readonly eventId: string;
-  readonly correlationId: string;
-  readonly producer: 'source' | 'environment';
-  readonly sequence: number;
-  readonly kind: 'progress' | 'success' | 'failure' | 'confirmation';
-  readonly priority: 'polite' | 'assertive';
-  readonly message: string;
-}
-
 export interface DsSourceUiSnapshot {
   readonly source: DsSourceSnapshot;
   readonly selectedCandidateId: string;
@@ -128,4 +121,3 @@ export interface DsSourceClient {
     onProgress: (snapshot: DsSourceSnapshot) => void
   ): Promise<ActivateDsSourceResult>;
 }
-import type { ManifestSummary } from '@koba/contract';

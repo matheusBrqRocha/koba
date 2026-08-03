@@ -8,6 +8,7 @@ import {
   type EnvironmentState,
   type KobaRuntime
 } from '@koba/contract';
+import type { ContextAnnouncement } from '../context/contextTypes';
 import {
   applyEnvironmentState,
   observeGridStages
@@ -27,6 +28,91 @@ let currentCatalog: readonly CatalogComponent[] = [];
 let availability: EnvironmentAvailability = runtimeAvailability();
 let mountedBar: MountedEnvironmentBar | undefined;
 let disposeGridObserver: (() => void) | undefined;
+
+export interface EnvironmentUiSnapshot {
+  readonly state: EnvironmentState;
+  readonly availability: EnvironmentAvailability;
+  readonly scenarioMode: boolean;
+  readonly announcement?: ContextAnnouncement;
+}
+
+export interface EnvironmentPresenterPort {
+  getSnapshot(): EnvironmentUiSnapshot;
+  subscribe(listener: (snapshot: EnvironmentUiSnapshot) => void): () => void;
+  commit(next: EnvironmentState, announcement: string): void;
+  announce(
+    message: string,
+    kind?: 'failure' | 'confirmation'
+  ): void;
+}
+
+const presenterListeners = new Set<
+  (snapshot: EnvironmentUiSnapshot) => void
+>();
+let presenterSequence = 0;
+let presenterOperation = 0;
+const pendingPresenterAnnouncements: ContextAnnouncement[] = [];
+
+const cloneAndFreeze = <T>(value: T): T => {
+  if (Array.isArray(value)) {
+    return Object.freeze(value.map((item) => cloneAndFreeze(item))) as T;
+  }
+  if (value && typeof value === 'object') {
+    return Object.freeze(
+      Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [key, cloneAndFreeze(item)])
+      )
+    ) as T;
+  }
+  return value;
+};
+
+const environmentUiSnapshot = (
+  announcement?: ContextAnnouncement
+): EnvironmentUiSnapshot =>
+  cloneAndFreeze({
+    state: currentState,
+    availability,
+    scenarioMode: scenarioContext !== undefined,
+    ...(announcement ? { announcement } : {})
+  });
+
+const emitPresenterSnapshot = (
+  announcement?: ContextAnnouncement
+): void => {
+  if (announcement && presenterListeners.size === 0) {
+    pendingPresenterAnnouncements.push(announcement);
+    return;
+  }
+  const snapshot = environmentUiSnapshot(announcement);
+  presenterListeners.forEach((listener) => listener(snapshot));
+};
+
+const environmentAnnouncement = (
+  message: string,
+  kind: 'success' | 'failure' | 'confirmation' = 'success'
+): ContextAnnouncement => {
+  presenterSequence += 1;
+  presenterOperation += 1;
+  const correlationId = `environment-${Date.now()}-${presenterOperation}`;
+  return Object.freeze({
+    eventId: `${correlationId}-${presenterSequence}`,
+    correlationId,
+    producer: 'environment',
+    sequence: presenterSequence,
+    kind,
+    priority: kind === 'failure' ? 'assertive' : 'polite',
+    message
+  });
+};
+
+const publishEnvironmentStatus = (
+  message: string,
+  kind: 'success' | 'failure' | 'confirmation' = 'success'
+): void => {
+  emitPresenterSnapshot(environmentAnnouncement(message, kind));
+  mountedBar?.announce(message);
+};
 
 export type ScenarioEnvironmentContext =
   | {
@@ -126,6 +212,7 @@ const applyCurrentState = ({
   applyEnvironmentState(currentState);
   availability = resolveAvailability();
   mountedBar?.refresh();
+  emitPresenterSnapshot();
   if (announce) {
     if (
       contextAtStart?.kind === 'executable' &&
@@ -147,7 +234,7 @@ const applyCurrentState = ({
       (contextAtStart?.kind !== 'framed' ||
         currentState.viewport === 'fluid')
     ) {
-      mountedBar?.announce(announce);
+      publishEnvironmentStatus(announce);
     }
   }
   if (writeUrl) {
@@ -197,6 +284,9 @@ export const commitScenarioEnvironmentFromParent = (): void => {
 export const initializeEnvironmentState = (
   initialState?: EnvironmentState
 ): void => {
+  presenterSequence = 0;
+  presenterOperation = 0;
+  pendingPresenterAnnouncements.length = 0;
   currentState = initialState
     ? normalizeEnvironmentState(initialState)
     : parseEnvironmentState(window.location.search);
@@ -257,6 +347,7 @@ export const syncEnvironmentContext = (
   if (scenarioContext) {
     mountedBar?.setScenarioMode(true);
     mountedBar?.refresh();
+    emitPresenterSnapshot();
     return;
   }
   const hasSelectedAvailableRuntime = currentState.runtimes.some(
@@ -276,11 +367,12 @@ export const syncEnvironmentContext = (
       KOBA_ENVIRONMENT_QUERY_PARAM,
       serializeEnvironmentState(currentState)
     );
-    mountedBar?.announce(
+    publishEnvironmentStatus(
       `A seleção foi ajustada para uma runtime disponível: ${firstAvailableRuntime}.`
     );
   }
   mountedBar?.refresh();
+  emitPresenterSnapshot();
 };
 
 export const setScenarioEnvironmentContext = (
@@ -290,8 +382,33 @@ export const setScenarioEnvironmentContext = (
   availability = resolveAvailability();
   mountedBar?.setScenarioMode(context !== undefined);
   mountedBar?.refresh();
+  emitPresenterSnapshot();
 };
 
-export const announceEnvironmentStatus = (message: string): void => {
-  mountedBar?.announce(message);
+export const announceEnvironmentStatus = (
+  message: string,
+  kind: 'failure' | 'confirmation' = 'confirmation'
+): void => {
+  publishEnvironmentStatus(message, kind);
 };
+
+const environmentPresenterPort: EnvironmentPresenterPort = {
+  getSnapshot: () => environmentUiSnapshot(),
+  subscribe: (listener) => {
+    presenterListeners.add(listener);
+    const pending = pendingPresenterAnnouncements.splice(0);
+    if (pending.length === 0) {
+      listener(environmentUiSnapshot());
+    } else {
+      pending.forEach((announcement) =>
+        listener(environmentUiSnapshot(announcement))
+      );
+    }
+    return () => presenterListeners.delete(listener);
+  },
+  commit: (next, announcement) => setEnvironmentState(next, announcement),
+  announce: announceEnvironmentStatus
+};
+
+export const getEnvironmentPresenterPort = (): EnvironmentPresenterPort =>
+  environmentPresenterPort;
