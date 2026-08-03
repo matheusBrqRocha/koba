@@ -81,6 +81,155 @@ test.describe('cenários públicos de integração', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 
+  test('prioriza o alvo real na primeira dobra com disclosure técnico', async ({
+    page
+  }) => {
+    for (const viewport of [
+      { width: 320, height: 900, maxMountTop: 630, minVisible: 270 },
+      { width: 390, height: 844, maxMountTop: 630, minVisible: 214 },
+      { width: 1440, height: 900, maxMountTop: 600, minVisible: 48 }
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto(scenarioHref());
+      await expect(page.locator('#koba-scenario-status')).toHaveText(
+        'Pronto para validar em Web Component.'
+      );
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'Área de validação' })
+      ).toBeVisible();
+      const pageTitle = page.getByRole('heading', {
+        level: 1,
+        name: 'Ação em card'
+      });
+      await expect(pageTitle).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(
+        page.getByRole('combobox', { name: 'Runtime em execução' })
+      ).toBeFocused();
+      await page.keyboard.press('Tab');
+      expect(
+        await page.evaluate(() =>
+          Boolean(
+            document.activeElement?.closest('[data-koba-scenario-mount]')
+          )
+        )
+      ).toBe(true);
+      await pageTitle.focus();
+      await expect(pageTitle).toBeFocused();
+      await expect(
+        page.locator('.koba-scenario-detail__header .koba-scenario-screen__eyebrow')
+      ).toHaveCount(0);
+      const technical = page.locator('[data-scenario-technical-details]');
+      await expect(technical).not.toHaveAttribute('open', '');
+      await expect(technical.locator('summary')).toContainText(
+        'Detalhes técnicos · 3 componentes · 4 instâncias'
+      );
+      await expect(
+        technical.locator('[data-scenario-metadata="runtime"], [data-scenario-metadata="readiness"]')
+      ).toHaveCount(0);
+
+      const geometry = await page.evaluate(() => {
+        const mount = document.querySelector<HTMLElement>(
+          '[data-koba-scenario-mount]'
+        )!;
+        const node = document.querySelector<HTMLElement>(
+          '[data-koba-scenario-node]'
+        )!;
+        const canvas = document.querySelector<HTMLElement>(
+          '.koba-scenario-canvas'
+        )!;
+        const scenario = document.querySelector<HTMLElement>(
+          '.koba-scenario-detail'
+        )!;
+        const main = document.getElementById('koba-main-content')!;
+        const pageTitle = document.querySelector<HTMLElement>(
+          '[data-scenario-detail] h1'
+        )!;
+        const inspectorSummary = document.querySelector<HTMLElement>(
+          '[data-scenario-event-inspector] > summary'
+        )!;
+        const technicalSummary = document.querySelector<HTMLElement>(
+          '[data-scenario-technical-details] > summary'
+        )!;
+        const mountRect = mount.getBoundingClientRect();
+        const nodeRect = node.getBoundingClientRect();
+        const titleStyle = getComputedStyle(pageTitle);
+        return {
+          mountTop: mountRect.top,
+          mountWidth: mountRect.width,
+          mountHeight: mountRect.height,
+          mountVisible: Math.max(
+            0,
+            Math.min(window.innerHeight, mountRect.bottom) -
+              Math.max(0, mountRect.top)
+          ),
+          nodeVisible: Math.max(
+            0,
+            Math.min(window.innerHeight, nodeRect.bottom) -
+              Math.max(0, nodeRect.top)
+          ),
+          nodeHeight: nodeRect.height,
+          bodyBackground: getComputedStyle(document.body).backgroundImage,
+          mainBackground: getComputedStyle(main).backgroundImage,
+          scenarioBackground: getComputedStyle(scenario).backgroundImage,
+          canvasBackground: getComputedStyle(canvas).backgroundImage,
+          titleBorderWidth: titleStyle.borderTopWidth,
+          titleBoxShadow: titleStyle.boxShadow,
+          titleDecoration: titleStyle.textDecorationLine,
+          inspectorSummaryShadow: getComputedStyle(inspectorSummary).boxShadow,
+          technicalSummaryShadow: getComputedStyle(technicalSummary).boxShadow
+        };
+      });
+      expect(geometry.mountTop).toBeLessThanOrEqual(viewport.maxMountTop);
+      if (viewport.width <= 390) {
+        expect(geometry.mountWidth).toBeGreaterThanOrEqual(
+          viewport.width - 72
+        );
+      }
+      expect(geometry.mountVisible).toBeGreaterThanOrEqual(
+        Math.min(viewport.minVisible, geometry.mountHeight)
+      );
+      expect(geometry.nodeVisible).toBeGreaterThanOrEqual(
+        Math.min(48, geometry.nodeHeight)
+      );
+      expect(geometry.bodyBackground).toBe('none');
+      expect(geometry.mainBackground).toBe('none');
+      expect(geometry.scenarioBackground).toBe('none');
+      expect(geometry.canvasBackground).not.toBe('none');
+      expect(geometry.titleBorderWidth).toBe('0px');
+      expect(geometry.titleBoxShadow).toBe('none');
+      expect(geometry.titleDecoration).toContain('underline');
+      expect(geometry.inspectorSummaryShadow).toBe('none');
+      expect(geometry.technicalSummaryShadow).toBe('none');
+
+      if (viewport.width === 1440) {
+        await technical.locator('summary').click();
+        await expect(technical).toHaveAttribute('open', '');
+        await expect(technical.locator('dt')).toHaveText([
+          'Schema',
+          'Componentes',
+          'Instâncias',
+          'Artefato'
+        ]);
+        await expect(technical).toContainText(
+          'Apenas uma runtime é executada por vez.'
+        );
+        expect(
+          await technical.evaluate((details) =>
+            details.contains(document.getElementById('koba-scenario-status'))
+          )
+        ).toBe(false);
+        const accessibility = await new AxeBuilder({ page })
+          .include('[data-scenario-detail]')
+          .analyze();
+        expect(
+          accessibility.violations,
+          formatViolations(accessibility.violations)
+        ).toEqual([]);
+      }
+    }
+  });
+
   test('abre pelo catálogo, foca após settlement e captura evento real', async ({
     page
   }) => {
@@ -100,8 +249,8 @@ test.describe('cenários públicos de integração', () => {
     await card.focus();
     await card.click();
     const title = page.locator('[data-scenario-detail] h1');
-    await expect(page.getByRole('status').filter({ hasText: 'Cenário pronto' })).toHaveText(
-      'Cenário pronto em Web Component.'
+    await expect(page.getByRole('status').filter({ hasText: 'Pronto para validar' })).toHaveText(
+      'Pronto para validar em Web Component.'
     );
     await expect(title).toBeFocused();
     await expect(page).toHaveTitle(/Ação em card.*Cenário · Koba/);
@@ -132,8 +281,8 @@ test.describe('cenários públicos de integração', () => {
     page
   }) => {
     await page.goto(scenarioHref());
-    await expect(page.getByRole('status').filter({ hasText: 'Cenário pronto' })).toHaveText(
-      'Cenário pronto em Web Component.'
+    await expect(page.getByRole('status').filter({ hasText: 'Pronto para validar' })).toHaveText(
+      'Pronto para validar em Web Component.'
     );
     const runtime = page.getByRole('combobox', { name: 'Runtime em execução' });
     await page.evaluate(async () => {
@@ -177,8 +326,8 @@ test.describe('cenários públicos de integração', () => {
 
     await runtime.focus();
     await runtime.selectOption('react');
-    await expect(page.getByRole('status').filter({ hasText: 'Cenário pronto' })).toHaveText(
-      'Cenário pronto em React.'
+    await expect(page.getByRole('status').filter({ hasText: 'Pronto para validar' })).toHaveText(
+      'Pronto para validar em React.'
     );
 
     await expect(runtime).toBeFocused();
@@ -210,7 +359,7 @@ test.describe('cenários públicos de integração', () => {
 
     await runtime.selectOption('angular');
     await expect(page.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em Angular.'
+      'Pronto para validar em Angular.'
     );
     await expect(runtime).toBeFocused();
     expect(await mountedScenarioApps(page)).toEqual(['@koba/scenario-angular']);
@@ -234,7 +383,7 @@ test.describe('cenários públicos de integração', () => {
     );
     await page.goto(`${target.pathname}${target.search}`);
     const scenarioStatus = page.locator('#koba-scenario-status');
-    await expect(scenarioStatus).toHaveText('Cenário pronto em React.');
+    await expect(scenarioStatus).toHaveText('Pronto para validar em React.');
     await page.evaluate(() => {
       const host = document.getElementById(
         'single-spa-application:@koba/scenario-react'
@@ -269,7 +418,7 @@ test.describe('cenários públicos de integração', () => {
         );
       })
     ).toBe(true);
-    await expect(scenarioStatus).toHaveText('Cenário pronto em React.');
+    await expect(scenarioStatus).toHaveText('Pronto para validar em React.');
     expect(await mountedScenarioApps(page)).toEqual(['@koba/scenario-react']);
 
     await environment
@@ -309,7 +458,7 @@ test.describe('cenários públicos de integração', () => {
       /Ação em card.*Web Component.*Mobile/
     );
     await expect(scenarioStatus).toHaveText(
-      'Cenário pronto em Web Component.'
+      'Pronto para validar em Web Component.'
     );
     await expect
       .poll(() =>
@@ -339,7 +488,7 @@ test.describe('cenários públicos de integração', () => {
     await runtime.focus();
     await runtime.selectOption('react');
     await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}.*runtime=react`));
-    await expect(scenarioStatus).toHaveText('Cenário pronto em React.');
+    await expect(scenarioStatus).toHaveText('Pronto para validar em React.');
     await expect(runtime).toHaveValue('react');
     await expect(runtime).toBeFocused();
     await expect(iframe).toHaveAttribute('data-scenario-frame', 'preserved');
@@ -363,7 +512,7 @@ test.describe('cenários públicos de integração', () => {
       .selectOption('smiles');
     await expect(environmentStatus).toContainText('Smiles');
     await environment.getByRole('checkbox', { name: 'Grid' }).check();
-    await expect(scenarioStatus).toHaveText('Cenário pronto em React.');
+    await expect(scenarioStatus).toHaveText('Pronto para validar em React.');
     await expect(frame.locator('[data-preserved-host="true"]')).toHaveCount(1);
     await expect(frame.locator('html')).toHaveAttribute(
       'data-koba-locale',
@@ -385,7 +534,7 @@ test.describe('cenários públicos de integração', () => {
     await expect(page).toHaveURL(
       new RegExp(`${SCENARIO_KEY}.*runtime=angular`)
     );
-    await expect(scenarioStatus).toHaveText('Cenário pronto em Angular.');
+    await expect(scenarioStatus).toHaveText('Pronto para validar em Angular.');
     await expect(runtime).toBeFocused();
     await environment
       .getByRole('combobox', { name: 'Locale do componente' })
@@ -453,7 +602,7 @@ test.describe('cenários públicos de integração', () => {
       );
       const frame = page.frameLocator('#koba-viewport-frame');
       await expect(frame.locator('#koba-scenario-status')).toHaveText(
-        'Cenário pronto em Web Component.'
+        'Pronto para validar em Web Component.'
       );
 
       const frameMetrics = await frame.locator('body').evaluate(() => {
@@ -473,6 +622,18 @@ test.describe('cenários públicos de integração', () => {
       expect(frameMetrics.height).toBe(preset.height);
       expect(frameMetrics.canvasTop).toBeLessThan(frameMetrics.height * 0.35);
       expect(frameMetrics.mountTop).toBeLessThan(frameMetrics.height * 0.5);
+
+      const technical = frame.locator('[data-scenario-technical-details]');
+      await expect(technical.locator('summary')).toBeVisible();
+      await expect(technical).not.toHaveAttribute('open', '');
+      await technical.locator('summary').click();
+      await expect(technical).toHaveAttribute('open', '');
+      await expect(technical.locator('dt')).toHaveText([
+        'Schema',
+        'Componentes',
+        'Instâncias',
+        'Artefato'
+      ]);
 
       const parentMetrics = await page.evaluate(() => {
         const scroller = document.querySelector('.koba-viewport__scroller');
@@ -529,7 +690,7 @@ test.describe('cenários públicos de integração', () => {
     await page.goto(fixedScenarioHref());
     let frame = page.frameLocator('#koba-viewport-frame');
     await expect(frame.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em Web Component.'
+      'Pronto para validar em Web Component.'
     );
     let runtime = frame.getByRole('combobox', {
       name: 'Runtime em execução'
@@ -538,14 +699,14 @@ test.describe('cenários públicos de integração', () => {
     await runtime.selectOption('react');
     await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}.*runtime=react`));
     await expect(frame.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em React.'
+      'Pronto para validar em React.'
     );
     await expect(runtime).toBeFocused();
 
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}.*runtime=wc`));
     await expect(frame.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em Web Component.'
+      'Pronto para validar em Web Component.'
     );
     await expect(runtime).toHaveValue('wc');
     await expect(runtime).toBeFocused();
@@ -553,7 +714,7 @@ test.describe('cenários públicos de integração', () => {
     await page.goForward();
     await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}.*runtime=react`));
     await expect(frame.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em React.'
+      'Pronto para validar em React.'
     );
     await expect(runtime).toHaveValue('react');
     await expect(runtime).toBeFocused();
@@ -570,7 +731,7 @@ test.describe('cenários públicos de integração', () => {
     frame = page.frameLocator('#koba-viewport-frame');
     runtime = frame.getByRole('combobox', { name: 'Runtime em execução' });
     await expect(frame.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em React.'
+      'Pronto para validar em React.'
     );
     await expect(runtime).toHaveValue('react');
     await expect(frame.locator('html')).toHaveAttribute(
@@ -586,25 +747,25 @@ test.describe('cenários públicos de integração', () => {
     await page.goto(scenarioHref());
     const runtime = page.getByRole('combobox', { name: 'Runtime em execução' });
     await expect(page.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em Web Component.'
+      'Pronto para validar em Web Component.'
     );
     await runtime.focus();
     await runtime.selectOption('react');
     await expect(page.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em React.'
+      'Pronto para validar em React.'
     );
 
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}\\?runtime=wc`));
     await expect(page.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em Web Component.'
+      'Pronto para validar em Web Component.'
     );
     expect(await mountedScenarioApps(page)).toEqual(['@koba/scenario-wc']);
 
     await page.goForward();
     await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}\\?runtime=react`));
     await expect(page.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em React.'
+      'Pronto para validar em React.'
     );
     expect(await mountedScenarioApps(page)).toEqual(['@koba/scenario-react']);
   });
@@ -688,7 +849,7 @@ test.describe('cenários públicos de integração', () => {
     await page.goto(`/scenarios/${SCENARIO_KEY}?runtime=vue`);
     await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}\\?runtime=wc`));
     await expect(page.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em Web Component.'
+      'Pronto para validar em Web Component.'
     );
     await expect(
       page.getByRole('region', { name: 'Contexto de validação' }).getByRole('status')
@@ -728,7 +889,7 @@ test.describe('cenários públicos de integração', () => {
     await page.goto(`/scenarios/${SCENARIO_KEY}`);
     await expect(page).toHaveURL(new RegExp(`${SCENARIO_KEY}\\?runtime=wc`));
     await expect(page.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em Web Component.'
+      'Pronto para validar em Web Component.'
     );
     expect(
       await page
@@ -778,7 +939,7 @@ test.describe('cenários públicos de integração', () => {
 
     await page.goto(scenarioHref());
     await expect(page.locator('#koba-scenario-status')).toHaveText(
-      'Cenário pronto em Web Component.'
+      'Pronto para validar em Web Component.'
     );
     const { dialog: contextDialog } = await openValidationContext(page);
     expect(
@@ -798,7 +959,7 @@ test.describe('cenários públicos de integração', () => {
       await expect(page.locator('.koba-scenario-screen__title')).toBeVisible();
       if (href === scenarioHref()) {
         await expect(page.locator('#koba-scenario-status')).toHaveText(
-          'Cenário pronto em Web Component.'
+          'Pronto para validar em Web Component.'
         );
       } else if (href.includes('inexistente')) {
         await expect(page.locator('#koba-scenario-status')).toHaveText(

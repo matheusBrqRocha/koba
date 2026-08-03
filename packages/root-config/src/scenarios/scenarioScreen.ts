@@ -17,7 +17,6 @@ import {
   blockedScenarioState,
   copyScenarioShellState,
   runningScenarioState,
-  scenarioReadinessText,
   scenarioStatusText,
   type ScenarioShellState
 } from './scenarioShellState';
@@ -123,6 +122,17 @@ const appendDefinition = (
   return group;
 };
 
+const formatQuantity = (
+  count: number,
+  singular: string,
+  plural: string
+): string => `${count} ${count === 1 ? singular : plural}`;
+
+const componentCoverageText = (
+  entry: CompiledScenarioCatalogEntry
+): string =>
+  `${formatQuantity(entry.componentCoverage.uniqueComponentCount, 'componente', 'componentes')} · ${formatQuantity(entry.componentCoverage.componentInstanceCount, 'instância', 'instâncias')}`;
+
 const runtimeCoverageText = (entry: CompiledScenarioCatalogEntry): string => {
   const ready = entry.runtimeCoverage.readyRuntimes.map(
     (runtime) => SCENARIO_RUNTIME_LABELS[runtime]
@@ -186,7 +196,7 @@ const createCatalogCard = (
       ownerDocument,
       'span',
       'koba-scenario-card__components',
-      `${entry.componentCoverage.uniqueComponentCount} componentes · ${entry.componentCoverage.componentInstanceCount} instâncias`
+      componentCoverageText(entry)
     ),
     element(
       ownerDocument,
@@ -394,12 +404,6 @@ export const renderScenarioDetailScreen = (
   pageTitle.tabIndex = -1;
   header.append(
     createBackLink(ownerDocument),
-    element(
-      ownerDocument,
-      'p',
-      'koba-scenario-screen__eyebrow',
-      `${entry.category} · cenário ${entry.definition.schemaVersion}`
-    ),
     pageTitle,
     element(
       ownerDocument,
@@ -426,7 +430,11 @@ export const renderScenarioDetailScreen = (
     ownerDocument,
     metadata,
     'Componentes',
-    `${entry.componentCoverage.uniqueComponentCount} únicos`,
+    formatQuantity(
+      entry.componentCoverage.uniqueComponentCount,
+      'único',
+      'únicos'
+    ),
     'components'
   );
   appendDefinition(
@@ -436,14 +444,6 @@ export const renderScenarioDetailScreen = (
     String(entry.componentCoverage.componentInstanceCount),
     'instances'
   );
-  const runtimeGroup = appendDefinition(
-    ownerDocument,
-    metadata,
-    'Runtime',
-    SCENARIO_RUNTIME_LABELS[currentRuntime],
-    'runtime'
-  );
-  const runtimeMetadata = runtimeGroup.querySelector('dd')!;
   appendDefinition(
     ownerDocument,
     metadata,
@@ -451,15 +451,6 @@ export const renderScenarioDetailScreen = (
     `${catalog.artifact.label} · ${catalog.artifact.id}`,
     'artifact'
   );
-  const readinessGroup = appendDefinition(
-    ownerDocument,
-    metadata,
-    'Estado',
-    scenarioReadinessText(currentState),
-    'readiness'
-  );
-  const readiness = readinessGroup.querySelector('dd')!;
-
   const runtimeField = element(
     ownerDocument,
     'div',
@@ -499,7 +490,25 @@ export const renderScenarioDetailScreen = (
     'Apenas uma runtime é executada por vez. Quando a URL aponta para uma opção indisponível, seus diagnósticos permanecem visíveis.'
   );
   runtimeHelp.id = 'koba-scenario-runtime-help';
-  runtimeField.append(runtimeLabel, runtimeSelect, runtimeHelp);
+  runtimeField.append(runtimeLabel, runtimeSelect);
+
+  const status = element(
+    ownerDocument,
+    'p',
+    'koba-scenario-execution__status'
+  );
+  status.id = 'koba-scenario-status';
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+  status.setAttribute('aria-atomic', 'true');
+  const executionBar = element(
+    ownerDocument,
+    'div',
+    'koba-scenario-execution-bar'
+  );
+  executionBar.setAttribute('role', 'group');
+  executionBar.setAttribute('aria-label', 'Execução do cenário');
+  executionBar.append(runtimeField, status);
 
   const execution = element(
     ownerDocument,
@@ -516,7 +525,7 @@ export const renderScenarioDetailScreen = (
     ownerDocument,
     'h2',
     'koba-scenario-canvas__title',
-    `Execução em ${SCENARIO_RUNTIME_LABELS[currentRuntime]}`
+    'Área de validação'
   );
   canvasTitle.id = 'koba-scenario-canvas-title';
   canvasTitle.tabIndex = -1;
@@ -557,18 +566,34 @@ export const renderScenarioDetailScreen = (
   retryButton.hidden = true;
   statePanel.append(stateTitle, stateMessage, diagnosticList, retryButton);
   canvas.append(canvasTitle, mountPoint, statePanel);
-  const status = element(
+  const technicalDetails = element(
     ownerDocument,
-    'p',
-    'koba-scenario-execution__status'
+    'details',
+    'koba-scenario-technical'
   );
-  status.id = 'koba-scenario-status';
-  status.setAttribute('role', 'status');
-  status.setAttribute('aria-live', 'polite');
-  status.setAttribute('aria-atomic', 'true');
-  execution.append(canvas, status);
+  technicalDetails.dataset.scenarioTechnicalDetails = '';
+  const technicalSummary = element(
+    ownerDocument,
+    'summary',
+    'koba-scenario-technical__summary',
+    `Detalhes técnicos · ${componentCoverageText(entry)}`
+  );
+  const technicalBody = element(
+    ownerDocument,
+    'div',
+    'koba-scenario-technical__body'
+  );
+  technicalBody.append(metadata, runtimeHelp);
+  technicalDetails.append(technicalSummary, technicalBody);
+  execution.append(canvas);
   const inspector = createScenarioEventInspector(ownerDocument);
-  root.append(header, metadata, runtimeField, execution, inspector.root);
+  const evidence = element(
+    ownerDocument,
+    'div',
+    'koba-scenario-evidence'
+  );
+  evidence.append(inspector.root, technicalDetails);
+  root.append(header, executionBar, execution, evidence);
   container.replaceChildren(root);
 
   const setRetryState = (visible: boolean, disabled = false): void => {
@@ -593,7 +618,6 @@ export const renderScenarioDetailScreen = (
       'aria-busy',
       String(currentState.status === 'running')
     );
-    readiness.textContent = scenarioReadinessText(currentState);
     const nextStatus = scenarioStatusText(currentState, currentRuntime);
     if (status.textContent !== nextStatus) {
       status.textContent = nextStatus;
@@ -603,16 +627,17 @@ export const renderScenarioDetailScreen = (
     stateMessage.textContent = '';
 
     if (currentState.status === 'running') {
-      statePanel.dataset.scenarioPanelState = 'running';
-      stateTitle.textContent = scenarioStatusText(currentState, currentRuntime);
       if (currentState.operation === 'retry') {
+        statePanel.hidden = false;
+        statePanel.dataset.scenarioPanelState = 'running';
+        stateTitle.textContent = scenarioStatusText(currentState, currentRuntime);
         stateMessage.textContent =
           'O último resultado permanece disponível até a nova execução terminar.';
         setRetryState(true, true);
       } else {
+        statePanel.hidden = true;
+        delete statePanel.dataset.scenarioPanelState;
         setRetryState(false);
-        stateMessage.textContent =
-          'O canvas será mantido estável enquanto o consumidor real prepara a composição.';
       }
     } else if (currentState.status === 'ready') {
       setRetryState(false);
@@ -649,9 +674,7 @@ export const renderScenarioDetailScreen = (
     currentRuntime = nextRuntime;
     currentCompileResult = entry.runtimes[currentRuntime];
     root.dataset.scenarioRuntime = currentRuntime;
-    runtimeMetadata.textContent = SCENARIO_RUNTIME_LABELS[currentRuntime];
     runtimeSelect.value = currentRuntime;
-    canvasTitle.textContent = `Execução em ${SCENARIO_RUNTIME_LABELS[currentRuntime]}`;
     renderState(state);
   };
 

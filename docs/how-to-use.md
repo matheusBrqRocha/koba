@@ -372,9 +372,11 @@ nem mover o foco. A transição entre Janela atual e um preset fixo troca delibe
 contexto de navegação.
 
 No child embutido, o layout é deliberadamente compacto para deixar o componente na
-primeira dobra. Back-link, eyebrow, descrição e metadados contextuais ficam ocultos apenas
-dentro do iframe porque cenário, runtime e preset já estão identificados no parent. O
-`h1` focável, o seletor de runtime, sua ajuda acessível e o canvas permanecem disponíveis.
+primeira dobra. Back-link e descrição ficam ocultos dentro do iframe porque cenário,
+runtime e preset já estão identificados no parent. O `h1` focável, o seletor de runtime,
+sua ajuda acessível, o canvas e o disclosure **Detalhes técnicos** permanecem disponíveis.
+O disclosure vem depois do alvo e continua recolhido por padrão, sem deslocar o componente
+da primeira dobra.
 O gate geométrico valida Mobile, Tablet e Desktop com o parent em 320 px, sem transferir o
 overflow horizontal do preset para a página externa.
 
@@ -730,18 +732,34 @@ repete API, Controls, exemplos isolados ou documentação que pertence ao Storyb
 
 O detalhe fornece:
 
-- um único `h1`, metadata operacional em `dl` e o select nativo **Runtime em execução**;
-- um canvas nomeado e estável, com `aria-busy` somente durante trabalho pendente;
-- um único status `polite`, irmão imediato e externo ao canvas ocupado;
-- painéis persistentes não-live para loading, avisos, bloqueio e erro;
+- um único `h1`, seguido pelo select nativo **Runtime em execução** e pelo estado da
+  execução;
+- um canvas nomeado e estável, chamado **Área de validação**, com `aria-busy` somente
+  durante trabalho pendente;
+- um único status `polite`, estável, externo ao canvas e aos disclosures;
+- painéis persistentes não-live para avisos, bloqueio, erro e uma tentativa de retry; o
+  loading inicial usa apenas o status estável;
 - retry conectado e desabilitado semanticamente durante uma nova tentativa;
 - Event Inspector não-sticky, limitado aos 50 eventos mais recentes, sem live region e
   com payload formatado como texto inerte;
+- **Detalhes técnicos** recolhidos por padrão, com schema, componentes, instâncias,
+  artefato e a orientação completa sobre runtimes;
 - estados diretos para catálogo vazio, runtime indisponível, chave desconhecida, erro e
   descarte.
 
-A API `setRuntime()` troca runtime, resultado de compilação, metadata, select, título,
-readiness e status no mesmo DOM. Select, canvas, `h2`, mount point e status não são
+A ordem visual é intencional: retorno e título, runtime e status, alvo real no canvas e,
+por último, evidências. Ela permite que Dev e QA encontrem em poucos segundos o que está
+sendo validado, em qual runtime e se a execução está tecnicamente pronta. **Pronto para
+validar** confirma apenas que o cenário terminou de montar e pode receber a rodada de QA;
+não representa aprovação funcional do componente.
+
+O Event Inspector permanece disponível logo após o canvas. Informações de diagnóstico que
+exigem ação, incluindo bloqueio, erro e retry, nunca são escondidas em disclosure.
+Metadados de apoio ficam em **Detalhes técnicos** para não competir com o alvo, mas podem
+ser abertos e consultados sem desmontar o cenário.
+
+A API `setRuntime()` troca runtime, resultado de compilação, select e status no mesmo DOM.
+Select, canvas, `h2`, mount point, status e disclosure técnico não são
 recriados; uma runtime indisponível solicitada por URL permanece selecionada e apresenta os
 diagnósticos bloqueantes. O controlador público segue esta ordem no switch: descartar o
 adapter anterior, limpar os eventos observados, chamar `setRuntime()` e montar somente o
@@ -749,12 +767,19 @@ novo adapter. Controles sem handler ficam desabilitados ou ocultos para não sim
 operação inexistente.
 
 O CSS do checkpoint fica isolado em `scenario-layout.css`. A página usa limites de
-1440/1360 px, padding horizontal de 24 px em SM e 40 px a partir de MD, cards 12/6/4
-colunas e gutters de 16/24 px. Os layouts declarativos mantêm spans e gap vertical, fazem
+1440/1360 px, padding horizontal de 16 px em telas estreitas e 40 px em telas amplas,
+cards 12/6/4 colunas e gutters de 16/24 px. A textura pontilhada decorativa pertence apenas
+ao canvas; o restante do shell usa uma superfície neutra. O controle **Grid** do ambiente
+continua sendo uma ferramenta de QA independente e não é removido por essa simplificação.
+Os layouts declarativos mantêm spans e gap vertical, fazem
 reflow das rows abaixo de 480 px, usam `min-width: 0`, targets mínimos de 48 px, foco
 programático visível, forced colors e reduced motion. O stylesheet não alcança os
 internals ou Shadow DOM do Tangerina e não seleciona tags Tangerina genericamente; apenas
 os hosts e layouts normativos declarados pelo plano recebem classes do Koba.
+
+No mobile, a navegação principal continua como trilho horizontal nativo. Quando a rota
+muda, o item ativo é centralizado apenas se estiver fora da área visível; o usuário ainda
+pode percorrer todos os destinos por toque, teclado ou rolagem horizontal.
 
 O retorno de foco do clear do Inspector vai ao seu heading persistente; o scroll usa
 `nearest` somente quando o alvo está fora da área visível.

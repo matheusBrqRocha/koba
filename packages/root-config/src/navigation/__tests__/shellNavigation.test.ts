@@ -74,7 +74,7 @@ describe('acessibilidade da navegação do shell', () => {
 
     syncActiveNavigationLink('/scenarios/card-action-smoke');
 
-    expect(scrollTo).toHaveBeenCalledWith({ left: 260, behavior: 'auto' });
+    expect(scrollTo).toHaveBeenCalledWith({ left: 320, behavior: 'auto' });
   });
 
   it('move o foco programático para o título principal da nova rota', () => {

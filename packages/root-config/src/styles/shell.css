@@ -27,8 +27,6 @@ body {
   display: flex;
   flex-direction: column;
   background-color: var(--koba-surface);
-  background-image: radial-gradient(circle at 1px 1px, #dcdce4 1px, transparent 0);
-  background-size: 28px 28px;
   color: var(--brq-black);
   font-family: 'Nunito Sans', 'Nunito', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -2542,6 +2540,11 @@ a.koba-inventory-card:hover {
 }
 
 @media (max-width: 640px) {
+  .koba-header {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
   .koba-header__brand {
     flex: none;
   }
@@ -2555,6 +2558,8 @@ a.koba-inventory-card:hover {
     gap: 2px;
     min-width: 0;
     overflow-x: auto;
+    scroll-padding-inline: 8px;
+    scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
 
@@ -2565,8 +2570,10 @@ a.koba-inventory-card:hover {
   .koba-header__link {
     flex: none;
     min-height: 48px;
-    padding: 7px 8px;
-    font-size: 12px;
+    padding: 7px 10px;
+    font-size: 13px;
+    scroll-snap-align: center;
+    white-space: nowrap;
   }
 
   .koba-inventory__coverage-list {

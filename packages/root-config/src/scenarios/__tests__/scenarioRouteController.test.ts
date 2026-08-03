@@ -187,7 +187,7 @@ describe('scenarioRouteController', () => {
     );
 
     expect(document.querySelector('#koba-scenario-status')?.textContent).toBe(
-      'Cenário pronto em Web Component.'
+      'Pronto para validar em Web Component.'
     );
     expect(document.activeElement).toBe(
       document.querySelector('[data-scenario-detail] h1')

@@ -6,7 +6,6 @@ import {
   failedScenarioState,
   readyScenarioState,
   runningScenarioState,
-  scenarioReadinessText,
   scenarioStatusText
 } from '../scenarioShellState';
 
@@ -27,7 +26,7 @@ it('builds immutable operational states with runtime-specific status copy', () =
     'Tentando executar novamente em React…'
   );
   expect(scenarioStatusText(readyScenarioState(), 'angular')).toBe(
-    'Cenário pronto em Angular.'
+    'Pronto para validar em Angular.'
   );
   expect(
     scenarioStatusText(blockedScenarioState([diagnostic]), 'react')
@@ -64,15 +63,8 @@ it('copies diagnostics and runtime errors without retaining sender objects', () 
   expect(copyScenarioShellState(failed)).not.toBe(failed);
 });
 
-it('rejects an empty blocked state and exposes concise readiness labels', () => {
+it('rejects an empty blocked state', () => {
   expect(() => blockedScenarioState([])).toThrow(
     'A blocked scenario requires at least one diagnostic.'
-  );
-  expect(scenarioReadinessText(runningScenarioState('retry'))).toBe(
-    'Nova tentativa'
-  );
-  expect(scenarioReadinessText(readyScenarioState())).toBe('Pronto');
-  expect(scenarioReadinessText(blockedScenarioState([diagnostic]))).toBe(
-    'Bloqueado'
   );
 });

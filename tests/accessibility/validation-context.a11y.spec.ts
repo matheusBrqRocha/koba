@@ -119,7 +119,7 @@ test.describe('portal de contexto da validação', () => {
     await page.setViewportSize({ width: 1440, height: 1200 });
     await page.goto(SCENARIO);
     await expect(page.locator('#koba-scenario-status')).toContainText(
-      'Cenário pronto'
+      'Pronto para validar'
     );
 
     const layout = await page.evaluate(() => {
@@ -155,7 +155,7 @@ test.describe('portal de contexto da validação', () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(SCENARIO);
       await expect(page.locator('#koba-scenario-status')).toContainText(
-        'Cenário pronto'
+        'Pronto para validar'
       );
       const context = page.getByRole('region', {
         name: 'Contexto de validação'

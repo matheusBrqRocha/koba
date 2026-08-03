@@ -153,21 +153,31 @@ it('keeps canvas, heading, mount and status stable across running and ready', as
     runtime: 'react'
   });
   const status = container.querySelector<HTMLElement>('#koba-scenario-status')!;
-  const readiness = container.querySelector<HTMLElement>(
-    '[data-scenario-metadata="readiness"] dd'
+  const technicalDetails = container.querySelector<HTMLDetailsElement>(
+    '[data-scenario-technical-details]'
   )!;
   const marker = document.createElement('span');
   screen.mountPoint.append(marker);
 
   expect(container.querySelectorAll('h1')).toHaveLength(1);
+  expect(container.querySelector('.koba-scenario-detail__header .koba-scenario-screen__eyebrow')).toBeNull();
+  expect(screen.canvasTitle.textContent).toBe('Área de validação');
   expect(screen.canvas.getAttribute('aria-busy')).toBe('true');
-  expect(status.parentElement).toBe(screen.canvas.parentElement);
-  expect(screen.canvas.nextElementSibling).toBe(status);
+  expect(status.closest('[role="group"]')?.getAttribute('aria-label')).toBe(
+    'Execução do cenário'
+  );
+  expect(status.compareDocumentPosition(screen.canvas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.canvas.contains(status)).toBe(false);
   expect(status.textContent).toBe('Carregando cenário em React…');
-  expect(screen.canvas.textContent).toContain('Carregando cenário em React…');
-  expect(readiness.textContent).toBe('Preparando');
-  expect(container.querySelectorAll('.koba-scenario-metadata__item')).toHaveLength(6);
+  expect(screen.canvas.textContent).not.toContain('Carregando cenário em React…');
+  expect(technicalDetails.open).toBe(false);
+  expect(technicalDetails.querySelector('summary')?.textContent).toBe(
+    'Detalhes técnicos · 3 componentes · 4 instâncias'
+  );
+  expect(technicalDetails.querySelectorAll('.koba-scenario-metadata__item')).toHaveLength(4);
+  expect(technicalDetails.querySelector('[data-scenario-metadata="runtime"]')).toBeNull();
+  expect(technicalDetails.querySelector('[data-scenario-metadata="readiness"]')).toBeNull();
+  expect(screen.canvas.compareDocumentPosition(technicalDetails) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const originalCanvas = screen.canvas;
   const originalTitle = screen.canvasTitle;
   const originalMount = screen.mountPoint;
@@ -183,8 +193,7 @@ it('keeps canvas, heading, mount and status stable across running and ready', as
   expect(screen.mountPoint).toBe(originalMount);
   expect(marker.isConnected).toBe(true);
   expect(screen.canvas.getAttribute('aria-busy')).toBe('false');
-  expect(status.textContent).toBe('Cenário pronto em React.');
-  expect(readiness.textContent).toBe('Pronto');
+  expect(status.textContent).toBe('Pronto para validar em React.');
   expect(mutations.length).toBeGreaterThan(0);
   mutations.length = 0;
 
@@ -194,6 +203,47 @@ it('keeps canvas, heading, mount and status stable across running and ready', as
   expect(mutations).toHaveLength(0);
   observer.disconnect();
 });
+
+it.each([
+  {
+    uniqueComponentCount: 1,
+    componentInstanceCount: 1,
+    expected: 'Detalhes técnicos · 1 componente · 1 instância'
+  },
+  {
+    uniqueComponentCount: 0,
+    componentInstanceCount: 2,
+    expected: 'Detalhes técnicos · 0 componentes · 2 instâncias'
+  }
+])(
+  'pluralizes technical coverage for $uniqueComponentCount/$componentInstanceCount',
+  ({ uniqueComponentCount, componentInstanceCount, expected }) => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const catalog = catalogFixture();
+    const baseEntry = catalog.entries[0]!;
+    const entry: CompiledScenarioCatalogEntry = {
+      ...baseEntry,
+      componentCoverage: {
+        uniqueComponentKeys:
+          uniqueComponentCount === 0 ? [] : ['button'],
+        uniqueComponentCount,
+        componentInstanceCount
+      }
+    };
+
+    renderScenarioDetailScreen(container, {
+      catalog,
+      entry,
+      runtime: 'wc'
+    });
+
+    expect(
+      container.querySelector('[data-scenario-technical-details] > summary')
+        ?.textContent
+    ).toBe(expected);
+  }
+);
 
 it('uses a native labelled runtime select and leaves event disposal order to its controller', () => {
   const container = document.createElement('div');
@@ -255,7 +305,12 @@ it('updates runtime evidence in place without replacing stable shell nodes', () 
   const originalTitle = screen.canvasTitle;
   const originalStatus = status;
   const originalFocusTargets = screen.focusTargets;
-  select.focus();
+  const technicalDetails = container.querySelector<HTMLDetailsElement>(
+    '[data-scenario-technical-details]'
+  )!;
+  const technicalSummary = technicalDetails.querySelector<HTMLElement>('summary')!;
+  technicalDetails.open = true;
+  technicalSummary.focus();
 
   screen.setRuntime('angular');
 
@@ -266,20 +321,16 @@ it('updates runtime evidence in place without replacing stable shell nodes', () 
   expect(screen.focusTargets).toBe(originalFocusTargets);
   expect(screen.focusTargets.runtimeSelect).toBe(originalSelect);
   expect(screen.focusTargets.canvasTitle).toBe(originalTitle);
-  expect(document.activeElement).toBe(originalSelect);
+  expect(document.activeElement).toBe(technicalSummary);
+  expect(technicalDetails.open).toBe(true);
   expect(select.value).toBe('angular');
   expect(select.selectedOptions[0]?.disabled).toBe(true);
   expect(screen.root.dataset.scenarioRuntime).toBe('angular');
-  expect(
-    container.querySelector('[data-scenario-metadata="runtime"] dd')?.textContent
-  ).toBe('Angular');
-  expect(screen.canvasTitle.textContent).toBe('Execução em Angular');
+  expect(container.querySelector('[data-scenario-metadata="runtime"]')).toBeNull();
+  expect(screen.canvasTitle.textContent).toBe('Área de validação');
   expect(screen.canvas.getAttribute('aria-busy')).toBe('false');
   expect(status.textContent).toBe('Execução bloqueada em Angular.');
-  expect(
-    container.querySelector('[data-scenario-metadata="readiness"] dd')
-      ?.textContent
-  ).toBe('Bloqueado');
+  expect(container.querySelector('[data-scenario-metadata="readiness"]')).toBeNull();
   expect(container.textContent).toContain('Card is unavailable in Angular.');
 });
 

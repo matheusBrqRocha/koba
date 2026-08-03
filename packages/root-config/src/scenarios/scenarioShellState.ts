@@ -113,23 +113,10 @@ export const scenarioStatusText = (
       : `Carregando cenário em ${label}…`;
   }
   if (state.status === 'ready') {
-    return `Cenário pronto em ${label}.`;
+    return `Pronto para validar em ${label}.`;
   }
   if (state.status === 'blocked') {
     return `Execução bloqueada em ${label}.`;
   }
   return `Não foi possível executar o cenário em ${label}.`;
-};
-
-export const scenarioReadinessText = (state: ScenarioShellState): string => {
-  if (state.status === 'running') {
-    return state.operation === 'retry' ? 'Nova tentativa' : 'Preparando';
-  }
-  if (state.status === 'ready') {
-    return 'Pronto';
-  }
-  if (state.status === 'blocked') {
-    return 'Bloqueado';
-  }
-  return 'Erro de execução';
 };

@@ -14,13 +14,15 @@ const revealNavigationLink = (link: HTMLAnchorElement): void => {
   ) {
     return;
   }
-  const left =
-    linkRect.left < navigationRect.left
-      ? Math.max(
-          0,
-          navigation.scrollLeft - (navigationRect.left - linkRect.left)
-        )
-      : navigation.scrollLeft + (linkRect.right - navigationRect.right);
+  const centered =
+    navigation.scrollLeft +
+    (linkRect.left - navigationRect.left) +
+    (linkRect.right - linkRect.left) / 2 -
+    navigation.clientWidth / 2;
+  const left = Math.min(
+    Math.max(0, centered),
+    navigation.scrollWidth - navigation.clientWidth
+  );
   navigation.scrollTo({ left, behavior: 'auto' });
 };
 

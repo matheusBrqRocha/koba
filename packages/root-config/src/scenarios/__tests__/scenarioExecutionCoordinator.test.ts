@@ -604,7 +604,7 @@ it('keeps scenario announcements and committed DOM unchanged for environment set
   );
 
   expect(statusObserver.takeRecords()).toHaveLength(0);
-  expect(status.textContent).toBe('Cenário pronto em Web Component.');
+  expect(status.textContent).toBe('Pronto para validar em Web Component.');
   expect(marker.isConnected).toBe(true);
   expect(document.activeElement).toBe(marker);
   expect(announceEnvironmentFailure).toHaveBeenCalledOnce();
@@ -661,7 +661,7 @@ it('accepts only the first terminal renderer result and never announces late suc
   expect(container.querySelector('#koba-scenario-status')?.textContent).toBe(
     'Não foi possível executar o cenário em Web Component.'
   );
-  expect(container.textContent).not.toContain('Cenário pronto em Web Component.');
+  expect(container.textContent).not.toContain('Pronto para validar em Web Component.');
   expect(
     container.querySelector('[data-scenario-panel-state="error"]')
   ).toBeTruthy();
@@ -744,7 +744,7 @@ it('preserves a synchronous ready settlement when start throws afterwards', () =
 
   expect(started).toBe(true);
   expect(container.querySelector('#koba-scenario-status')?.textContent).toBe(
-    'Cenário pronto em Web Component.'
+    'Pronto para validar em Web Component.'
   );
   expect(
     container.querySelector('[data-scenario-panel-state="error"]')
@@ -801,7 +801,7 @@ it('does not let an older throwing start corrupt a reentrant newer execution', (
     })
   );
   expect(container.querySelector('#koba-scenario-status')?.textContent).toBe(
-    'Cenário pronto em Web Component.'
+    'Pronto para validar em Web Component.'
   );
   coordinator.dispose();
 });
@@ -1093,7 +1093,7 @@ it('settles an unknown-scenario shell path from context alone', () => {
   expect(prepare).toHaveBeenCalledOnce();
   expect(unknownTitle).toBeDefined();
   expect(document.activeElement).toBe(unknownTitle);
-  expect(container.textContent).not.toContain('Cenário pronto');
+  expect(container.textContent).not.toContain('Pronto para validar');
   expect(terminalSignals).toHaveLength(1);
   expect(terminalSignals[0]).toEqual({
     sessionId: initial.request.sessionId,
