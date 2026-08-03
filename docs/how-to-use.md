@@ -42,7 +42,26 @@ com React 18 e Angular 20.
 
 ## Desenvolvimento com o checkout local
 
-Prepare o Tangerina e inicie o Koba:
+A forma recomendada de iniciar o ambiente completo é:
+
+```bash
+pnpm stack
+```
+
+O comando libera listeners residuais pertencentes ao Koba ou ao Anemoi nas portas 8999,
+9000, 9101, 9102, 9103 e 9200, compila o Tangerina DS, inicia o serviço Anemoi e sobe as
+quatro superfícies do Koba. Ele pode ser executado novamente mesmo quando uma inicialização
+anterior foi interrompida. Use `Ctrl+C` para encerrar; o runner também libera os processos
+filhos e as seis portas. Se outra aplicação ocupar uma dessas portas, o Koba não a encerra:
+a inicialização falha com o PID e o diretório que precisam ser verificados pelo Dev.
+
+Quando o DS já estiver compilado e somente o Koba precisar ser reiniciado:
+
+```bash
+SKIP_DS_BUILD=1 pnpm stack
+```
+
+O fluxo manual equivalente, sem iniciar o serviço Anemoi, é:
 
 ```bash
 pnpm ds:build
@@ -53,10 +72,12 @@ O supervisor prepara e valida a origem antes de iniciar as quatro superfícies:
 
 | Superfície | Endereço |
 | --- | --- |
+| Controller da origem | `http://127.0.0.1:8999` |
 | Shell | `http://localhost:9000` |
 | React | `http://localhost:9101` |
 | Angular | `http://localhost:9102` |
 | Web Component | `http://localhost:9103` |
+| Anemoi | `http://127.0.0.1:9200` |
 
 A barra **Origem do Design System**, logo abaixo do cabeçalho, mostra:
 
@@ -1096,6 +1117,7 @@ como procedimento de rotina.
 | `STALE_REVISION` | A origem mudou em outra aba; atualize a página e tente novamente. |
 | `BUSY` | Aguarde a troca atual terminar. |
 | `ROLLBACK_FAILED` | Interrompa a validação e peça ao Dev para reiniciar o supervisor. |
+| `EADDRINUSE` ou `STACK_PORT_FOREIGN` ao iniciar `pnpm stack` | Confirme que está executando a versão atual do branch. O runner libera processos do Koba/Anemoi em 8999, 9000, 9101, 9102, 9103 e 9200, mas preserva qualquer aplicação estrangeira e informa seu PID/diretório. |
 | Ambiente não restaura pela URL | Confirme que `env` contém JSON válido e `version: 3`; URLs v1/v2 migram para locale pt-BR, v1 também migra para **Janela atual**, e campos inválidos voltam individualmente ao default. |
 | Locale muda, mas o texto não traduz | Confira o badge: `lang apenas` significa que a origem não declarou prop compatível. Mesmo com `objeto` ou `código`, tradução depende do contrato real do componente; compare WC, React e Angular e registre divergências. |
 | Locale diverge dentro de viewport fixo | Aguarde o status **aplicado** e confira `data-koba-locale` nos hosts. Em componentes, falha de confirmação restaura **Janela atual**; em cenários, o preset permanece e o parent mostra o timeout sem aceitar evidência parcial. |
