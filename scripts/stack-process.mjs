@@ -1,4 +1,6 @@
 import { isAbsolute, relative, resolve } from 'node:path';
+import { Transform } from 'node:stream';
+import { finished } from 'node:stream/promises';
 
 const isInsideRoot = (cwd, root) => {
   const path = relative(resolve(root), resolve(cwd));
@@ -98,6 +100,73 @@ export const observeStackChild = (child) =>
     );
     child.once('exit', (code, signal) => resolveResult({ code, signal }));
   });
+
+export const createStackOutputGate = (isShutdownRequested) => {
+  let disposition = 'pending';
+  let buffered = [];
+  let finishStream;
+
+  const stream = new Transform({
+    transform(chunk, _encoding, callback) {
+      if (!isShutdownRequested() || disposition === 'flush') {
+        callback(null, chunk);
+        return;
+      }
+      if (disposition === 'pending') buffered.push(Buffer.from(chunk));
+      callback();
+    },
+    flush(callback) {
+      if (isShutdownRequested() && disposition === 'pending') {
+        finishStream = callback;
+        return;
+      }
+      callback();
+    }
+  });
+
+  const complete = (shutdownWasClean) => {
+    if (disposition !== 'pending') return;
+    disposition = shutdownWasClean ? 'discard' : 'flush';
+    if (disposition === 'flush') {
+      for (const chunk of buffered) stream.push(chunk);
+    }
+    buffered = [];
+    if (finishStream) {
+      const finish = finishStream;
+      finishStream = undefined;
+      finish();
+    }
+  };
+
+  return { stream, complete };
+};
+
+export const forwardStackOutput = (stream, target, isShutdownRequested) => {
+  const gate = createStackOutputGate(isShutdownRequested);
+  stream.pipe(gate.stream).pipe(target, { end: false });
+  const cleanup = () => {
+    stream.unpipe(gate.stream);
+    gate.stream.unpipe(target);
+  };
+  let finishPromise;
+  const finish = (shutdownWasClean) => {
+    if (finishPromise) return finishPromise;
+    finishPromise = (async () => {
+      const outputDelivered = finished(gate.stream, { cleanup: true });
+      gate.complete(shutdownWasClean);
+      stream.unpipe(gate.stream);
+      stream.destroy();
+      gate.stream.end();
+      try {
+        await outputDelivered;
+      } finally {
+        cleanup();
+      }
+    })();
+    return finishPromise;
+  };
+  return { finish };
+};
 
 export const settleStackShutdown = async (stopOperations, cleanup) => {
   const stopResults = await Promise.allSettled(stopOperations);

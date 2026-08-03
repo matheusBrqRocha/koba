@@ -53,7 +53,9 @@ O comando libera listeners residuais pertencentes ao Koba ou ao Anemoi nas porta
 quatro superfícies do Koba. Ele pode ser executado novamente mesmo quando uma inicialização
 anterior foi interrompida. Use `Ctrl+C` para encerrar; o runner também libera os processos
 filhos e as seis portas. Se outra aplicação ocupar uma dessas portas, o Koba não a encerra:
-a inicialização falha com o PID e o diretório que precisam ser verificados pelo Dev.
+a inicialização falha com o PID e o diretório que precisam ser verificados pelo Dev. No
+encerramento, mensagens genéricas de interrupção dos runners filhos só são ocultadas depois
+que a limpeza termina sem falhas; se houver erro real, os diagnósticos retidos são exibidos.
 
 Quando o DS já estiver compilado e somente o Koba precisar ser reiniciado:
 

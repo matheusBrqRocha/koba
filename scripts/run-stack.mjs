@@ -6,6 +6,7 @@ import { resolveDsRoot } from '../vite-plugins/ds-root.mjs';
 import {
   classifyStackChildExit,
   createStackPortCleaner,
+  forwardStackOutput,
   isLsofNoMatch,
   observeStackChild,
   settleStackShutdown
@@ -101,12 +102,19 @@ const runSync = (command, args, cwd) => {
   execFileSync(command, args, { cwd, stdio: 'inherit' });
 };
 
-const runService = (command, args, cwd) =>
-  spawn(command, args, {
+const outputGates = [];
+const runService = (command, args, cwd, isShutdownRequested) => {
+  const child = spawn(command, args, {
     cwd,
     detached: true,
-    stdio: 'inherit'
+    stdio: ['inherit', 'pipe', 'pipe']
   });
+  outputGates.push(
+    forwardStackOutput(child.stdout, process.stdout, isShutdownRequested),
+    forwardStackOutput(child.stderr, process.stderr, isShutdownRequested)
+  );
+  return child;
+};
 
 const signalGroup = (child, signal) => {
   if (!child.pid) return;
@@ -174,13 +182,19 @@ process.on('SIGINT', onSigint);
 process.on('SIGTERM', onSigterm);
 
 log(`subindo Anemoi service em ${ANEMOI_ROOT} (porta 9200)`);
-const anemoi = runService('npm', ['run', 'service'], ANEMOI_ROOT);
+const isShutdownRequested = () => Boolean(requestedSignal);
+const anemoi = runService(
+  'npm',
+  ['run', 'service'],
+  ANEMOI_ROOT,
+  isShutdownRequested
+);
 const anemoiResult = observeStackChild(anemoi);
 
 log(
   'subindo Koba (root-config :9000, mfe-react :9101, mfe-angular :9102, mfe-wc :9103)'
 );
-const koba = runService('pnpm', ['dev'], KOBA_ROOT);
+const koba = runService('pnpm', ['dev'], KOBA_ROOT, isShutdownRequested);
 const kobaResult = observeStackChild(koba);
 
 let shutdownPromise;
@@ -230,6 +244,18 @@ try {
   await shutdown(requestedSignal ?? 'fim do processo');
 } catch (cause) {
   shutdownFailure = cause;
+}
+
+const shutdownWasClean = !lifecycleFailure && !shutdownFailure;
+try {
+  await Promise.all(outputGates.map((gate) => gate.finish(shutdownWasClean)));
+} catch (cause) {
+  shutdownFailure = shutdownFailure
+    ? new AggregateError(
+        [shutdownFailure, cause],
+        'A stack encontrou erros ao encerrar serviços e canais de saída.'
+      )
+    : cause;
 } finally {
   process.removeListener('SIGINT', onSigint);
   process.removeListener('SIGTERM', onSigterm);

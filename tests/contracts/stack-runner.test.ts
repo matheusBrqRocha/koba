@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 // @ts-expect-error The runtime configuration is an ESM module without TypeScript declarations.
 import {
@@ -8,7 +9,9 @@ import {
 // @ts-expect-error The runtime helper is an ESM module without TypeScript declarations.
 import {
   classifyStackChildExit,
+  createStackOutputGate,
   createStackPortCleaner,
+  forwardStackOutput,
   isLsofNoMatch,
   observeStackChild,
   settleStackShutdown
@@ -141,6 +144,50 @@ describe('Koba stack runner', () => {
       )
     ).rejects.toThrow('Falha ao encerrar a stack');
     expect(cleanup).toHaveBeenCalledOnce();
+  });
+
+  it('discards buffered child output only after a clean shutdown', () => {
+    const output: string[] = [];
+    let shutdownRequested = false;
+    const gate = createStackOutputGate(() => shutdownRequested);
+    gate.stream.on('data', (chunk) => output.push(chunk.toString()));
+
+    gate.stream.write('Vite ready\n');
+    shutdownRequested = true;
+    gate.stream.end('[ELIFECYCLE] Command failed.\n');
+    gate.complete(true);
+
+    expect(output.join('')).toBe('Vite ready\n');
+  });
+
+  it('flushes buffered child diagnostics after a shutdown failure', () => {
+    const output: string[] = [];
+    let shutdownRequested = false;
+    const gate = createStackOutputGate(() => shutdownRequested);
+    gate.stream.on('data', (chunk) => output.push(chunk.toString()));
+
+    shutdownRequested = true;
+    gate.stream.end('fatal: cleanup denied\n');
+    expect(output).toEqual([]);
+
+    gate.complete(false);
+
+    expect(output.join('')).toBe('fatal: cleanup denied\n');
+  });
+
+  it('finishes forwarding even when a descendant keeps the source open', async () => {
+    const source = new PassThrough();
+    const target = new PassThrough();
+    const output: string[] = [];
+    target.on('data', (chunk) => output.push(chunk.toString()));
+
+    const forwarding = forwardStackOutput(source, target, () => true);
+    source.write('fatal: detached child inherited stderr\n');
+
+    await forwarding.finish(false);
+
+    expect(output.join('')).toBe('fatal: detached child inherited stderr\n');
+    expect(source.destroyed).toBe(true);
   });
 
   it('accepts a child signal only after the runner requested shutdown', () => {
