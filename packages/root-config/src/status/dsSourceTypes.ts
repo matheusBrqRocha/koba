@@ -13,71 +13,100 @@ export type DsSourcePhase =
   | 'fatal';
 
 export interface DsPackageSummary {
-  name: string;
-  version: string;
-  source: 'local' | 'registry' | 'tarball';
-  integrity?: string;
+  readonly name: string;
+  readonly version: string;
+  readonly source: 'local' | 'registry' | 'tarball';
+  readonly integrity?: string;
 }
 
 export interface DsSourceIdentity {
-  kind: DsSourceKind;
-  id: string;
-  label: string;
-  fingerprint?: string;
-  branch?: string;
-  commit?: string;
-  dirty?: boolean;
-  buildFresh?: boolean;
-  manifest?: ManifestSummary;
-  packages: readonly DsPackageSummary[];
+  readonly kind: DsSourceKind;
+  readonly id: string;
+  readonly label: string;
+  readonly fingerprint?: string;
+  readonly branch?: string;
+  readonly commit?: string;
+  readonly dirty?: boolean;
+  readonly buildFresh?: boolean;
+  readonly manifest?: ManifestSummary;
+  readonly packages: readonly DsPackageSummary[];
 }
 
 export interface DsSourceCandidate {
-  kind: DsSourceKind;
-  id: string;
-  label: string;
-  description?: string;
-  availability: 'selectable' | 'configuration-error';
-  diagnostics: readonly string[];
+  readonly kind: DsSourceKind;
+  readonly id: string;
+  readonly label: string;
+  readonly description?: string;
+  readonly availability: 'selectable' | 'configuration-error';
+  readonly diagnostics: readonly string[];
 }
 
 export interface DsSourceFailure {
-  code: string;
-  stage: 'resolve' | 'prepare' | 'validate' | 'restart' | 'rollback';
-  message: string;
-  previousSourcePreserved: boolean;
-  retryable: boolean;
-  candidateId?: string;
-  diagnostics: readonly (
-    | string
-    | {
-        packageName?: string;
-        message: string;
+  readonly code: string;
+  readonly stage: 'resolve' | 'prepare' | 'validate' | 'restart' | 'rollback';
+  readonly message: string;
+  readonly previousSourcePreserved: boolean;
+  readonly retryable: boolean;
+  readonly candidateId?: string;
+  readonly diagnostics: readonly (
+      | string
+      | {
+        readonly packageName?: string;
+        readonly message: string;
       }
   )[];
 }
 
 export interface DsSourceOperation {
-  id: string;
-  phase: Exclude<DsSourcePhase, 'idle' | 'ready' | 'failed' | 'fatal'>;
-  message: string;
-  candidateId: string;
+  readonly id: string;
+  readonly phase: Exclude<DsSourcePhase, 'idle' | 'ready' | 'failed' | 'fatal'>;
+  readonly message: string;
+  readonly candidateId: string;
 }
 
 export interface DsSourceSnapshot {
-  schemaVersion: 1;
-  mode: DsSourceMode;
-  revision: number;
-  phase: DsSourcePhase;
-  active: DsSourceIdentity;
-  candidates: readonly DsSourceCandidate[];
-  operation?: DsSourceOperation;
-  lastFailure?: DsSourceFailure;
+  readonly schemaVersion: 1;
+  readonly mode: DsSourceMode;
+  readonly revision: number;
+  readonly phase: DsSourcePhase;
+  readonly active: DsSourceIdentity;
+  readonly candidates: readonly DsSourceCandidate[];
+  readonly operation?: DsSourceOperation;
+  readonly lastFailure?: DsSourceFailure;
+}
+
+export interface ContextAnnouncement {
+  readonly eventId: string;
+  readonly correlationId: string;
+  readonly producer: 'source' | 'environment';
+  readonly sequence: number;
+  readonly kind: 'progress' | 'success' | 'failure' | 'confirmation';
+  readonly priority: 'polite' | 'assertive';
+  readonly message: string;
+}
+
+export interface DsSourceUiSnapshot {
+  readonly source: DsSourceSnapshot;
+  readonly selectedCandidateId: string;
+  readonly busy: boolean;
+  readonly canApply: boolean;
+  readonly retryCandidateId?: string;
+  readonly canRetry: boolean;
+  readonly announcement?: ContextAnnouncement;
+}
+
+export interface DsSourceController {
+  getSnapshot(): DsSourceUiSnapshot;
+  subscribe(listener: (snapshot: DsSourceUiSnapshot) => void): () => void;
+  selectCandidate(candidateId: string): void;
+  applySelection(): Promise<void>;
+  retry(): Promise<void>;
+  dispose(): void;
 }
 
 export interface ActivateDsSourceCommand {
-  candidateId: string;
-  expectedRevision: number;
+  readonly candidateId: string;
+  readonly expectedRevision: number;
 }
 
 export type ActivateDsSourceResult =

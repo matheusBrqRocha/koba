@@ -183,6 +183,97 @@ test.describe('barra de origem do Design System', () => {
     widths.forEach((width) => expect(width).toBeLessThanOrEqual(342));
   });
 
+  test('reserva a geometria mobile enquanto identifica a origem', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('http://127.0.0.1:8999/api/ds-source', async (route) => {
+      await gate;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Access-Control-Allow-Origin': 'http://localhost:9000' },
+        body: JSON.stringify(routedSnapshot())
+      });
+    });
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const bar = page.getByRole('complementary', {
+      name: 'Origem do Design System'
+    });
+    await expect(bar.getByRole('status')).toHaveText(
+      'Identificando origem do Design System…'
+    );
+    const loadingHeight = await bar.evaluate(
+      (element) => element.getBoundingClientRect().height
+    );
+    await expect(bar.locator('.koba-ds-source__controls')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    );
+
+    release();
+    await expect(bar.getByRole('combobox', { name: 'Usar origem' })).toBeVisible();
+    const readyHeight = await bar.evaluate(
+      (element) => element.getBoundingClientRect().height
+    );
+
+    expect(Math.abs(readyHeight - loadingHeight)).toBeLessThanOrEqual(24);
+  });
+
+  test('distingue stale de falha e preserva o grid do notice no desktop e mobile', async ({
+    page
+  }) => {
+    const staleSnapshot = routedSnapshot();
+    staleSnapshot.active.buildFresh = false;
+    await routeSnapshot(page, staleSnapshot);
+    await page.reload();
+
+    const bar = page.getByRole('complementary', {
+      name: 'Origem do Design System'
+    });
+    const notice = bar.locator("[data-source-notice='stale']");
+    await expect(notice).toContainText('Build local defasado.');
+    await expect(notice.locator('.koba-ds-source__notice-icon')).toHaveText('⚠');
+    expect(
+      await notice.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const copy = getComputedStyle(
+          element.querySelector<HTMLElement>('.koba-ds-source__notice-copy')!
+        );
+        const actions = getComputedStyle(
+          element.querySelector<HTMLElement>('.koba-ds-source__alert-actions')!
+        );
+        return {
+          backgroundColor: style.backgroundColor,
+          borderColor: style.borderTopColor,
+          copyColumn: copy.gridColumnStart,
+          actionsColumn: actions.gridColumnStart
+        };
+      })
+    ).toEqual({
+      backgroundColor: 'rgb(255, 248, 234)',
+      borderColor: 'rgb(201, 130, 18)',
+      copyColumn: '1',
+      actionsColumn: '2'
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(notice).toBeVisible();
+    expect(
+      await notice.locator('.koba-ds-source__alert-actions').evaluate(
+        (element) => getComputedStyle(element).gridColumnStart
+      )
+    ).toBe('1');
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+      )
+    ).toBe(true);
+  });
+
   test('preserva distinção de controles e foco em cores forçadas', async ({
     page
   }) => {
@@ -228,8 +319,9 @@ test.describe('barra de origem do Design System', () => {
     const bar = page.getByRole('complementary', {
       name: 'Origem do Design System'
     });
-    const alert = bar.getByRole('alert');
+    const alert = bar.locator('[data-source-failure]');
     await expect(alert).toContainText('A origem anterior continua ativa');
+    await expect(bar.getByRole('alert')).toHaveText('');
     await expect(
       alert.getByRole('button', { name: 'Tentar novamente' })
     ).toBeVisible();

@@ -948,6 +948,38 @@ A operação é transacional:
 Se a candidata falhar, o supervisor tenta restaurar a origem anterior e informa se ela
 foi preservada. Use **Tentar novamente** apenas depois de corrigir a causa exibida.
 
+### Como interpretar e operar a barra de origem
+
+A barra usa uma única leitura compartilhada da origem durante toda a navegação. Assim,
+catálogo, comparação e cenários mostram a mesma identidade ativa, o mesmo estado da troca
+e a mesma orientação de recuperação. Ao iniciar, ela mantém seu espaço reservado e exibe
+**Identificando origem do Design System…**; aguarde os controles aparecerem antes de
+começar uma validação.
+
+Os estados visuais têm uma ordem intencional:
+
+- **falha**: mensagem persistente em vermelho, diagnóstico e recuperação disponível;
+- **aplicando**: controles nativamente desabilitados até existir um resultado estável;
+- **build local defasado**: aviso amarelo com `⚠`; recompile antes de gerar evidência;
+- **alterações locais**: informação de procedência, não uma falha;
+- **pronta para validação**: a origem pode ser usada na rodada atual.
+
+Avisos que já existiam quando a página foi aberta continuam visíveis, mas não são
+reanunciados como se tivessem acabado de acontecer. Durante uma ação, o Koba anuncia o
+progresso e apenas um resultado terminal. Se uma confirmação também revelar um build
+defasado, confirmação e orientação são apresentadas juntas. Em falhas recuperáveis,
+**Tentar novamente** fica descrito pela causa e pelo próximo passo recomendado.
+
+Se outra aba ou processo já estiver trocando a origem, o Koba acompanha essa operação. Ao
+terminar, ele confirma a origem estável; se não conseguir comprovar o término, sai do estado
+ocupado, mantém uma falha persistente e oferece **Tentar novamente**, em vez de deixar os
+controles bloqueados indefinidamente.
+
+No modo Dev, selecionar uma candidata apenas cria uma alteração pendente; a troca começa
+somente em **Aplicar origem e recarregar Koba**. No build entregue para QA, a barra é
+somente leitura. QA deve conferir identidade, fingerprint e versões, mas não prepara nem
+troca a origem.
+
 ## Build para QA
 
 Build usando o checkout local:

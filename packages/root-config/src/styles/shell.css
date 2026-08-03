@@ -1002,6 +1002,9 @@ code {
   --koba-source-pending-text: #6b4308;
   --koba-source-error-bg: #fff1f1;
   --koba-source-error-text: #7a1d21;
+  --koba-source-warning-bg: #fff8ea;
+  --koba-source-warning-border: #c98212;
+  --koba-source-warning-text: #6b4308;
   flex: none;
   width: 100%;
   border-bottom: 1px solid var(--koba-border);
@@ -1094,6 +1097,11 @@ code {
   align-items: end;
   gap: 12px;
   min-width: 0;
+}
+
+.koba-ds-source[data-phase='loading'] .koba-ds-source__controls {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .koba-ds-source[data-mode='build-readonly'] .koba-ds-source__controls {
@@ -1215,8 +1223,40 @@ code {
   color: var(--koba-source-error-text);
 }
 
+.koba-ds-source__alert[data-source-notice='stale'] {
+  border-color: var(--koba-source-warning-border);
+  background-color: var(--koba-source-warning-bg);
+  color: var(--koba-source-warning-text);
+}
+
+.koba-ds-source__notice-copy {
+  display: grid;
+  grid-column: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.koba-ds-source__notice-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.koba-ds-source__notice-text {
+  min-width: 0;
+}
+
 .koba-ds-source__alert-actions {
   display: flex;
+  grid-column: 2;
   align-items: center;
   gap: 8px;
 }
@@ -1248,6 +1288,12 @@ code {
   font-size: 13px;
   font-weight: 750;
   line-height: 1.55;
+}
+
+.koba-ds-source__recovery-message {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .koba-ds-source__details {
@@ -1370,6 +1416,11 @@ code {
   .koba-ds-source__alert-actions {
     align-items: stretch;
     flex-direction: column;
+    grid-column: 1;
+  }
+
+  .koba-ds-source__notice-copy {
+    grid-column: 1;
   }
 
   .koba-ds-source__failure-details {

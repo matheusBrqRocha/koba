@@ -107,7 +107,10 @@ test.describe('comparação WC, React e Angular', () => {
       await panes.nth(index).locator('tgr-button').click();
     }
 
-    const detailStyles = await page.locator('[data-event-detail]').evaluateAll((details) =>
+    const eventDetails = page.locator('[data-event-detail]');
+    await expect(eventDetails).toHaveCount(3);
+
+    const detailStyles = await eventDetails.evaluateAll((details) =>
       details.map((detail) => {
         const style = getComputedStyle(detail);
         return {

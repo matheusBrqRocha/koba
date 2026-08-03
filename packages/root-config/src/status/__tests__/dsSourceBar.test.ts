@@ -91,6 +91,14 @@ const createClient = (
   })
 });
 
+const deferred = <T>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
+};
+
 describe('mountDsSourceBar', () => {
   beforeEach(() => {
     document.body.innerHTML = `
@@ -107,7 +115,14 @@ describe('mountDsSourceBar', () => {
       snapshot: localSnapshot()
     });
 
-    await mountDsSourceBar({ client, storage: storage() });
+    await mountDsSourceBar({
+      client,
+      storage: storage(),
+      requestFrame: (callback) => {
+        callback(0);
+        return 1;
+      }
+    });
 
     const bar = document.getElementById('koba-ds-source')!;
     expect(document.querySelector('.koba-header')?.nextElementSibling).toBe(bar);
@@ -145,6 +160,146 @@ describe('mountDsSourceBar', () => {
     expect(
       document.querySelector('#koba-ds-source-slot > #koba-ds-source')
     ).not.toBeNull();
+  });
+
+  it('reserva a superfície estável antes de o inspect assíncrono terminar', async () => {
+    const inspected = deferred<DsSourceSnapshot>();
+    const mounted = mountDsSourceBar({
+      client: { inspect: vi.fn(() => inspected.promise), activate: vi.fn() },
+      storage: storage()
+    });
+
+    const loadingBar = document.querySelector<HTMLElement>(
+      '.koba-header + #koba-ds-source'
+    )!;
+    expect(loadingBar).not.toBeNull();
+    const loadingIdentity = loadingBar.querySelector<HTMLElement>(
+      '.koba-ds-source__identity'
+    )!;
+    expect(loadingIdentity.getAttribute('aria-busy')).toBe('true');
+    expect(loadingBar.textContent).toContain(
+      'Identificando origem do Design System…'
+    );
+    expect(
+      loadingBar.querySelector<HTMLElement>('.koba-ds-source__controls')?.hidden
+    ).toBe(false);
+    expect(
+      loadingBar
+        .querySelector<HTMLElement>('.koba-ds-source__controls')
+        ?.getAttribute('aria-hidden')
+    ).toBe('true');
+    expect(getByRole(loadingBar, 'status').closest('[aria-busy="true"]')).toBeNull();
+    expect(loadingBar.querySelector<HTMLSelectElement>('select')?.disabled).toBe(
+      true
+    );
+    expect(loadingBar.querySelector<HTMLButtonElement>('button')?.disabled).toBe(
+      true
+    );
+
+    inspected.resolve(localSnapshot());
+    await mounted;
+    expect(document.getElementById('koba-ds-source')?.textContent).toContain(
+      'Checkout local'
+    );
+    expect(loadingIdentity.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it.each([
+    ['healthy', localSnapshot({ active: { ...localSnapshot().active, dirty: false } })],
+    ['dirty', localSnapshot()],
+    [
+      'stale',
+      localSnapshot({ active: { ...localSnapshot().active, buildFresh: false } })
+    ],
+    [
+      'busy',
+      localSnapshot({
+        phase: 'validating',
+        operation: {
+          id: 'operation-1',
+          phase: 'validating',
+          message: 'Validando a geração candidata…',
+          candidateId: 'alpha-integrada'
+        }
+      })
+    ],
+    [
+      'failure',
+      localSnapshot({
+        phase: 'failed',
+        lastFailure: {
+          code: 'VALIDATION_FAILED',
+          stage: 'validate',
+          message: 'Falha de validação.',
+          previousSourcePreserved: true,
+          retryable: true,
+          candidateId: 'alpha-integrada',
+          diagnostics: []
+        }
+      })
+    ]
+  ])('consome a classificação compartilhada %s no presenter full', async (state, snapshot) => {
+    await mountDsSourceBar({
+      client: { inspect: vi.fn().mockResolvedValue(snapshot), activate: vi.fn() },
+      storage: storage()
+    });
+
+    const bar = document.getElementById('koba-ds-source')!;
+    expect(bar.dataset.sourceState).toBe(state);
+    expect(
+      bar
+        .querySelector('.koba-ds-source__identity')
+        ?.getAttribute('aria-busy')
+    ).toBe(String(state === 'busy'));
+    expect(bar.dataset.sourceInvalid).toBe(String(state === 'failure'));
+    expect(getByRole(bar, 'status').closest('[aria-busy="true"]')).toBeNull();
+    if (state === 'stale') {
+      expect(bar.querySelector('[data-source-failure]')?.textContent).toContain(
+        'Build local defasado.'
+      );
+      expect(bar.textContent).toContain(
+        'Recompile o checkout local antes de validar.'
+      );
+      expect(getByRole(bar, 'status').textContent).toBe('');
+    } else if (state === 'failure') {
+      expect(bar.querySelector('[data-source-failure]')?.textContent).toContain(
+        'Falha de validação. A origem anterior continua ativa.'
+      );
+      expect(bar.textContent).toContain(
+        'Tente novamente para revalidar esta origem.'
+      );
+    } else if (state === 'busy') {
+      expect(getByRole(bar, 'status').textContent).toBe(
+        'Validando a geração candidata…'
+      );
+    } else if (state === 'dirty') {
+      expect(bar.textContent).toContain('alterações locais');
+    } else {
+      expect(bar.querySelector('[data-source-failure]')?.hasAttribute('hidden')).toBe(
+        true
+      );
+    }
+  });
+
+  it('promove phase fatal mesmo sem lastFailure no snapshot', async () => {
+    await mountDsSourceBar({
+      client: {
+        inspect: vi.fn().mockResolvedValue(
+          localSnapshot({ phase: 'fatal', lastFailure: undefined })
+        ),
+        activate: vi.fn()
+      },
+      storage: storage()
+    });
+
+    const bar = document.getElementById('koba-ds-source')!;
+    expect(bar.dataset.sourceState).toBe('failure');
+    expect(bar.querySelector('[data-source-failure]')?.textContent).toContain(
+      'A origem do Design System está indisponível.'
+    );
+    expect(bar.textContent).toContain(
+      'Revise o diagnóstico e prepare novamente a origem.'
+    );
   });
 
   it('exibe quantidade e cobertura do manifesto nos detalhes sem criar novo anúncio', async () => {
@@ -226,6 +381,81 @@ describe('mountDsSourceBar', () => {
     ).toContain('/compare/button?density=compact#events');
   });
 
+  it('remove seleção e apply da ordem de tabulação durante operação busy', async () => {
+    const activation = deferred<ActivateDsSourceResult>();
+    const progress = localSnapshot({
+      phase: 'validating',
+      operation: {
+        id: 'operation-1',
+        phase: 'validating',
+        message: 'Validando a geração candidata…',
+        candidateId: 'alpha-integrada'
+      }
+    });
+    const client: DsSourceClient = {
+      inspect: vi.fn().mockResolvedValue(localSnapshot()),
+      activate: vi.fn().mockImplementation((_command, onProgress) => {
+        onProgress(progress);
+        return activation.promise;
+      })
+    };
+    await mountDsSourceBar({
+      client,
+      storage: storage(),
+      requestFrame: (callback) => {
+        callback(0);
+        return 1;
+      }
+    });
+    const bar = document.getElementById('koba-ds-source')!;
+    const select = getByLabelText<HTMLSelectElement>(bar, 'Usar origem');
+    const apply = getByRole<HTMLButtonElement>(bar, 'button', {
+      name: 'Aplicar origem e recarregar Koba'
+    });
+
+    fireEvent.change(select, { target: { value: 'alpha-integrada' } });
+    fireEvent.click(apply);
+
+    expect(select.disabled).toBe(true);
+    expect(apply.disabled).toBe(true);
+
+    activation.resolve({
+      ok: true,
+      changed: false,
+      snapshot: publishedSnapshot()
+    });
+    await vi.waitFor(() => expect(apply.disabled).toBe(true));
+  });
+
+  it('não publica falha histórica no live alert ao montar', async () => {
+    const failedSnapshot = localSnapshot({
+      phase: 'failed',
+      lastFailure: {
+        code: 'VALIDATION_FAILED',
+        stage: 'validate',
+        message: 'Falha persistida.',
+        previousSourcePreserved: true,
+        retryable: true,
+        candidateId: 'alpha-integrada',
+        diagnostics: []
+      }
+    });
+
+    await mountDsSourceBar({
+      client: {
+        inspect: vi.fn().mockResolvedValue(failedSnapshot),
+        activate: vi.fn()
+      },
+      storage: storage()
+    });
+
+    const bar = document.getElementById('koba-ds-source')!;
+    expect(bar.querySelector('[data-source-failure]')?.textContent).toContain(
+      'Falha persistida.'
+    );
+    expect(getByRole(bar, 'alert').textContent).toBe('');
+  });
+
   it('mantém a origem anterior, exibe alert e oferece retry em falha', async () => {
     const failedSnapshot = localSnapshot({
       phase: 'failed',
@@ -245,7 +475,14 @@ describe('mountDsSourceBar', () => {
       failure: failedSnapshot.lastFailure!
     });
 
-    await mountDsSourceBar({ client, storage: storage() });
+    await mountDsSourceBar({
+      client,
+      storage: storage(),
+      requestFrame: (callback) => {
+        callback(0);
+        return 1;
+      }
+    });
 
     const bar = document.getElementById('koba-ds-source')!;
     fireEvent.change(getByLabelText(bar, 'Usar origem'), {
@@ -262,11 +499,314 @@ describe('mountDsSourceBar', () => {
     );
 
     expect(bar.textContent).toContain('Checkout local');
-    expect(getByRole(bar, 'button', { name: 'Tentar novamente' })).toBeTruthy();
+    const retry = getByRole<HTMLButtonElement>(bar, 'button', {
+      name: 'Tentar novamente'
+    });
+    expect(retry.getAttribute('aria-describedby')).toBe(
+      'koba-ds-source-failure-message koba-ds-source-recovery-message'
+    );
+    expect(
+      document.getElementById('koba-ds-source-failure-message')?.textContent
+    ).toContain('A origem anterior continua ativa');
     fireEvent.click(getByRole(bar, 'button', { name: 'Ver diagnóstico' }));
     expect(bar.textContent).toContain('Código VALIDATION_FAILED · etapa validate');
     expect(bar.textContent).toContain('docs.json ausente');
+
+    retry.focus();
+    fireEvent.click(retry);
+    await vi.waitFor(() => expect(client.activate).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(document.activeElement).toBe(retry));
   });
+
+  it('mantém o success edge disponível no status após settlement', async () => {
+    const client = createClient({
+      ok: true,
+      changed: false,
+      snapshot: publishedSnapshot()
+    });
+    await mountDsSourceBar({ client, storage: storage() });
+    const bar = document.getElementById('koba-ds-source')!;
+    fireEvent.change(getByLabelText(bar, 'Usar origem'), {
+      target: { value: 'alpha-integrada' }
+    });
+    fireEvent.click(
+      getByRole(bar, 'button', { name: 'Aplicar origem e recarregar Koba' })
+    );
+
+    await vi.waitFor(() =>
+      expect(getByRole(bar, 'status').textContent).toBe(
+        'A origem selecionada já estava ativa.'
+      )
+    );
+  });
+
+  it('mantém confirmação e orientação stale juntas no live status após settlement', async () => {
+    const staleSnapshot = {
+      ...publishedSnapshot(),
+      active: { ...publishedSnapshot().active, buildFresh: false }
+    };
+    const client = createClient({
+      ok: true,
+      changed: false,
+      snapshot: staleSnapshot
+    });
+    await mountDsSourceBar({ client, storage: storage() });
+    const bar = document.getElementById('koba-ds-source')!;
+    fireEvent.change(getByLabelText(bar, 'Usar origem'), {
+      target: { value: 'alpha-integrada' }
+    });
+    fireEvent.click(
+      getByRole(bar, 'button', { name: 'Aplicar origem e recarregar Koba' })
+    );
+
+    await vi.waitFor(() => {
+      const liveMessage = getByRole(bar, 'status').textContent;
+      expect(liveMessage).toContain('A origem selecionada já estava ativa.');
+      expect(liveMessage).toContain('Build local defasado.');
+      expect(liveMessage).toContain(
+        'Recompile o checkout local antes de validar.'
+      );
+    });
+  });
+
+  it('foca a falha persistente e limpa o estado de foco quando retry deixa de ser possível', async () => {
+    const retryableFailure = {
+      code: 'VALIDATION_FAILED',
+      stage: 'validate' as const,
+      message: 'Falha inicial.',
+      previousSourcePreserved: true,
+      retryable: true,
+      candidateId: 'alpha-integrada',
+      diagnostics: []
+    };
+    const terminalFailure = {
+      ...retryableFailure,
+      code: 'ROLLBACK_FAILED',
+      message: 'A nova tentativa não pode ser repetida.',
+      retryable: false
+    };
+    const initialSnapshot = localSnapshot({
+      phase: 'failed',
+      lastFailure: retryableFailure
+    });
+    const terminalSnapshot = localSnapshot({
+      phase: 'failed',
+      lastFailure: terminalFailure
+    });
+    const client: DsSourceClient = {
+      inspect: vi.fn().mockResolvedValue(initialSnapshot),
+      activate: vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: false,
+          snapshot: terminalSnapshot,
+          failure: terminalFailure
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          changed: false,
+          snapshot: publishedSnapshot()
+        })
+    };
+    await mountDsSourceBar({
+      client,
+      storage: storage(),
+      requestFrame: (callback) => {
+        callback(0);
+        return 1;
+      }
+    });
+    const bar = document.getElementById('koba-ds-source')!;
+    const retry = getByRole<HTMLButtonElement>(bar, 'button', {
+      name: 'Tentar novamente'
+    });
+    retry.focus();
+
+    fireEvent.click(retry);
+
+    const persistentFailure = bar.querySelector<HTMLElement>(
+      '[data-source-failure]'
+    )!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(persistentFailure));
+    expect(retry.hidden).toBe(true);
+
+    const apply = getByRole<HTMLButtonElement>(bar, 'button', {
+      name: 'Aplicar origem e recarregar Koba'
+    });
+    apply.focus();
+    fireEvent.click(apply);
+    await vi.waitFor(() => expect(client.activate).toHaveBeenCalledTimes(2));
+    expect(document.activeElement).toBe(apply);
+  });
+
+  it('leva o foco à confirmação após retry encontrar BUSY e polling estabilizar', async () => {
+    const initialFailure = {
+      code: 'VALIDATION_FAILED',
+      stage: 'validate' as const,
+      message: 'Falha inicial.',
+      previousSourcePreserved: true,
+      retryable: true,
+      candidateId: 'alpha-integrada',
+      diagnostics: []
+    };
+    const busyFailure = {
+      code: 'BUSY',
+      stage: 'prepare' as const,
+      message: 'Outra troca já está em andamento.',
+      previousSourcePreserved: true,
+      retryable: true,
+      candidateId: 'alpha-integrada',
+      diagnostics: []
+    };
+    const initialSnapshot = localSnapshot({
+      phase: 'failed',
+      lastFailure: initialFailure
+    });
+    const busySnapshot = localSnapshot({
+      phase: 'preparing',
+      operation: {
+        id: 'other-operation',
+        phase: 'preparing',
+        message: 'Outra operação está preparando a origem.',
+        candidateId: 'alpha-integrada'
+      }
+    });
+    const waitGate = deferred<void>();
+    const client: DsSourceClient = {
+      inspect: vi
+        .fn()
+        .mockResolvedValueOnce(initialSnapshot)
+        .mockResolvedValueOnce(localSnapshot()),
+      activate: vi.fn().mockResolvedValue({
+        ok: false,
+        snapshot: busySnapshot,
+        failure: busyFailure
+      })
+    };
+    await mountDsSourceBar({
+      client,
+      storage: storage(),
+      wait: () => waitGate.promise,
+      requestFrame: (callback) => {
+        callback(0);
+        return 1;
+      }
+    });
+    const bar = document.getElementById('koba-ds-source')!;
+    const retry = getByRole<HTMLButtonElement>(bar, 'button', {
+      name: 'Tentar novamente'
+    });
+    retry.focus();
+
+    fireEvent.click(retry);
+
+    const status = getByRole(bar, 'status');
+    await vi.waitFor(() => expect(document.activeElement).toBe(status));
+    waitGate.resolve();
+    await vi.waitFor(() =>
+      expect(status.textContent).toBe(
+        'A operação em andamento foi concluída. Checkout local continua ativa.'
+      )
+    );
+    expect(document.activeElement).toBe(status);
+  });
+
+  it.each([
+    [
+      'failed',
+      localSnapshot({
+        phase: 'failed',
+        lastFailure: {
+          code: 'VALIDATION_FAILED',
+          stage: 'validate',
+          message: 'A operação alheia terminou com falha.',
+          previousSourcePreserved: true,
+          retryable: false,
+          candidateId: 'alpha-integrada',
+          diagnostics: []
+        }
+      }),
+      'A operação alheia terminou com falha.'
+    ],
+    [
+      'fatal',
+      localSnapshot({ phase: 'fatal', lastFailure: undefined }),
+      'A origem do Design System está indisponível.'
+    ]
+  ])(
+    'encerra foco e anúncio quando retry BUSY estabiliza em %s',
+    async (_state, stableSnapshot, expectedMessage) => {
+      const initialFailure = {
+        code: 'VALIDATION_FAILED',
+        stage: 'validate' as const,
+        message: 'Falha inicial.',
+        previousSourcePreserved: true,
+        retryable: true,
+        candidateId: 'alpha-integrada',
+        diagnostics: []
+      };
+      const busyFailure = {
+        code: 'BUSY',
+        stage: 'prepare' as const,
+        message: 'Outra troca já está em andamento.',
+        previousSourcePreserved: true,
+        retryable: true,
+        candidateId: 'alpha-integrada',
+        diagnostics: []
+      };
+      const waitGate = deferred<void>();
+      const client: DsSourceClient = {
+        inspect: vi
+          .fn()
+          .mockResolvedValueOnce(
+            localSnapshot({ phase: 'failed', lastFailure: initialFailure })
+          )
+          .mockResolvedValueOnce(stableSnapshot),
+        activate: vi.fn().mockResolvedValue({
+          ok: false,
+          snapshot: localSnapshot({
+            phase: 'preparing',
+            operation: {
+              id: 'other-operation',
+              phase: 'preparing',
+              message: 'Outra operação está preparando a origem.',
+              candidateId: 'alpha-integrada'
+            }
+          }),
+          failure: busyFailure
+        })
+      };
+      await mountDsSourceBar({
+        client,
+        storage: storage(),
+        wait: () => waitGate.promise,
+        requestFrame: (callback) => {
+          callback(0);
+          return 1;
+        }
+      });
+      const bar = document.getElementById('koba-ds-source')!;
+      const retry = getByRole<HTMLButtonElement>(bar, 'button', {
+        name: 'Tentar novamente'
+      });
+      retry.focus();
+      fireEvent.click(retry);
+      await vi.waitFor(() =>
+        expect(getByRole(bar, 'status').textContent).toContain(
+          'Outra troca já está em andamento.'
+        )
+      );
+
+      waitGate.resolve();
+
+      const persistentFailure = bar.querySelector<HTMLElement>(
+        '[data-source-failure]'
+      )!;
+      await vi.waitFor(() => expect(document.activeElement).toBe(persistentFailure));
+      expect(getByRole(bar, 'alert').textContent).toContain(expectedMessage);
+      expect(persistentFailure.textContent).toContain(expectedMessage);
+    }
+  );
 
   it('anuncia STALE_REVISION mesmo quando o snapshot não contém lastFailure', async () => {
     const failure = {
@@ -351,15 +891,78 @@ describe('mountDsSourceBar', () => {
     );
 
     await vi.waitFor(() =>
-      expect(getByRole(bar, 'alert').textContent).toContain(
+      expect(bar.querySelector('[data-source-failure]')?.textContent).toContain(
         'Outra troca de origem'
       )
+    );
+    expect(getByRole(bar, 'status').textContent).toContain(
+      'Outra troca de origem'
     );
     expect(queryByRole(bar, 'button', { name: 'Tentar novamente' })).toBeNull();
 
     continuePolling();
-    await vi.waitFor(() => expect(queryByRole(bar, 'alert')).toBeNull());
-    expect(client.inspect).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(client.inspect).toHaveBeenCalledTimes(2));
+    expect(queryByRole(bar, 'alert')?.textContent).toBe('');
+  });
+
+  it('oferece retry persistente quando não consegue confirmar o término de BUSY', async () => {
+    const client: DsSourceClient = {
+      inspect: vi.fn().mockResolvedValue(localSnapshot()),
+      activate: vi.fn().mockResolvedValue({
+        ok: false,
+        snapshot: localSnapshot({
+          phase: 'preparing',
+          operation: {
+            id: 'operation-other',
+            phase: 'preparing',
+            message: 'Outra operação está preparando o profile.',
+            candidateId: 'alpha-integrada'
+          }
+        }),
+        failure: {
+          code: 'BUSY',
+          stage: 'prepare',
+          message: 'Outra troca de origem já está em andamento.',
+          previousSourcePreserved: true,
+          retryable: true,
+          candidateId: 'alpha-integrada',
+          diagnostics: []
+        }
+      })
+    };
+    await mountDsSourceBar({
+      client,
+      storage: storage(),
+      wait: vi.fn().mockRejectedValue(new Error('poll indisponível')),
+      requestFrame: (callback) => {
+        callback(0);
+        return 1;
+      }
+    });
+    const bar = document.getElementById('koba-ds-source')!;
+    fireEvent.change(getByLabelText(bar, 'Usar origem'), {
+      target: { value: 'alpha-integrada' }
+    });
+    fireEvent.click(
+      getByRole(bar, 'button', { name: 'Aplicar origem e recarregar Koba' })
+    );
+
+    const persistentFailure = bar.querySelector<HTMLElement>(
+      '[data-source-failure]'
+    )!;
+    await vi.waitFor(() =>
+      expect(persistentFailure.textContent).toContain(
+        'Não foi possível confirmar o término da operação'
+      )
+    );
+    const retry = getByRole<HTMLButtonElement>(bar, 'button', {
+      name: 'Tentar novamente'
+    });
+    expect(retry.disabled).toBe(false);
+    expect(bar.dataset.phase).toBe('failed');
+    expect(
+      bar.querySelector('.koba-ds-source__controls')?.getAttribute('aria-busy')
+    ).toBe('false');
   });
 
   it('não afirma rollback preservado quando a comunicação e a inspeção falham', async () => {
@@ -481,5 +1084,36 @@ describe('mountDsSourceBar', () => {
     expect(status.textContent).toBe('Alpha integrada está ativa.');
     expect(document.activeElement).toBe(status);
     expect(session.getItem(dsSourceBarInternals.RETURN_MARKER_KEY)).toBeNull();
+  });
+
+  it('cancela o foco agendado quando a barra é desmontada', async () => {
+    const session = storage();
+    session.setItem(
+      dsSourceBarInternals.RETURN_MARKER_KEY,
+      JSON.stringify({ url: '/compare/button', message: 'Origem confirmada.' })
+    );
+    let scheduled: FrameRequestCallback | undefined;
+    const cancelFrame = vi.fn();
+    const mounted = await mountDsSourceBar({
+      client: createClient({
+        ok: true,
+        changed: false,
+        snapshot: localSnapshot()
+      }),
+      storage: session,
+      currentUrl: () => '/compare/button',
+      requestFrame: (callback) => {
+        scheduled = callback;
+        return 9;
+      },
+      cancelFrame
+    });
+    const status = getByRole(document.body, 'status');
+
+    mounted.dispose();
+    scheduled?.(0);
+
+    expect(cancelFrame).toHaveBeenCalledWith(9);
+    expect(document.activeElement).not.toBe(status);
   });
 });

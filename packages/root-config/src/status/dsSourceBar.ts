@@ -1,29 +1,30 @@
-import { createDsSourceClient } from './dsSourceClient';
 import type { ManifestSummary } from '@koba/contract';
+import {
+  createDsSourceFallbackSnapshot,
+  createDsSourceController,
+  DS_SOURCE_RETURN_MARKER_KEY,
+  projectDsSourcePresentation
+} from './dsSourceController';
 import type {
   DsSourceCandidate,
   DsSourceClient,
+  DsSourceController,
   DsSourceFailure,
   DsSourceIdentity,
   DsSourcePhase,
-  DsSourceSnapshot
+  DsSourceUiSnapshot
 } from './dsSourceTypes';
 
 const BAR_ID = 'koba-ds-source';
 const DETAILS_ID = 'koba-ds-source-details';
-const RETURN_MARKER_KEY = 'koba:ds-source:return';
-
-interface ReturnMarker {
-  url: string;
-  message: string;
-}
-
 interface MountOptions {
+  controller?: DsSourceController;
   client?: DsSourceClient;
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   reload?: () => void;
   currentUrl?: () => string;
   requestFrame?: (callback: FrameRequestCallback) => number;
+  cancelFrame?: (handle: number) => void;
   wait?: (milliseconds: number) => Promise<void>;
   manifestSummary?: ManifestSummary;
 }
@@ -34,6 +35,7 @@ export interface MountedDsSourceBar {
 
 interface BarElements {
   root: HTMLElement;
+  identity: HTMLElement;
   activeBadge: HTMLSpanElement;
   activeLabel: HTMLSpanElement;
   activeMeta: HTMLSpanElement;
@@ -47,8 +49,11 @@ interface BarElements {
   identityDetails: HTMLDListElement;
   packageList: HTMLUListElement;
   status: HTMLParagraphElement;
+  assertiveStatus: HTMLParagraphElement;
   alert: HTMLDivElement;
+  noticeIcon: HTMLSpanElement;
   alertMessage: HTMLParagraphElement;
+  recoveryMessage: HTMLParagraphElement;
   retry: HTMLButtonElement;
   failureToggle: HTMLButtonElement;
   failureDetails: HTMLDivElement;
@@ -133,17 +138,29 @@ const createBarElements = (): BarElements => {
   status.tabIndex = -1;
 
   const alert = element('div', 'koba-ds-source__alert');
-  alert.setAttribute('role', 'alert');
-  alert.setAttribute('aria-atomic', 'true');
+  alert.dataset.sourceFailure = 'true';
   alert.tabIndex = -1;
   alert.hidden = true;
   const alertMessage = element('p', 'koba-ds-source__alert-message');
+  alertMessage.id = 'koba-ds-source-failure-message';
+  const recoveryMessage = element('p', 'koba-ds-source__recovery-message');
+  recoveryMessage.id = 'koba-ds-source-recovery-message';
+  const noticeIcon = element('span', 'koba-ds-source__notice-icon');
+  noticeIcon.setAttribute('aria-hidden', 'true');
+  const noticeText = element('div', 'koba-ds-source__notice-text');
+  noticeText.append(alertMessage, recoveryMessage);
+  const noticeCopy = element('div', 'koba-ds-source__notice-copy');
+  noticeCopy.append(noticeIcon, noticeText);
   const retry = element(
     'button',
     'koba-ds-source__button koba-ds-source__button--retry',
     'Tentar novamente'
   );
   retry.type = 'button';
+  retry.setAttribute(
+    'aria-describedby',
+    `${alertMessage.id} ${recoveryMessage.id}`
+  );
   retry.hidden = true;
   const failureToggle = element(
     'button',
@@ -162,7 +179,14 @@ const createBarElements = (): BarElements => {
   const failureCode = element('p', 'koba-ds-source__failure-code');
   const failureDiagnostics = element('ul', 'koba-ds-source__failure-diagnostics');
   failureDetails.append(failureCode, failureDiagnostics);
-  alert.append(alertMessage, alertActions, failureDetails);
+  alert.append(noticeCopy, alertActions, failureDetails);
+
+  const assertiveStatus = element(
+    'p',
+    'koba-sr-only koba-ds-source__assertive-status'
+  );
+  assertiveStatus.setAttribute('role', 'alert');
+  assertiveStatus.setAttribute('aria-atomic', 'true');
 
   const details = element('div', 'koba-ds-source__details');
   details.id = DETAILS_ID;
@@ -177,11 +201,12 @@ const createBarElements = (): BarElements => {
   const packageList = element('ul', 'koba-ds-source__packages');
   details.append(identityDetailsTitle, identityDetails, detailsTitle, packageList);
 
-  inner.append(identity, controls, status, alert, details);
+  inner.append(identity, controls, status, assertiveStatus, alert, details);
   root.append(inner);
 
   return {
     root,
+    identity,
     activeBadge,
     activeLabel,
     activeMeta,
@@ -195,14 +220,36 @@ const createBarElements = (): BarElements => {
     identityDetails,
     packageList,
     status,
+    assertiveStatus,
     alert,
+    noticeIcon,
     alertMessage,
+    recoveryMessage,
     retry,
     failureToggle,
     failureDetails,
     failureCode,
     failureDiagnostics
   };
+};
+
+const renderLoadingState = (elements: BarElements): void => {
+  elements.root.dataset.phase = 'loading';
+  elements.root.dataset.sourceState = 'busy';
+  elements.identity.setAttribute('aria-busy', 'true');
+  setText(elements.activeBadge, 'Origem');
+  setText(elements.activeLabel, 'Identificando origem do Design System');
+  setText(elements.activeMeta, 'Aguarde a confirmação do supervisor do Koba.');
+  setText(elements.status, 'Identificando origem do Design System…');
+  elements.controls.hidden = false;
+  elements.controls.inert = true;
+  elements.controls.setAttribute('aria-hidden', 'true');
+  elements.controls.setAttribute('aria-busy', 'true');
+  elements.select.disabled = true;
+  elements.apply.disabled = true;
+  elements.detailsToggle.disabled = true;
+  elements.alert.hidden = true;
+  elements.details.hidden = true;
 };
 
 const sourceKindLabel = (source: DsSourceIdentity): string =>
@@ -241,13 +288,6 @@ const phaseMessage = (phase: DsSourcePhase): string => {
     default:
       return '';
   }
-};
-
-const failureMessage = (failure: DsSourceFailure): string => {
-  const preservation = failure.previousSourcePreserved
-    ? 'A origem anterior continua ativa.'
-    : 'Não foi possível comprovar a restauração da origem anterior.';
-  return `${failure.message} ${preservation}`;
 };
 
 const diagnosticText = (
@@ -393,91 +433,86 @@ const insertBar = (root: HTMLElement): void => {
   document.body.prepend(root);
 };
 
-const fallbackSnapshot = (message: string): DsSourceSnapshot => ({
-  schemaVersion: 1,
-  mode: 'build-readonly',
-  revision: 0,
-  phase: 'failed',
-  active: {
-    kind: 'local',
-    id: 'unavailable',
-    label: 'Origem indisponível',
-    packages: []
-  },
-  candidates: [],
-  lastFailure: {
-    code: 'SOURCE_STATUS_UNAVAILABLE',
-    stage: 'resolve',
-    message,
-    previousSourcePreserved: false,
-    retryable: false,
-    diagnostics: []
-  }
-});
-
-const readReturnMarker = (
-  storage: Pick<Storage, 'getItem' | 'removeItem'>,
-  currentUrl: string
-): ReturnMarker | null => {
-  const raw = storage.getItem(RETURN_MARKER_KEY);
-  if (!raw) {
-    return null;
-  }
-  storage.removeItem(RETURN_MARKER_KEY);
-  try {
-    const marker = JSON.parse(raw) as ReturnMarker;
-    return marker.url === currentUrl && marker.message ? marker : null;
-  } catch {
-    return null;
-  }
-};
-
 export const mountDsSourceBar = async ({
-  client = createDsSourceClient(),
+  controller,
+  client,
   storage = window.sessionStorage,
   reload = () => window.location.reload(),
   currentUrl = () => `${window.location.pathname}${window.location.search}${window.location.hash}`,
   requestFrame = window.requestAnimationFrame.bind(window),
+  cancelFrame = window.cancelAnimationFrame.bind(window),
   wait = (milliseconds) =>
     new Promise((resolve) => window.setTimeout(resolve, milliseconds)),
   manifestSummary
 }: MountOptions = {}): Promise<MountedDsSourceBar> => {
   const elements = createBarElements();
   insertBar(elements.root);
-
-  let snapshot: DsSourceSnapshot;
+  renderLoadingState(elements);
+  const ownsController = !controller;
+  let sourceController: DsSourceController;
   try {
-    snapshot = await client.inspect();
-  } catch {
-    snapshot = fallbackSnapshot(
-      'Não foi possível identificar a origem do Design System. Verifique o supervisor do Koba.'
-    );
+    sourceController =
+      controller ??
+      (await createDsSourceController({
+        ...(client ? { client } : {}),
+        storage,
+        reload,
+        currentUrl,
+        wait
+      }));
+  } catch (error) {
+    elements.root.remove();
+    throw error;
   }
 
-  let selectedId = snapshot.active.id;
-  let failedCandidateId: string | null = null;
-  let applying = false;
-  let disposed = false;
   let lastFailureAnnouncement = '';
+  let lastAssertiveEventId = '';
+  let lastPoliteTerminalEventId = '';
+  let retryFocusPending = false;
+  let retryProgressFocused = false;
+  let disposed = false;
+  const focusFrames = new Set<number>();
 
-  const render = (nextSnapshot: DsSourceSnapshot): void => {
-    snapshot =
-      nextSnapshot.active.manifest || !manifestSummary
-        ? nextSnapshot
+  const scheduleFocus = (target: HTMLElement): void => {
+    let firedSynchronously = false;
+    let frameId = -1;
+    frameId = requestFrame(() => {
+      firedSynchronously = true;
+      focusFrames.delete(frameId);
+      if (!disposed && elements.root.isConnected && target.isConnected) {
+        target.focus();
+      }
+    });
+    if (!firedSynchronously) {
+      focusFrames.add(frameId);
+    }
+  };
+
+  const render = (uiSnapshot: DsSourceUiSnapshot): void => {
+    const snapshot =
+      uiSnapshot.source.active.manifest || !manifestSummary
+        ? uiSnapshot.source
         : {
-            ...nextSnapshot,
+            ...uiSnapshot.source,
             active: {
-              ...nextSnapshot.active,
+              ...uiSnapshot.source.active,
               manifest: manifestSummary
             }
           };
     const active = snapshot.active;
-    const busy =
-      applying ||
-      ['preparing', 'validating', 'restarting', 'rollback'].includes(snapshot.phase);
+    const busy = uiSnapshot.busy;
+    const presentation = projectDsSourcePresentation({
+      ...uiSnapshot,
+      source: snapshot
+    });
 
     elements.root.dataset.mode = snapshot.mode;
     elements.root.dataset.phase = snapshot.phase;
+    elements.root.dataset.sourceState = presentation.kind;
+    elements.root.dataset.sourceInvalid = String(
+      presentation.kind === 'failure'
+    );
+    elements.identity.setAttribute('aria-busy', String(presentation.ariaBusy));
     elements.activeBadge.className = `koba-ds-source__badge koba-ds-source__badge--${active.kind}`;
     setText(elements.activeBadge, sourceKindLabel(active));
     setText(elements.activeLabel, active.label);
@@ -487,12 +522,19 @@ export const mountDsSourceBar = async ({
 
     const isDev = snapshot.mode === 'dev';
     elements.controls.hidden = false;
+    elements.controls.inert = false;
+    elements.controls.removeAttribute('aria-hidden');
+    elements.detailsToggle.disabled = false;
     elements.selectField.hidden = !isDev;
     elements.apply.hidden = !isDev;
 
     if (isDev) {
-      updateCandidates(elements.select, snapshot.candidates, selectedId);
-      const hasPendingSelection = selectedId !== active.id;
+      updateCandidates(
+        elements.select,
+        snapshot.candidates,
+        uiSnapshot.selectedCandidateId
+      );
+      const hasPendingSelection = uiSnapshot.selectedCandidateId !== active.id;
       setText(
         elements.pending,
         hasPendingSelection
@@ -501,10 +543,15 @@ export const mountDsSourceBar = async ({
       );
 
       elements.select.disabled = busy;
-      elements.apply.disabled = !hasPendingSelection && !busy;
+      elements.apply.disabled = !uiSnapshot.canApply;
       if (busy) {
         elements.apply.setAttribute('aria-disabled', 'true');
-        setText(elements.apply, phaseMessage(snapshot.phase) || 'Aplicando origem…');
+        setText(
+          elements.apply,
+          presentation.kind === 'busy'
+            ? presentation.message
+            : 'Aplicar origem e recarregar Koba'
+        );
       } else {
         elements.apply.removeAttribute('aria-disabled');
         setText(elements.apply, 'Aplicar origem e recarregar Koba');
@@ -514,209 +561,114 @@ export const mountDsSourceBar = async ({
       elements.controls.removeAttribute('aria-busy');
     }
 
-    const progress = snapshot.operation?.message || phaseMessage(snapshot.phase);
+    const edge = uiSnapshot.announcement;
+    const progress =
+      presentation.kind === 'busy'
+        ? presentation.message
+        : snapshot.operation?.message || phaseMessage(snapshot.phase);
     if (progress) {
       setText(elements.status, progress);
-    } else if (!applying) {
+      lastPoliteTerminalEventId = '';
+    } else if (
+      !busy &&
+      !edge &&
+      !lastPoliteTerminalEventId &&
+      presentation.kind !== 'failure'
+    ) {
       setText(elements.status, '');
     }
 
     const failure = snapshot.lastFailure;
-    if (failure) {
-      const announcement = `${failure.code}:${failure.message}:${failure.previousSourcePreserved}:${failure.candidateId ?? ''}:${JSON.stringify(failure.diagnostics)}`;
-      if (announcement !== lastFailureAnnouncement) {
-        setText(elements.alertMessage, failureMessage(failure));
-        updateFailureDetails(elements, failure);
-        if (
-          failure.candidateId &&
-          snapshot.candidates.some(
-            (candidate) =>
-              candidate.id === failure.candidateId &&
-              candidate.availability === 'selectable'
-          )
-        ) {
-          failedCandidateId = failure.candidateId;
+    const hasPersistentNotice =
+      presentation.kind === 'failure' || presentation.kind === 'stale';
+    if (hasPersistentNotice) {
+      const noticeSignature = `${presentation.kind}:${presentation.message}:${presentation.recovery ?? ''}:${failure?.code ?? ''}:${JSON.stringify(failure?.diagnostics ?? [])}`;
+      if (noticeSignature !== lastFailureAnnouncement) {
+        setText(elements.noticeIcon, presentation.kind === 'stale' ? '⚠' : '!');
+        setText(elements.alertMessage, presentation.message);
+        setText(elements.recoveryMessage, presentation.recovery ?? '');
+        if (failure) {
+          updateFailureDetails(elements, failure);
+        } else {
+          elements.failureToggle.hidden = true;
+          elements.failureToggle.setAttribute('aria-expanded', 'false');
+          elements.failureDetails.hidden = true;
+          setText(elements.failureCode, '');
+          elements.failureDiagnostics.replaceChildren();
         }
-        lastFailureAnnouncement = announcement;
+        lastFailureAnnouncement = noticeSignature;
       }
       elements.alert.hidden = false;
-      elements.retry.hidden = !(
-        failure.retryable &&
-        snapshot.mode === 'dev' &&
-        failedCandidateId &&
-        !busy &&
-        failure.code !== 'BUSY'
+      elements.alert.dataset.sourceNotice = presentation.kind;
+      elements.retry.hidden = !uiSnapshot.canRetry;
+      elements.root.setAttribute(
+        'aria-describedby',
+        elements.recoveryMessage.id
       );
     } else {
       elements.alert.hidden = true;
+      delete elements.alert.dataset.sourceNotice;
       elements.retry.hidden = true;
       elements.failureToggle.hidden = true;
       elements.failureToggle.setAttribute('aria-expanded', 'false');
       elements.failureDetails.hidden = true;
       setText(elements.alertMessage, '');
+      setText(elements.recoveryMessage, '');
       setText(elements.failureCode, '');
       elements.failureDiagnostics.replaceChildren();
       lastFailureAnnouncement = '';
-    }
-  };
-
-  const storeReloadMarker = (
-    active: DsSourceIdentity,
-    message = `${active.label} está ativa. O Koba foi recarregado com a origem validada.`
-  ): void => {
-    storage.setItem(
-      RETURN_MARKER_KEY,
-      JSON.stringify({
-        url: currentUrl(),
-        message
-      } satisfies ReturnMarker)
-    );
-  };
-
-  const waitForStableSnapshot = async (
-    maxAttempts = 400
-  ): Promise<DsSourceSnapshot | null> => {
-    for (let attempt = 0; attempt < maxAttempts && !disposed; attempt += 1) {
-      await wait(500);
-      if (disposed) {
-        return null;
-      }
-      try {
-        const inspected = await client.inspect();
-        render(inspected);
-        if (
-          !['preparing', 'validating', 'restarting', 'rollback'].includes(
-            inspected.phase
-          )
-        ) {
-          return inspected;
-        }
-      } catch {
-        // Uma indisponibilidade breve durante restart é esperada.
-      }
-    }
-    return null;
-  };
-
-  const applySelection = async (): Promise<void> => {
-    if (
-      applying ||
-      snapshot.mode !== 'dev' ||
-      selectedId === snapshot.active.id
-    ) {
-      return;
+      setText(elements.assertiveStatus, '');
+      elements.root.removeAttribute('aria-describedby');
     }
 
-    applying = true;
-    failedCandidateId = selectedId;
-    const previousActiveId = snapshot.active.id;
-    const retryHadFocus = document.activeElement === elements.retry;
-    render({
-      ...snapshot,
-      phase: 'preparing',
-      lastFailure: undefined,
-      operation: {
-        id: `browser-${Date.now()}`,
-        phase: 'preparing',
-        message: phaseMessage('preparing'),
-        candidateId: selectedId
+    if (edge?.kind === 'failure') {
+      setText(elements.status, '');
+      lastPoliteTerminalEventId = '';
+      if (edge.eventId !== lastAssertiveEventId) {
+        setText(elements.assertiveStatus, edge.message);
+        lastAssertiveEventId = edge.eventId;
       }
-    });
-    if (retryHadFocus) {
-      requestFrame(() => elements.status.focus());
-    }
-
-    try {
-      const result = await client.activate(
-        {
-          candidateId: selectedId,
-          expectedRevision: snapshot.revision
-        },
-        (progressSnapshot) => render(progressSnapshot)
-      );
-
-      if (!result.ok) {
-        const failedSnapshot = {
-          ...result.snapshot,
-          lastFailure: result.failure
-        };
-        render(failedSnapshot);
-        if (result.failure.code === 'BUSY') {
-          const stableSnapshot = await waitForStableSnapshot();
-          if (
-            stableSnapshot &&
-            stableSnapshot.active.id !== previousActiveId
-          ) {
-            storeReloadMarker(
-              stableSnapshot.active,
-              `${stableSnapshot.active.label} foi ativada por outra operação. O Koba foi recarregado com a origem confirmada.`
-            );
-            reload();
-          }
-        }
-        return;
+      if (retryFocusPending) {
+        retryFocusPending = false;
+        retryProgressFocused = false;
+        scheduleFocus(uiSnapshot.canRetry ? elements.retry : elements.alert);
       }
-
-      render(result.snapshot);
-      if (!result.changed) {
-        selectedId = result.snapshot.active.id;
-        setText(elements.status, 'A origem selecionada já estava ativa.');
-        return;
+    } else if (edge) {
+      setText(elements.status, edge.message);
+      if (edge.kind === 'success' || edge.kind === 'confirmation') {
+        lastPoliteTerminalEventId = edge.eventId;
       }
-
-      storeReloadMarker(result.snapshot.active);
-      reload();
-    } catch {
-      const inspected = await waitForStableSnapshot(20);
       if (
-        inspected &&
-        inspected.phase === 'ready' &&
-        inspected.active.id === selectedId
+        retryFocusPending &&
+        edge.kind === 'progress' &&
+        !retryProgressFocused
       ) {
-        storeReloadMarker(
-          inspected.active,
-          `${inspected.active.label} está ativa. A confirmação foi recuperada após uma interrupção de comunicação.`
-        );
-        reload();
-        return;
+        retryProgressFocused = true;
+        scheduleFocus(elements.status);
       }
-      if (inspected?.lastFailure) {
-        render(inspected);
-        return;
+      if (retryFocusPending && edge.kind === 'success') {
+        retryFocusPending = false;
+        retryProgressFocused = false;
+        scheduleFocus(elements.status);
       }
-      render({
-        ...(inspected ?? snapshot),
-        phase: 'failed',
-        lastFailure: {
-          code: 'ACTIVATION_REQUEST_FAILED',
-          stage: 'restart',
-          message:
-            'A comunicação com o supervisor foi interrompida e o estado final da troca não pôde ser confirmado.',
-          previousSourcePreserved:
-            inspected?.active.id === previousActiveId,
-          retryable: true,
-          candidateId: selectedId,
-          diagnostics: []
-        }
-      });
-    } finally {
-      applying = false;
-      if (!disposed) {
-        render(snapshot);
+      if (edge.kind === 'confirmation') {
+        scheduleFocus(elements.status);
       }
     }
+
   };
 
   const onSelectChange = (): void => {
-    selectedId = elements.select.value;
-    render(snapshot);
-    const selectedCandidate = snapshot.candidates.find(
-      (candidate) => candidate.id === selectedId
+    lastPoliteTerminalEventId = '';
+    sourceController.selectCandidate(elements.select.value);
+    const nextSnapshot = sourceController.getSnapshot();
+    const selectedCandidate = nextSnapshot.source.candidates.find(
+      (candidate) => candidate.id === nextSnapshot.selectedCandidateId
     );
-    if (selectedId !== snapshot.active.id) {
+    if (nextSnapshot.selectedCandidateId !== nextSnapshot.source.active.id) {
       setText(
         elements.status,
-        `Seleção pendente: ${selectedCandidate?.label ?? selectedId}. Use “Aplicar origem e recarregar Koba” para continuar.`
+        `Seleção pendente: ${selectedCandidate?.label ?? nextSnapshot.selectedCandidateId}. Use “Aplicar origem e recarregar Koba” para continuar.`
       );
     }
   };
@@ -729,11 +681,9 @@ export const mountDsSourceBar = async ({
   };
 
   const onRetry = (): void => {
-    if (failedCandidateId) {
-      selectedId = failedCandidateId;
-      render(snapshot);
-      void applySelection();
-    }
+    retryFocusPending = document.activeElement === elements.retry;
+    retryProgressFocused = false;
+    void sourceController.retry();
   };
 
   const onFailureToggle = (): void => {
@@ -752,7 +702,7 @@ export const mountDsSourceBar = async ({
       event.preventDefault();
       return;
     }
-    void applySelection();
+    void sourceController.applySelection();
   };
 
   elements.select.addEventListener('change', onSelectChange);
@@ -761,17 +711,17 @@ export const mountDsSourceBar = async ({
   elements.retry.addEventListener('click', onRetry);
   elements.failureToggle.addEventListener('click', onFailureToggle);
 
-  render(snapshot);
-
-  const returnMarker = readReturnMarker(storage, currentUrl());
-  if (returnMarker) {
-    setText(elements.status, returnMarker.message);
-    requestFrame(() => elements.status.focus());
-  }
+  const unsubscribe = sourceController.subscribe(render);
 
   return {
     dispose: () => {
       disposed = true;
+      focusFrames.forEach((frameId) => cancelFrame(frameId));
+      focusFrames.clear();
+      unsubscribe();
+      if (ownsController) {
+        sourceController.dispose();
+      }
       elements.select.removeEventListener('change', onSelectChange);
       elements.apply.removeEventListener('click', onApply);
       elements.detailsToggle.removeEventListener('click', onDetailsToggle);
@@ -784,8 +734,8 @@ export const mountDsSourceBar = async ({
 
 export const dsSourceBarInternals = {
   BAR_ID,
-  RETURN_MARKER_KEY,
-  fallbackSnapshot,
+  RETURN_MARKER_KEY: DS_SOURCE_RETURN_MARKER_KEY,
+  fallbackSnapshot: createDsSourceFallbackSnapshot,
   phaseMessage,
   sourceMeta
 };
