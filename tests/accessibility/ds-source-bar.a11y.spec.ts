@@ -124,7 +124,11 @@ test.describe('barra de origem do Design System', () => {
 
     await select.selectOption('example-alpha-registry');
 
-    await expect(bar.getByText(/Seleção pendente: Exemplo alpha/).first()).toBeVisible();
+    await expect(
+      bar.getByText(
+        'Alteração pendente. A origem ativa continua Checkout local.'
+      )
+    ).toBeVisible();
     await expect(apply).toBeEnabled();
     expect(page.url()).toBe(originalUrl);
   });
