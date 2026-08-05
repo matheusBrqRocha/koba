@@ -10,6 +10,9 @@ O Koba não substitui nem concorre com o Storybook:
 - **Koba:** validação integrada entre runtimes, navegação, eventos, acessibilidade e
   comportamento próximo do consumo real.
 
+Para uma leitura executiva antes deste manual operacional, consulte
+[Koba — visão geral atualizada](koba-overview.md).
+
 ## Papéis no fluxo
 
 | Papel | Responsabilidade |

@@ -8,10 +8,14 @@ documentação canônica de componentes, variantes e APIs continua pertencendo a
 Na rota `/compare/:componentKey`, o Web Component puro é exibido primeiro como baseline dos
 consumidores React e Angular; os três recebem o mesmo estado a partir de um único painel.
 
+A visão consolidada do produto, seus públicos, capacidades, arquitetura, limites e próximos
+passos está em [docs/koba-overview.md](docs/koba-overview.md).
+
 ## Arquitetura
 
 | Pacote              | Porta | Descrição                                                               |
 | ------------------- | ----- | ----------------------------------------------------------------------- |
+| `@koba/contract`    | —     | Contratos compartilhados de ambiente, manifesto, eventos e cenários    |
 | `@koba/root-config` | 9000  | Root config Single-SPA (shell, nav, import maps, CSS global do DS)      |
 | `@koba/mfe-react`   | 9101  | Micro-frontend React 18 consumindo `@gol-smiles/tangerina-react`        |
 | `@koba/mfe-angular` | 9102  | Micro-frontend Angular 20 consumindo `@gol-smiles/tangerina-angular`    |
@@ -28,7 +32,8 @@ O JSON Schema está em `config/schemas/koba-manifest.schema.json`. Cards e pági
 essa disponibilidade para nomear runtimes ausentes e não exibem instrumentos de evento para
 bindings que não podem executar.
 
-A barra global **Ambiente de validação** aplica marca, tema, locale do componente, grid
+A barra global **Ambiente de validação** aplica marca GOL, Smiles ou Clube Smiles, tema,
+locale do componente, grid
 diagnóstico, seleção de runtimes e presets de viewport com browsing contexts reais em
 390 × 844, 768 × 1024 e 1440 × 900 px CSS. O estado v3 é compartilhável por URL e
 preservado durante navegação, reload e histórico. O locale é aplicado ao host real e à
@@ -59,7 +64,8 @@ pnpm build --profile <profile>   # build somente leitura com origem publicada
 
 ## Pré-requisito da origem local
 
-O `tangerina-web-core` precisa estar buildado com componentes (a `main` atual não possui nenhum). Faça checkout de uma branch com componentes e rode:
+O `tangerina-web-core` precisa estar buildado com os componentes que serão validados. Faça
+checkout da referência desejada e rode:
 
 ```bash
 pnpm ds:build
@@ -82,10 +88,11 @@ pnpm serve:prod     # serve o build localmente em http://localhost:9000
 
 ## Testes
 
-Vitest multi-projeto na raiz, com cinco projetos:
+Vitest multi-projeto na raiz, com seis projetos:
 
 | Projeto       | Escopo                                                                                                                        |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `contract`    | Estado, manifesto, eventos e parser, compilador e protocolo compartilhado de cenários                                         |
 | `root-config` | Estado por URL, painéis de propriedades e sincronização das telas `/compare`, `/wc` e `/inventory`                            |
 | `mfe-wc`      | Criação direta da tag, propriedades DOM, slots, Custom Events, Event Inspector e ciclo de vida da runtime pura                |
 | `mfe-react`   | Hooks e componentes React (Testing Library) com o wrapper `TgrButton` mockado                                                  |
