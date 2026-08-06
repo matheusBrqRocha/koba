@@ -1,6 +1,8 @@
 import {
   KOBA_ENVIRONMENT_STATE_EVENT,
+  KOBA_CONTEXT_PATH,
   KOBA_VIEWPORT_PRESETS,
+  effectiveKobaUrl,
   serializeEnvironmentState,
   type CatalogComponent,
   type KobaRuntime,
@@ -47,7 +49,7 @@ const nextSessionId = (): string => {
 const currentComponent = (
   catalog: readonly CatalogComponent[]
 ): CatalogComponent | undefined => {
-  const [, key] = window.location.pathname.split('/').filter(Boolean);
+  const [, key] = effectiveKobaUrl().pathname.split('/').filter(Boolean);
   return catalog.find((entry) => entry.key === key);
 };
 
@@ -141,7 +143,7 @@ export interface MountedViewportController {
 }
 
 export const shouldUseViewportFrame = (
-  pathname: string = window.location.pathname
+  pathname: string = effectiveKobaUrl().pathname
 ): boolean =>
   !isEmbeddedKobaFrame() &&
   getCurrentEnvironmentState().viewport !== 'fluid' &&
@@ -173,6 +175,8 @@ export const mountViewportController = (
   let expiredScenarioRevision: number | undefined;
   let scenarioHandshakeTimedOut = false;
   let observedFrameWindow: Window | undefined;
+  let pendingSnapshotFrame: number | undefined;
+  let pendingSnapshotFocus = false;
 
   slot?.append(region.root);
   region.root.hidden = true;
@@ -209,7 +213,7 @@ export const mountViewportController = (
   };
 
   const scenarioRoute = () => {
-    const route = parseScenarioRoute(new URL(window.location.href));
+    const route = parseScenarioRoute(effectiveKobaUrl());
     return route.kind === 'detail' || route.kind === 'unknown'
       ? route
       : undefined;
@@ -242,7 +246,9 @@ export const mountViewportController = (
       return;
     }
     document
-      .querySelector<HTMLButtonElement>('[data-context-open], [data-environment-open]')
+      .querySelector<HTMLElement>(
+        '[data-koba-context-open], [data-context-open], [data-environment-open]'
+      )
       ?.focus();
   };
 
@@ -304,7 +310,7 @@ export const mountViewportController = (
   const buildSnapshotUrl = (): string => {
     // O snapshot deve enxergar também o CompareState ainda no debounce de 250 ms.
     flushPendingUrlWrites();
-    const url = new URL(window.location.href);
+    const url = effectiveKobaUrl();
     url.searchParams.set(
       'env',
       serializeEnvironmentState(getCurrentEnvironmentState())
@@ -365,11 +371,29 @@ export const mountViewportController = (
     );
   };
 
-  const updatePresentation = (): void => {
-    const preset = expectedPreset();
-    if (!preset.width || !preset.height) {
+  const scheduleSnapshot = (focusContent: boolean): void => {
+    pendingSnapshotFocus = pendingSnapshotFocus || focusContent;
+    if (pendingSnapshotFrame !== undefined) {
       return;
     }
+    pendingSnapshotFrame = window.requestAnimationFrame(() => {
+      pendingSnapshotFrame = undefined;
+      const shouldFocus = pendingSnapshotFocus;
+      pendingSnapshotFocus = false;
+      if (active) {
+        sendSnapshot(shouldFocus);
+      }
+    });
+  };
+
+  const updatePresentation = (): boolean => {
+    const preset = expectedPreset();
+    if (!preset.width || !preset.height) {
+      return false;
+    }
+    const resized =
+      region.iframe.width !== String(preset.width) ||
+      region.iframe.height !== String(preset.height);
     const description = viewportDescription(preset);
     const route = scenarioRoute();
     if (route) {
@@ -392,6 +416,7 @@ export const mountViewportController = (
     region.iframe.style.width = `${preset.width}px`;
     region.iframe.style.height = `${preset.height}px`;
     region.canvas.style.setProperty('--koba-frame-width', `${preset.width}px`);
+    return resized;
   };
 
   const activate = (focusContent: boolean): void => {
@@ -461,6 +486,11 @@ export const mountViewportController = (
     }
     const regionHadFocus = region.root.contains(document.activeElement);
     clearAckTimer();
+    if (pendingSnapshotFrame !== undefined) {
+      window.cancelAnimationFrame(pendingSnapshotFrame);
+      pendingSnapshotFrame = undefined;
+      pendingSnapshotFocus = false;
+    }
     active = false;
     activationSequence += 1;
     ready = false;
@@ -503,8 +533,14 @@ export const mountViewportController = (
       }
     }
     setOuterRouteInert(true);
-    updatePresentation();
-    sendSnapshot(focusContent);
+    const resized = updatePresentation();
+    if (resized || pendingSnapshotFrame !== undefined) {
+      // O browsing context só observa a nova largura/altura após o próximo
+      // layout. Enviar antes disso faria o ACK confirmar o preset anterior.
+      scheduleSnapshot(focusContent);
+    } else {
+      sendSnapshot(focusContent);
+    }
     return true;
   };
 
@@ -631,7 +667,7 @@ export const mountViewportController = (
       focusAfterAppliedRevision = undefined;
       appliedRevision = undefined;
       flushPendingUrlWrites();
-      const destination = new URL(window.location.href);
+      const destination = effectiveKobaUrl();
       destination.searchParams.set('runtime', message.payload.runtime);
       destination.searchParams.set(
         'env',
@@ -714,6 +750,14 @@ export const mountViewportController = (
   };
 
   const onEnvironmentChange = (): void => {
+    if (
+      (window.location.pathname === KOBA_CONTEXT_PATH ||
+        window.location.pathname.startsWith(`${KOBA_CONTEXT_PATH}/`))
+    ) {
+      // O frame permanece montado, mas não possui caixa de layout enquanto a
+      // tela de contexto oculta o router. A sincronização acontece no retorno.
+      return;
+    }
     sync();
   };
 

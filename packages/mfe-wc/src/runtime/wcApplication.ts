@@ -1,6 +1,7 @@
 import {
   COMPARE_STATE_EVENT,
   defaultCompareState,
+  effectiveKobaUrl,
   parseCompareState,
   type CatalogComponent,
   type CompareState
@@ -50,7 +51,8 @@ export const mountWcApplication = (
   };
 
   const syncRoute = (): void => {
-    const context = getWcRouteContext(window.location.pathname);
+    const location = effectiveKobaUrl();
+    const context = getWcRouteContext(location.pathname);
     const routeKey = context ? `${context.mode}:${context.componentKey}` : null;
     if (routeKey === activeRouteKey) {
       return;
@@ -66,7 +68,7 @@ export const mountWcApplication = (
     }
 
     const initialState = parseCompareState(
-      window.location.search,
+      location.search,
       defaultCompareState(component)
     );
     runtime = mountWcRuntime(container, component, initialState, {

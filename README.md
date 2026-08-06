@@ -28,13 +28,17 @@ O JSON Schema está em `config/schemas/koba-manifest.schema.json`. Cards e pági
 essa disponibilidade para nomear runtimes ausentes e não exibem instrumentos de evento para
 bindings que não podem executar.
 
-A barra global **Ambiente de validação** aplica marca, tema, locale do componente, grid
-diagnóstico, seleção de runtimes e presets de viewport com browsing contexts reais em
-390 × 844, 768 × 1024 e 1440 × 900 px CSS. O estado v3 é compartilhável por URL e
-preservado durante navegação, reload e histórico. O locale é aplicado ao host real e à
-prop declarada no metadata, sem traduzir o shell nem serializar objetos `date-fns`. Os
-presets validam integração e breakpoints; não emulam dispositivo, nem replicam Controls,
-stories ou documentação de API. Esses conteúdos continuam no Storybook.
+O resumo global mostra apenas a origem ativa e leva, pelo acesso **Ambiente e origem**, à
+tela `/context`. Nela, Dev e QA consultam a proveniência e configuram marca, tema, locale
+do componente, grid diagnóstico, runtimes e presets de viewport com browsing contexts
+reais em 390 × 844, 768 × 1024 e 1440 × 900 px CSS. A validação anterior permanece montada
+enquanto essa tela está aberta; em viewport fixo, o mesmo iframe recebe o novo snapshot ao
+retornar para a validação, quando pode confirmar suas dimensões reais. O estado v3 é
+compartilhável por URL e preservado durante navegação, reload e histórico. O locale é
+aplicado ao host real e à prop declarada no metadata, sem traduzir o shell nem serializar
+objetos `date-fns`. Os presets validam integração e breakpoints; não emulam dispositivo,
+nem replicam Controls, stories ou documentação de API. Esses conteúdos continuam no
+Storybook.
 
 O catálogo **Cenários** (`/scenarios`) executa composições declarativas mantidas pelo Koba
 em exatamente uma integração por vez. No detalhe, Dev e QA podem alternar WC, React e

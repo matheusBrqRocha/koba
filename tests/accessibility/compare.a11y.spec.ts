@@ -62,7 +62,7 @@ test.describe('comparação WC, React e Angular', () => {
       await storybook.evaluate((element) => getComputedStyle(element).outlineStyle)
     ).not.toBe('none');
     await page.goto('/compare');
-    await expect(page.locator('.koba-catalog-card')).toHaveCount(4);
+    await expect(page.locator('.koba-catalog-card')).toHaveCount(7);
     await expect(page.locator('.koba-catalog-card button')).toHaveCount(0);
   });
 

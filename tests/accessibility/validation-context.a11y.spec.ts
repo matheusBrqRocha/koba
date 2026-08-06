@@ -38,6 +38,7 @@ const sourceSnapshot = ({
         ? 'Checkout local de validação com um nome intencionalmente muito longo para reflow'
         : 'Release candidate homologável',
     branch: mode === 'dev' ? 'feat/context' : undefined,
+    commit: mode === 'dev' ? 'a1b2c3d4' : 'release-2026-08',
     dirty: mode === 'dev',
     buildFresh,
     fingerprint: fingerprint || undefined,
@@ -88,7 +89,53 @@ const routeSource = async (
   });
 };
 
-test.describe('portal de contexto da validação', () => {
+const summary = (page: Page) =>
+  page.getByRole('region', {
+    name: 'Origem ativa e acesso ao ambiente'
+  });
+
+const openContext = async (page: Page): Promise<void> => {
+  await summary(page).getByRole('link', { name: 'Ambiente e origem' }).click();
+  await expect(page).toHaveURL(/\/context$/);
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Configurações de validação'
+    })
+  ).toBeFocused();
+};
+
+test.describe('tela de ambiente e origem', () => {
+  test('mantém somente a tela de contexto visível no acesso direto', async ({
+    page
+  }) => {
+    await routeSource(page, sourceSnapshot());
+    await page.goto('/context');
+
+    await expect(page.locator('#koba-context-main')).toBeVisible();
+    await expect(page.locator('#koba-router-slot')).toBeHidden();
+    await expect(page.locator('#koba-router-slot')).toHaveAttribute('inert', '');
+    await expect(summary(page)).toBeHidden();
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Configurações de validação'
+      })
+    ).toBeFocused();
+    const headingDecoration = await page
+      .getByRole('heading', {
+        level: 1,
+        name: 'Configurações de validação'
+      })
+      .evaluate((node) => getComputedStyle(node).textDecorationLine);
+    expect(headingDecoration).toContain('underline');
+
+    const skipLink = page.getByRole('link', { name: 'Pular para o conteúdo' });
+    await skipLink.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#koba-context-main')).toBeFocused();
+  });
+
   test('descarta o owner no pagehide mesmo com manifesto ainda pendente', async ({
     page
   }) => {
@@ -97,10 +144,7 @@ test.describe('portal de contexto da validação', () => {
       pendingManifest = route;
     });
     await page.goto(SCENARIO, { waitUntil: 'domcontentloaded' });
-    const context = page.getByRole('region', {
-      name: 'Contexto de validação'
-    });
-    await expect(context).toHaveAttribute('aria-busy', 'true');
+    await expect(summary(page)).toHaveAttribute('aria-busy', 'true');
 
     await page.evaluate(() => {
       window.dispatchEvent(
@@ -108,210 +152,414 @@ test.describe('portal de contexto da validação', () => {
       );
     });
 
-    await expect(context).toHaveCount(0);
+    await expect(summary(page)).toHaveCount(0);
     await pendingManifest?.abort();
   });
 
-  test('preserva o owner flex do conteúdo e o rodapé em páginas curtas', async ({
+  test('mantém um resumo breve, explícito e sem overflow nos seams normativos', async ({
     page
   }) => {
     await routeSource(page, sourceSnapshot());
-    await page.setViewportSize({ width: 1440, height: 1200 });
-    await page.goto(SCENARIO);
-    await expect(page.locator('#koba-scenario-status')).toContainText(
-      'Pronto para validar'
-    );
-
-    const layout = await page.evaluate(() => {
-      const routerSlot = document.getElementById('koba-router-slot')!;
-      const main = document.getElementById('koba-main-content')!;
-      const footer = document.querySelector<HTMLElement>('.koba-footer')!;
-      const routerStyle = getComputedStyle(routerSlot);
-      const mainStyle = getComputedStyle(main);
-      return {
-        routerDisplay: routerStyle.display,
-        routerDirection: routerStyle.flexDirection,
-        routerGrow: routerStyle.flexGrow,
-        mainGrow: mainStyle.flexGrow,
-        footerBottom: footer.getBoundingClientRect().bottom,
-        viewportHeight: window.innerHeight
-      };
-    });
-
-    expect(layout).toMatchObject({
-      routerDisplay: 'flex',
-      routerDirection: 'column',
-      routerGrow: '1',
-      mainGrow: '1'
-    });
-    expect(layout.footerBottom).toBeGreaterThanOrEqual(layout.viewportHeight);
-  });
-
-  test('mantém faixa <=96px, main <=160px e sem overflow nos seams normativos', async ({
-    page
-  }) => {
-    await routeSource(page, sourceSnapshot());
-    for (const width of [320, 390, 391, 412, 430, 480, 481, 768, 1023, 1024, 1440]) {
+    for (const width of [320, 390, 480, 768, 1024, 1100, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(SCENARIO);
       await expect(page.locator('#koba-scenario-status')).toContainText(
         'Pronto para validar'
       );
-      const context = page.getByRole('region', {
-        name: 'Contexto de validação'
-      });
-      await expect(context).toBeVisible();
-      expect(
-        await context.evaluate(
-          (node, main) =>
-            Boolean(
-              node.compareDocumentPosition(document.querySelector(main)!) &
-                Node.DOCUMENT_POSITION_FOLLOWING
-            ),
-          '#koba-main-content'
-        )
-      ).toBe(true);
-      await expect(context.getByRole('group', { name: 'Ambiente' })).toBeVisible();
-      await expect(
-        context.getByRole('group', { name: 'Origem do Design System' })
-      ).toBeVisible();
+      await expect(summary(page)).toBeVisible();
+      await expect(summary(page)).toContainText('Origem ativa:');
+      await expect(summary(page)).toContainText('alterações locais');
+      await expect(summary(page)).not.toContainText('pt-BR');
+      await expect(summary(page)).not.toContainText(SOURCE_FINGERPRINT);
 
       const geometry = await page.evaluate(() => {
-        const core = document.querySelector('.koba-context__core')!;
+        const context = document.querySelector<HTMLElement>(
+          '.koba-context-summary'
+        )!;
         const main = document.getElementById('koba-main-content')!;
-        const opener = document.querySelector<HTMLElement>('[data-context-open]')!;
+        const opener = document.querySelector<HTMLElement>(
+          '[data-koba-context-open]'
+        )!;
         return {
-          coreHeight: core.getBoundingClientRect().height,
+          contextHeight: context.getBoundingClientRect().height,
           mainTop: main.getBoundingClientRect().top,
+          openerWidth: opener.getBoundingClientRect().width,
           openerHeight: opener.getBoundingClientRect().height,
           documentFits:
             document.documentElement.scrollWidth <=
             document.documentElement.clientWidth
         };
       });
-      expect(geometry.coreHeight).toBeLessThanOrEqual(96);
+      expect(geometry.contextHeight).toBeLessThanOrEqual(96);
       expect(geometry.mainTop).toBeLessThanOrEqual(160);
+      expect(geometry.openerWidth).toBeGreaterThanOrEqual(48);
       expect(geometry.openerHeight).toBeGreaterThanOrEqual(48);
       expect(geometry.documentFits).toBe(true);
-      if (width <= 480) {
-        const accessibleSource = await context
-          .getByRole('group', { name: 'Origem do Design System' })
-          .evaluate((node) => node.textContent);
-        expect(accessibleSource).toContain(sourceSnapshot().active.fingerprint);
-        await expect(
-          context.locator('[data-context-source-state]')
-        ).toContainText('Alterações locais');
-        const sourceFit = await context.evaluate((root) => {
-          const line = root.querySelector<HTMLElement>(
-            '.koba-context__source-line'
-          )!;
-          const name = root.querySelector<HTMLElement>(
-            '[data-context-visible-source]'
-          )!;
-          const state = root.querySelector<HTMLElement>(
-            '[data-context-source-state]'
-          )!;
-          return {
-            nameWidth: name.getBoundingClientRect().width,
-            stateFits: state.scrollWidth <= state.clientWidth,
-            hasOrphanDelimiter: /·\s*·/.test(line.innerText)
-          };
-        });
-        expect(sourceFit.nameWidth).toBeGreaterThanOrEqual(32);
-        expect(sourceFit.stateFits).toBe(true);
-        expect(sourceFit.hasOrphanDelimiter).toBe(false);
-      }
     }
   });
 
-  test('usa dialog modal, foco no h2, live nodes estáveis, Escape e reduced motion', async ({
+  test('abre /context, preserva o cenário e restaura DOM, foco e URL', async ({
+    page
+  }) => {
+    await routeSource(page, sourceSnapshot());
+    await page.setViewportSize({ width: 1200, height: 500 });
+
+    for (const runtime of ['wc', 'react', 'angular'] as const) {
+      await page.goto(`/scenarios/card-action-smoke?runtime=${runtime}`);
+      await expect(page.locator('#koba-scenario-status')).toContainText(
+        'Pronto para validar'
+      );
+      const host = page.locator('[data-koba-scenario-node="continue-action"]');
+      await host.click();
+      const inspector = page.locator(
+        '[data-scenario-event-inspector] > summary'
+      );
+      await expect(inspector).toContainText('1 evento observado');
+
+      await page.evaluate((activeRuntime) => {
+        const scenario = document.getElementById('koba-scenario-root');
+        const application = document.getElementById(
+          `single-spa-application:@koba/scenario-${activeRuntime}`
+        );
+        const component = document.querySelector<HTMLElement>(
+          '[data-koba-scenario-node="continue-action"]'
+        );
+        const eventInspector = document.querySelector(
+          '[data-scenario-event-inspector]'
+        );
+        if (!scenario || !application || !component || !eventInspector) {
+          throw new Error('Checkpoint real do cenário não encontrado.');
+        }
+        (
+          window as typeof window & {
+            retainedScenarioCheckpoint?: {
+              scenario: Element;
+              application: Element;
+              component: Element;
+              eventInspector: Element;
+            };
+          }
+        ).retainedScenarioCheckpoint = {
+          scenario,
+          application,
+          component,
+          eventInspector
+        };
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      }, runtime);
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThan(0);
+      const retainedScrollY = await page.evaluate(() => window.scrollY);
+
+      await page.locator('#koba-context-open').evaluate((node) =>
+        (node as HTMLAnchorElement).click()
+      );
+      await expect(page).toHaveURL(/\/context$/);
+      await expect(
+        page.getByRole('heading', {
+          level: 1,
+          name: 'Configurações de validação'
+        })
+      ).toBeFocused();
+      await expect(page.locator('#koba-router-slot')).toHaveAttribute(
+        'inert',
+        ''
+      );
+
+      const assertCheckpoint = async (): Promise<void> => {
+        expect(
+          await page.evaluate((activeRuntime) => {
+            const retained = (
+              window as typeof window & {
+                retainedScenarioCheckpoint?: {
+                  scenario: Element;
+                  application: Element;
+                  component: Element;
+                  eventInspector: Element;
+                };
+              }
+            ).retainedScenarioCheckpoint;
+            const currentComponent = document.querySelector<HTMLElement>(
+              '[data-koba-scenario-node="continue-action"]'
+            );
+            return {
+              scenario: retained?.scenario.isSameNode(
+                document.getElementById('koba-scenario-root')
+              ),
+              application: retained?.application.isSameNode(
+                document.getElementById(
+                  `single-spa-application:@koba/scenario-${activeRuntime}`
+                )
+              ),
+              component: retained?.component.isSameNode(currentComponent),
+              eventInspector:
+                retained?.eventInspector.isSameNode(
+                  document.querySelector('[data-scenario-event-inspector]')
+                ) &&
+                retained.eventInspector.textContent?.includes(
+                  '1 evento observado'
+                )
+            };
+          }, runtime)
+        ).toEqual({
+          scenario: true,
+          application: true,
+          component: true,
+          eventInspector: true
+        });
+      };
+
+      await assertCheckpoint();
+      await page.goBack();
+      await expect(page).toHaveURL(
+        new RegExp(`\\/scenarios\\/card-action-smoke\\?.*runtime=${runtime}`)
+      );
+      await expect(page.locator('#koba-context-open')).toBeFocused();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(
+        retainedScrollY
+      );
+      await assertCheckpoint();
+
+      await page.goForward();
+      await expect(page).toHaveURL(/\/context$/);
+      await assertCheckpoint();
+      await page.goBack();
+      await expect(page.locator('#koba-context-open')).toBeFocused();
+      await assertCheckpoint();
+    }
+  });
+
+  test('preserva estado interno e eventos dos playgrounds nas três runtimes', async ({
+    page
+  }) => {
+    await routeSource(page, sourceSnapshot());
+
+    for (const runtime of ['wc', 'react', 'angular'] as const) {
+      const expectedLabel = `Estado retido em ${runtime}`;
+      await page.goto(`/${runtime}/button`);
+      const control = page.getByRole('textbox', {
+        name: /^label(?: label)?$/
+      });
+      const host = page.locator('tgr-button').first();
+      await expect(control).toBeVisible();
+      await expect(host).toBeVisible();
+      await control.fill(expectedLabel);
+      await expect(control).toHaveValue(expectedLabel);
+      await expect
+        .poll(() =>
+          host.evaluate(
+            (node) =>
+              (node as HTMLElement & { readonly label?: string }).label
+          )
+        )
+        .toBe(expectedLabel);
+      await host.click();
+      const eventCounter = page.locator('[data-event-counter="tgrClick"]');
+      await expect(eventCounter).toContainText('×1');
+      await control.evaluate((node) => {
+        node.setAttribute('data-koba-retention-input', '');
+      });
+
+      await page.evaluate(() => {
+        const input = document.querySelector<HTMLInputElement>(
+          '[data-koba-retention-input]'
+        );
+        const component = document.querySelector('tgr-button');
+        const counter = document.querySelector(
+          '[data-event-counter="tgrClick"]'
+        );
+        if (!input || !component || !counter) {
+          throw new Error('Estado real do playground não encontrado.');
+        }
+        (
+          window as typeof window & {
+            retainedPlaygroundCheckpoint?: {
+              input: HTMLInputElement;
+              component: Element;
+              counter: Element;
+            };
+          }
+        ).retainedPlaygroundCheckpoint = { input, component, counter };
+      });
+
+      const assertPlaygroundState = async (): Promise<void> => {
+        expect(
+          await page.evaluate(() => {
+            const retained = (
+              window as typeof window & {
+                retainedPlaygroundCheckpoint?: {
+                  input: HTMLInputElement;
+                  component: Element & { readonly label?: string };
+                  counter: Element;
+                };
+              }
+            ).retainedPlaygroundCheckpoint;
+            const input = document.querySelector<HTMLInputElement>(
+              '[data-koba-retention-input]'
+            );
+            const component = document.querySelector<
+              Element & { readonly label?: string }
+            >('tgr-button');
+            const counter = document.querySelector(
+              '[data-event-counter="tgrClick"]'
+            );
+            return {
+              inputIdentity: retained?.input.isSameNode(input),
+              inputValue: input?.value,
+              componentIdentity: retained?.component.isSameNode(component),
+              componentValue: component?.label,
+              eventIdentity: retained?.counter.isSameNode(counter),
+              eventValue: counter?.textContent?.replace(/\s+/gu, ' ').trim()
+            };
+          })
+        ).toEqual({
+          inputIdentity: true,
+          inputValue: expectedLabel,
+          componentIdentity: true,
+          componentValue: expectedLabel,
+          eventIdentity: true,
+          eventValue: 'tgrClick ×1'
+        });
+      };
+
+      await page.locator('#koba-context-open').evaluate((node) =>
+        (node as HTMLAnchorElement).click()
+      );
+      await expect(page).toHaveURL(/\/context$/);
+      await assertPlaygroundState();
+      await page.goBack();
+      await expect(page).toHaveURL(
+        new RegExp(`\\/${runtime}\\/button(?:\\?|$)`)
+      );
+      await assertPlaygroundState();
+      await page.goForward();
+      await expect(page).toHaveURL(/\/context$/);
+      await assertPlaygroundState();
+      await page.goBack();
+      await assertPlaygroundState();
+    }
+  });
+
+  test('organiza origem, ambiente e runtimes com reflow e sem violações axe', async ({
     page
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await routeSource(page, sourceSnapshot());
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(SCENARIO);
-    const context = page.getByRole('region', {
-      name: 'Contexto de validação'
-    });
-    const opener = context.getByRole('button', {
-      name: 'Configurar contexto'
-    });
-    const identitiesBefore = await context.evaluate((root) => {
-      const nodes = Array.from(root.querySelectorAll('[role="status"],[role="alert"]'));
-      nodes.forEach((node, index) =>
-        node.setAttribute('data-live-identity', String(index))
+    for (const width of [320, 390, 768, 1099, 1100, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(SCENARIO);
+      await openContext(page);
+
+      for (const heading of [
+        'Origem do Design System',
+        'Ambiente do componente',
+        'Runtimes da comparação'
+      ]) {
+        await expect(
+          page.getByRole('heading', { level: 2, name: heading })
+        ).toBeVisible();
+      }
+      await expect(
+        page.getByText(
+          'A runtime é escolhida na própria tela do cenário para manter uma execução por vez.'
+        )
+      ).toBeVisible();
+
+      const geometry = await page.evaluate(() => ({
+        fits:
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+        targets: Array.from(
+          document.querySelectorAll<HTMLElement>(
+            '#koba-context-main a, #koba-context-main button, #koba-context-main select, #koba-context-main summary, #koba-context-main label:has(input)'
+          )
+        )
+          .filter((node) => !node.closest('[hidden]'))
+          .map((node) => ({
+            width: node.getBoundingClientRect().width,
+            height: node.getBoundingClientRect().height
+          }))
+      }));
+      expect(geometry.fits).toBe(true);
+      geometry.targets.forEach(({ width: targetWidth, height }) => {
+        expect(targetWidth).toBeGreaterThanOrEqual(48);
+        expect(height).toBeGreaterThanOrEqual(48);
+      });
+
+      const results = await new AxeBuilder({ page })
+        .include('#koba-context-main')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(results.violations, formatViolations(results.violations)).toEqual(
+        []
       );
-      return nodes.length;
-    });
-    expect(identitiesBefore).toBe(4);
-
-    await opener.focus();
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'Configurar contexto' });
-    const heading = dialog.getByRole('heading', {
-      level: 2,
-      name: 'Configurar contexto'
-    });
-    await expect(heading).toBeFocused();
-    expect(await dialog.evaluate((node) => node.matches(':modal'))).toBe(true);
-
-    const openResults = await new AxeBuilder({ page })
-      .include('.koba-context-dialog')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-      .analyze();
-    expect(
-      openResults.violations,
-      formatViolations(openResults.violations)
-    ).toEqual([]);
-
-    for (let index = 0; index < 10; index += 1) {
-      await page.keyboard.press('Tab');
-      expect(
-        await dialog.evaluate((node) => node.contains(document.activeElement))
-      ).toBe(true);
     }
-    await page.keyboard.press('Shift+Tab');
+  });
+
+  test('aplica ambiente sem poluir /context e atualiza o retorno', async ({
+    page
+  }) => {
+    await routeSource(page, sourceSnapshot());
+    await page.goto(SCENARIO);
+    await openContext(page);
+
+    await page.getByRole('combobox', { name: 'Marca' }).selectOption('smiles');
+    await expect(page).toHaveURL('http://localhost:9000/context');
+    const state = await page.evaluate(() => history.state);
+    expect(state.kobaContext.returnUrl).toContain('/scenarios/card-action-smoke');
+    expect(state.kobaContext.returnUrl).toContain('env=');
+    expect(state.kobaContext.openerId).toBe('koba-context-open');
+    expect(state.kobaContext.scrollX).toBe(0);
+    expect(typeof state.kobaContext.scrollY).toBe('number');
+
+    await page.reload();
+    await expect(page).toHaveURL('http://localhost:9000/context');
+    expect(await page.evaluate(() => history.state.kobaContext.openerId)).toBe(
+      'koba-context-open'
+    );
+
+    await page.getByRole('link', { name: 'Voltar para a validação' }).click();
+    await expect(page).toHaveURL(/env=/);
     expect(
-      await dialog.evaluate((node) => node.contains(document.activeElement))
-    ).toBe(true);
-    await page.locator('#koba-main-content .koba-scenario-screen__title').focus();
-    expect(
-      await dialog.evaluate((node) => node.contains(document.activeElement))
-    ).toBe(true);
+      new URL(page.url()).searchParams.get('env')
+    ).toContain('smiles');
+  });
 
-    const brand = dialog.getByRole('combobox', { name: 'Marca' });
-    await brand.focus();
-    await brand.selectOption('smiles');
-    await expect(brand).toBeFocused();
-    await expect(dialog.getByRole('status')).toContainText('Smiles');
-    await expect(dialog).toBeVisible();
-    expect(
-      await context
-        .locator('[data-live-identity]')
-        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-live-identity')))
-    ).toEqual(['0', '1', '2', '3']);
+  test('materializa o ambiente ao voltar e preserva a entrada /context no histórico', async ({
+    page
+  }) => {
+    await routeSource(page, sourceSnapshot());
+    await page.goto(SCENARIO);
+    await openContext(page);
+    await page.getByRole('combobox', { name: 'Marca' }).selectOption('smiles');
+    await expect
+      .poll(() => page.evaluate(() => history.state.kobaContext.returnUrl))
+      .toContain('env=');
 
-    const motion = await dialog.evaluate((node) => {
-      const style = getComputedStyle(node);
-      return [style.animationName, style.animationDuration, style.transitionDuration];
-    });
-    expect(motion).toEqual(['none', '0s', '0s']);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/scenarios\/card-action-smoke\?.*env=/);
+    await expect(page.locator('html')).toHaveAttribute('data-brand', 'smiles');
 
-    await dialog.getByRole('button', { name: 'Fechar configurações' }).click();
-    await expect(dialog).not.toBeVisible();
-    await expect(opener).toBeFocused();
-    await expect(context.getByRole('status')).toHaveText('');
+    await page.goForward();
+    await expect(page).toHaveURL('http://localhost:9000/context');
+    await expect(page.getByRole('combobox', { name: 'Marca' })).toHaveValue(
+      'smiles'
+    );
+  });
 
-    await opener.click();
-    await page.keyboard.press('Escape');
-    await expect(dialog).not.toBeVisible();
-    await expect(opener).toBeFocused();
+  test('foca o título ao sair de /context pela navegação principal', async ({
+    page
+  }) => {
+    await routeSource(page, sourceSnapshot());
+    await page.goto('/compare/button');
+    await openContext(page);
+    await page.getByRole('link', { name: 'Inventário' }).click();
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-      .analyze();
-    expect(results.violations, formatViolations(results.violations)).toEqual([]);
+    await expect(page).toHaveURL(/\/inventory/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Inventário de componentes' })
+    ).toBeFocused();
   });
 
   test('mantém origem read-only em QA e expõe fingerprint completo sem hover', async ({
@@ -320,56 +568,45 @@ test.describe('portal de contexto da validação', () => {
     const snapshot = sourceSnapshot({ mode: 'build-readonly' });
     await routeSource(page, snapshot);
     await page.goto(SCENARIO);
-    const context = page.getByRole('region', {
-      name: 'Contexto de validação'
-    });
-    await context
-      .getByRole('button', { name: 'Configurar contexto' })
-      .click();
-    const dialog = page.getByRole('dialog', { name: 'Configurar contexto' });
+    await openContext(page);
 
-    await expect(dialog.getByRole('combobox', { name: 'Usar origem' })).toHaveCount(0);
     await expect(
-      dialog.getByRole('button', { name: 'Aplicar origem e recarregar Koba' })
+      page.getByRole('combobox', { name: 'Usar origem' })
     ).toHaveCount(0);
-    const fingerprint = dialog.locator('[data-context-full-fingerprint]');
+    await expect(
+      page.getByRole('button', {
+        name: 'Aplicar origem e recarregar Koba'
+      })
+    ).toHaveCount(0);
+    const fingerprint = page.locator('[data-context-page-fingerprint]');
     await expect(fingerprint).toHaveText(snapshot.active.fingerprint);
     expect(await fingerprint.evaluate((node) => getComputedStyle(node).userSelect)).toBe(
       'text'
     );
-    await expect(dialog.locator('[data-context-packages-list]')).toContainText(
+    await page.getByText(/Proveniência e pacotes/).click();
+    await expect(page.locator('[data-context-packages-list]')).toContainText(
       'sha512-package-integrity'
     );
-
-    await page.unroute('http://127.0.0.1:8999/api/ds-source');
-    await routeSource(
-      page,
-      sourceSnapshot({ mode: 'build-readonly', fingerprint: '' })
-    );
-    await page.reload();
-    await page
-      .getByRole('region', { name: 'Contexto de validação' })
-      .getByRole('button', { name: 'Configurar contexto' })
-      .click();
-    await expect(
-      page
-        .getByRole('dialog', { name: 'Configurar contexto' })
-        .locator('[data-context-full-fingerprint]')
-    ).toHaveText('Fingerprint indisponível');
   });
 
-  test('promove stale e falha acionável fora do dialog sem live role', async ({
+  test('mantém alerta breve na validação e diagnóstico acionável somente na página', async ({
     page
   }) => {
     await routeSource(page, sourceSnapshot({ buildFresh: false }));
     await page.goto(SCENARIO);
-    let context = page.getByRole('region', {
-      name: 'Contexto de validação'
+    await expect(summary(page)).toContainText('build defasado');
+    await expect(summary(page)).toContainText('Build local defasado.');
+    await expect(summary(page)).not.toContainText('Recompile o checkout local');
+    const reviewSource = summary(page).getByRole('link', {
+      name: 'Revisar origem'
     });
-    let notice = context.locator('[data-context-source-notice]');
-    await expect(notice).toContainText('Build local defasado.');
-    await expect(notice).not.toHaveAttribute('role');
-    await expect(context.getByRole('button', { name: 'Tentar novamente' })).toHaveCount(0);
+    const reviewBox = await reviewSource.boundingBox();
+    expect(reviewBox?.width).toBeGreaterThanOrEqual(48);
+    expect(reviewBox?.height).toBeGreaterThanOrEqual(48);
+    await reviewSource.click();
+    await expect(page.getByText('Recompile o checkout local antes de validar.')).toBeVisible();
+    await page.getByRole('link', { name: 'Voltar para a validação' }).click();
+    await expect(reviewSource).toBeFocused();
 
     await page.unroute('http://127.0.0.1:8999/api/ds-source');
     await routeSource(
@@ -386,30 +623,19 @@ test.describe('portal de contexto da validação', () => {
         }
       })
     );
-    await page.reload();
-    context = page.getByRole('region', { name: 'Contexto de validação' });
-    notice = context.locator('[data-context-source-notice]');
-    await expect(notice).toContainText('O profile não passou na validação.');
-    await expect(notice).toContainText('docs.json ausente');
-    const retry = context.getByRole('button', { name: 'Tentar novamente' });
-    await expect(retry).toBeVisible();
-    await expect(retry).toHaveAttribute(
-      'aria-describedby',
-      /koba-context-source-recovery/
-    );
-    await expect(context.getByRole('button')).toHaveText([
-      'Configurar contexto',
-      'Tentar novamente'
-    ]);
-    const title = page.getByRole('heading', { level: 1, name: 'Ação em card' });
-    await title.focus();
-    await page.keyboard.press('Tab');
+    await page.goto(SCENARIO);
+    await expect(summary(page)).toContainText('atenção necessária');
+    await expect(summary(page)).not.toContainText('docs.json ausente');
+    await openContext(page);
+    await expect(page.getByText('docs.json ausente')).toBeVisible();
     await expect(
-      page.getByRole('combobox', { name: 'Runtime em execução' })
-    ).toBeFocused();
+      page.getByRole('button', { name: 'Tentar novamente' })
+    ).toBeVisible();
   });
 
-  test('mantém contexto global somente no parent do viewport fixo', async ({ page }) => {
+  test('preserva o mesmo iframe e contentWindow ao configurar viewport fixo', async ({
+    page
+  }) => {
     const target = new URL(SCENARIO, 'http://localhost');
     target.searchParams.set(
       'env',
@@ -423,12 +649,45 @@ test.describe('portal de contexto da validação', () => {
         runtimes: ['wc', 'react', 'angular']
       })
     );
+    await routeSource(page, sourceSnapshot());
     await page.goto(`${target.pathname}${target.search}`);
+    await expect(page.locator('#koba-viewport-frame')).toBeVisible();
+    await page.evaluate(() => {
+      const frame = document.getElementById('koba-viewport-frame') as HTMLIFrameElement;
+      const state = window as typeof window & {
+        retainedFrame?: HTMLIFrameElement;
+        retainedFrameWindow?: Window | null;
+      };
+      state.retainedFrame = frame;
+      state.retainedFrameWindow = frame.contentWindow;
+    });
+
+    await openContext(page);
+    expect(
+      await page.evaluate(() => {
+        const state = window as typeof window & {
+          retainedFrame?: HTMLIFrameElement;
+          retainedFrameWindow?: Window | null;
+        };
+        const current = document.getElementById(
+          'koba-viewport-frame'
+        ) as HTMLIFrameElement;
+        return (
+          state.retainedFrame?.isSameNode(current) &&
+          state.retainedFrameWindow === current.contentWindow &&
+          current.isConnected
+        );
+      })
+    ).toBe(true);
+
+    await page.getByRole('link', { name: 'Voltar para a validação' }).click();
+    await expect(page.locator('#koba-viewport-frame')).toBeVisible();
     await expect(
-      page.getByRole('region', { name: 'Contexto de validação' })
-    ).toHaveCount(1);
+      summary(page).getByRole('link', { name: 'Ambiente e origem' })
+    ).toBeFocused();
+    await page.waitForTimeout(250);
     await expect(
-      page.frameLocator('#koba-viewport-frame').locator('#koba-validation-context')
-    ).toHaveCount(0);
+      summary(page).getByRole('link', { name: 'Ambiente e origem' })
+    ).toBeFocused();
   });
 });

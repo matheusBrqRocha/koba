@@ -17,8 +17,9 @@ O Koba não substitui nem concorre com o Storybook:
 | Dev | Prepara o checkout ou profile, inicia o Koba, confere a origem ativa e produz o build. |
 | QA | Recebe o Koba já iniciado ou publicado, confere a origem exibida e executa a homologação. |
 
-QA não precisa escolher, instalar ou trocar a origem. Em um build, a barra de origem é
-somente leitura e funciona como evidência do conjunto de pacotes que está em teste.
+QA não precisa escolher, instalar ou trocar a origem. Em um build, a seção de origem da
+tela **Ambiente e origem** é somente leitura e funciona como evidência do conjunto de
+pacotes que está em teste.
 
 ## Pré-requisitos
 
@@ -81,37 +82,44 @@ O supervisor prepara e valida a origem antes de iniciar as quatro superfícies:
 | Web Component | `http://localhost:9103` |
 | Anemoi | `http://127.0.0.1:9200` |
 
-A barra **Origem do Design System**, logo abaixo do cabeçalho, mostra:
+Logo abaixo do cabeçalho, o Koba mostra somente um resumo curto da origem ativa:
 
-- `Local` ou `Publicado`;
+- badge `Local` ou `Publicado`;
 - nome da origem;
-- branch, commit e estado limpo/sujo para o checkout local;
-- fingerprint imutável da geração;
-- quantidade de componentes e cobertura WC/React/Angular;
-- versões e procedência dos cinco pacotes em **Ver detalhes**.
+- estado excepcional, como **alterações locais**, **build defasado** ou uma falha;
+- acesso explícito **Ambiente e origem**, acompanhado por um ícone de ajustes.
 
-`Sujo` significa que o checkout do Tangerina contém alterações não commitadas. A barra
-serve como evidência; ela não modifica o checkout.
+Branch, commit, fingerprint, pacotes e controles não ocupam mais a tela de validação.
+Esses dados ficam na tela dedicada descrita a seguir. **Alterações locais** significa que
+o checkout contém mudanças não commitadas; é uma informação de procedência, não um erro.
 
 ## Configurar o contexto de validação
 
-Nas rotas de cenário, a faixa **Contexto de validação** reúne **Ambiente** e **Origem do
-Design System** em um único resumo antes do conteúdo operacional. A faixa reserva no
-máximo 96 px e oferece uma única ação, **Configurar contexto**. Isso reduz informação
-duplicada sem esconder a proveniência necessária para a evidência.
+O resumo de origem é o mesmo em catálogo, playgrounds, comparação e cenários. Acione
+**Ambiente e origem** para abrir `/context`, a tela organizada em três seções:
 
-O mesmo portal existe desde o primeiro frame e mostra **Identificando origem** enquanto o
-manifesto e a origem são resolvidos. **Configurar contexto** continua disponível nesse
-intervalo para ajustar o ambiente; a área de origem é hidratada no lugar, sem trocar o
-diálogo, perder foco ou deslocar o conteúdo e o rodapé.
+1. **Origem do Design System** — tipo, origem ativa, branch, commit, fingerprint, estado,
+   troca de origem no modo Dev e lista de pacotes com integridade;
+2. **Ambiente do componente** — marca, idioma, viewport, tema e grid;
+3. **Runtimes da comparação** — Web Component, React e Angular nas telas globais.
 
-Nas demais rotas, as duas barras completas continuam disponíveis porque seleção de
-runtimes e inspeção ampla fazem parte desses fluxos. As duas apresentações usam o mesmo
-estado compartilhado; navegar entre elas não recria o controller nem repete anúncios.
+Em um cenário, a terceira seção apenas informa que a runtime continua sendo escolhida na
+própria tela do cenário. Isso evita dois controles concorrentes para a mesma execução.
 
-O portal é um instrumento do Koba, construído com controles HTML nativos; por isso
-continua operacional mesmo quando a origem Tangerina está parcial ou quebrada. Ele não
-substitui Storybook, Controls, stories nem a documentação canônica do componente.
+`/context` é uma rota retida: o Koba oculta e torna inerte a validação anterior, mas não a
+desmonta. O mesmo nó de cenário, micro-frontend ou iframe permanece conectado. A ação
+**Voltar para a validação** restaura a rota, o foco no acesso **Ambiente e origem** e a
+posição de rolagem. Se `/context` for aberto diretamente, o retorno seguro é a página
+inicial.
+
+Enquanto `/context` está visível, a URL permanece limpa. Mudanças de ambiente são gravadas
+na URL de retorno mantida em `history.state`; ao voltar, a rota reaparece com o novo `env`.
+Voltar/avançar do navegador usa o mesmo mecanismo. Não edite manualmente o estado do
+histórico.
+
+A tela é um instrumento do Koba e usa controles HTML nativos; por isso continua
+operacional mesmo quando a origem Tangerina está parcial ou quebrada. Ela não substitui
+Storybook, Controls, stories nem a documentação canônica do componente.
 
 O Dev prepara esse ambiente antes de entregar a URL. QA pode conferir ou ajustar os
 campos durante a investigação:
@@ -120,33 +128,27 @@ campos durante a investigação:
 | --- | --- | --- | --- |
 | Marca | GOL, Smiles, Clube Smiles | GOL | Aplica os tokens oficiais da marca. |
 | Tema | Claro ou escuro | Claro | Alterna os tokens de tema do componente. |
-| Locale do componente | pt-BR, en-US ou es | pt-BR | Aplica `lang` ao host e, quando declarada no metadata, a prop `locale`. |
+| Idioma do componente | pt-BR, en-US ou es | pt-BR | Aplica `lang` ao host e, quando declarada no metadata, a prop `locale`. |
 | Viewport | Janela atual, Mobile, Tablet ou Desktop | Janela atual | Executa o detalhe em um browsing context com dimensões CSS exatas. |
 | Grid | Ligado ou desligado | Desligado | Sobrepõe o grid diagnóstico somente nos stages. |
 | Runtimes | WC, React e Angular | As três | Define quais panes participam da comparação. |
 
-As mudanças de ambiente são imediatas. Não existe botão **Aplicar** e a página não
-recarrega. O resumo e a região de status confirmam o estado ativo.
+As mudanças de ambiente são gravadas imediatamente no estado global e na URL de retorno.
+Não existe botão **Aplicar** para ambiente e a tela não recarrega. Em uma validação na
+janela atual, a região de status confirma o estado ativo no mesmo instante. Quando um
+detalhe usa viewport fixo, a tela informa que a alteração foi preparada e sincroniza o
+mesmo iframe ao acionar **Voltar para a validação**; a confirmação final só ocorre depois
+que o próprio frame responde com o novo ambiente e as dimensões esperadas.
 
-Em cenários, acione **Configurar contexto** para abrir o diálogo modal. O diálogo contém
-os controles de ambiente e os detalhes da origem. `Escape` ou **Fechar configurações** o
-fecha e devolve o foco à ação que o abriu; `Tab` e `Shift+Tab` permanecem contidos no
-diálogo enquanto ele está aberto.
+No modo Dev, **Origem do Design System** permite escolher uma candidata e habilita
+**Aplicar origem e recarregar Koba** somente quando existe uma alteração pendente válida.
+No build entregue para QA, esses controles não são renderizados. QA confere label,
+fingerprint e **Proveniência e pacotes**; cada pacote mostra nome, versão, procedência e hash
+integral ou informa **Integridade indisponível**.
 
-No resumo de origem, `Local` ou `Publicado`, nome, fingerprint abreviado e estado de
-procedência permanecem visíveis conforme o espaço. O nome e o fingerprint completos
-continuam disponíveis para tecnologia assistiva e aparecem selecionáveis no diálogo.
-**Alterações locais** é uma advertência de proveniência, não um erro.
-
-No modo Dev, o diálogo permite escolher uma origem e habilita **Aplicar origem e recarregar
-Koba** somente quando existe uma alteração pendente válida. No build entregue para QA,
-essa área é somente leitura. QA confere label, fingerprint e a seção **Integridade dos
-pacotes**; cada pacote mostra nome, versão, procedência e hash integral ou informa
-**Integridade indisponível**.
-
-Falha ou build local defasado é promovido para fora do diálogo. **Tentar novamente** só
-aparece quando a falha é recuperável. Confirmações usam anúncio educado; falhas usam anúncio
-assertivo, e uma troca entre faixa, diálogo ou barra completa não repete nem perde o
+Falha ou build local defasado ganha um aviso curto junto ao resumo da origem; diagnóstico,
+recuperação e **Tentar novamente** ficam na tela dedicada. Confirmações usam anúncio
+educado, falhas usam anúncio assertivo e a troca de superfície não repete nem perde o
 resultado.
 
 ### Estado compartilhável por URL
@@ -157,10 +159,11 @@ O Koba grava o ambiente no parâmetro `env` como JSON versionado:
 /compare/button?state={...}&env={"version":3,"brand":"smiles","theme":"dark","locale":"es","viewport":"mobile","grid":true,"runtimes":["wc","react"]}
 ```
 
-Copiar a URL preserva marca, tema, locale, viewport, grid, runtimes, props, slots, parâmetros externos e
-fragmento. Reload e navegação de voltar/avançar restauram o contexto. Ao abrir outra rota
-do Koba, `env` e parâmetros externos permanecem, mas o `state` de um componente
-incompatível é descartado para não contaminar outra tela.
+Copiar a URL da validação preserva marca, tema, locale, viewport, grid, runtimes, props,
+slots, parâmetros externos e fragmento. Se estiver em `/context`, use **Voltar para a
+validação** antes de copiar a URL reproduzível. Reload e navegação de voltar/avançar
+restauram o contexto. Ao abrir outra rota do Koba, `env` e parâmetros externos permanecem,
+mas o `state` de um componente incompatível é descartado para não contaminar outra tela.
 
 URLs com `env.version: 1` ou `env.version: 2` continuam aceitas e migram para
 `version: 3` com `locale: "pt-BR"`. A versão 1 também migra para
@@ -169,8 +172,8 @@ Toda nova escrita usa a versão 3 e serializa apenas o código do locale, nunca 
 `date-fns`.
 
 > [!tip] Evidência reproduzível
-> Ao reportar uma divergência, envie a URL completa e o fingerprint exibido na barra de
-> origem. A dupla identifica tanto o artefato quanto o ambiente de reprodução.
+> Ao reportar uma divergência, envie a URL completa da validação e o fingerprint exibido em
+> **Ambiente e origem**. A dupla identifica tanto o artefato quanto o ambiente de reprodução.
 
 ### Como o locale global funciona
 
@@ -234,7 +237,7 @@ atualiza a URL e anuncia o ajuste.
 
 O grid usa doze colunas a partir do breakpoint `md` do Tangerina e guias de margem nas
 larguras menores. Ele aparece apenas dentro das superfícies que renderizam o componente:
-não cobre cabeçalho, barras globais, painel de props, Event Inspector ou rodapé. A camada
+não cobre cabeçalho, resumo global, painel de props, Event Inspector ou rodapé. A camada
 é decorativa, fica fora da árvore acessível e não intercepta clique, hover ou foco.
 
 O grid ajuda a inspecionar alinhamento; ele não altera o viewport do componente.
@@ -272,6 +275,11 @@ props, slots, eventos e foco interno. A região **Viewport de validação** exib
 confirmada pelo próprio frame. Use **Focar conteúdo do viewport** para mover o foco ao
 heading interno. O canvas é navegável por teclado e contém a rolagem localmente:
 `←`/`→` percorrem em passos, `Home` volta ao início e `End` vai ao fim.
+
+Se a troca for feita em **Ambiente e origem**, o frame continua conectado, porém oculto e
+inerte. O Koba adia o snapshot até o retorno porque um `iframe` sem caixa de layout não pode
+confirmar novas dimensões com segurança. Isso evita falso sucesso, preserva o
+`contentWindow` e mantém a evidência já produzida.
 
 O shell pai é a única fonte de verdade da URL e do histórico. Links internos acionados no
 frame são promovidos ao pai; reload, voltar e avançar restauram rota, ambiente e estado
@@ -1004,10 +1012,11 @@ tarball se o conteúdo não corresponder à integridade declarada.
 ## Trocar a origem durante o desenvolvimento
 
 1. Abra `http://localhost:9000`.
-2. Escolha uma origem no campo **Usar origem**.
-3. Confira a mensagem de seleção pendente.
-4. Acione **Aplicar origem e recarregar Koba**.
-5. Aguarde preparação, validação, reinício e health check.
+2. Acione **Ambiente e origem**.
+3. Escolha uma candidata no campo **Usar origem**.
+4. Confira a mensagem de seleção pendente.
+5. Acione **Aplicar origem e recarregar Koba**.
+6. Aguarde preparação, validação, reinício e health check.
 
 Escolher um item não reinicia o Koba. A troca só começa após a ação explícita. Quando
 concluída, a página é recarregada preservando rota, query string e fragmento, e o foco
@@ -1027,12 +1036,11 @@ foi preservada. Use **Tentar novamente** apenas depois de corrigir a causa exibi
 
 ### Como interpretar e operar a origem
 
-As barras completas e o portal de cenário usam uma única leitura compartilhada da origem
-durante toda a navegação. Assim, catálogo, comparação e cenários mostram a mesma identidade
-ativa, o mesmo estado da troca e a mesma orientação de recuperação. Ao iniciar, a
-apresentação mantém seu espaço reservado e exibe
-**Identificando origem do Design System…**; aguarde os controles aparecerem antes de
-começar uma validação.
+O resumo e a tela **Ambiente e origem** usam uma única leitura compartilhada durante toda a
+navegação. Assim, catálogo, comparação e cenários mostram a mesma identidade ativa, o
+mesmo estado da troca e a mesma orientação de recuperação. Ao iniciar, o resumo mantém seu
+espaço reservado e indica que a origem está sendo identificada; aguarde o estado estável
+antes de começar uma validação.
 
 Os estados visuais têm uma ordem intencional:
 
@@ -1075,17 +1083,17 @@ pnpm build --profile release-2026-07-30
 O build valida e fixa a origem antes de compilar. Ele inclui no shell um snapshot público,
 sem caminhos locais, com o fingerprint, as versões exatas e a cobertura do manifesto. O
 arquivo `koba-manifest.json` é gerado antes dos bundles e consumido em modo somente
-leitura. Ao servir o resultado, a barra fica em modo somente leitura:
+leitura. Ao servir o resultado, a seção de origem fica em modo somente leitura:
 
 ```bash
 pnpm serve:prod
 ```
 
-Antes de iniciar uma rodada, QA deve conferir na barra:
+Antes de iniciar uma rodada, QA deve abrir **Ambiente e origem** e conferir:
 
 - label e tipo da origem;
 - fingerprint esperado;
-- os cinco nomes e versões em **Ver detalhes**.
+- os cinco nomes, versões e integridades em **Proveniência e pacotes**.
 
 Este fluxo prepara o artefato para QA, mas não cria nem publica um ambiente de produção.
 
@@ -1121,7 +1129,7 @@ como procedimento de rotina.
 | `ROLLBACK_FAILED` | Interrompa a validação e peça ao Dev para reiniciar o supervisor. |
 | `EADDRINUSE` ou `STACK_PORT_FOREIGN` ao iniciar `pnpm stack` | Confirme que está executando a versão atual do branch. O runner libera processos do Koba/Anemoi em 8999, 9000, 9101, 9102, 9103 e 9200, mas preserva qualquer aplicação estrangeira e informa seu PID/diretório. |
 | Ambiente não restaura pela URL | Confirme que `env` contém JSON válido e `version: 3`; URLs v1/v2 migram para locale pt-BR, v1 também migra para **Janela atual**, e campos inválidos voltam individualmente ao default. |
-| Locale muda, mas o texto não traduz | Confira o badge: `lang apenas` significa que a origem não declarou prop compatível. Mesmo com `objeto` ou `código`, tradução depende do contrato real do componente; compare WC, React e Angular e registre divergências. |
+| Locale muda, mas o texto não traduz | Confira o texto de apoio do campo **Idioma do componente**: `apenas lang` significa que a origem não declarou prop compatível. Mesmo com `objeto` ou `código`, tradução depende do contrato real do componente; compare WC, React e Angular e registre divergências. |
 | Locale diverge dentro de viewport fixo | Aguarde o status **aplicado** e confira `data-koba-locale` nos hosts. Em componentes, falha de confirmação restaura **Janela atual**; em cenários, o preset permanece e o parent mostra o timeout sem aceitar evidência parcial. |
 | Cenário fixed não confirma | Confira o status dentro do iframe, a runtime na URL do parent e os quatro servidores. O parent só confirma depois do settlement exato; após timeout, altere o preset para tentar novamente. |
 | Runtime desabilitada | Abra o manifesto e confira o motivo do binding ausente para o componente atual. |

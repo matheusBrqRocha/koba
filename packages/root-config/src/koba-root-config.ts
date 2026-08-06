@@ -7,8 +7,7 @@ import {
 import { constructApplications, constructLayoutEngine, constructRoutes } from 'single-spa-layout';
 import {
   COMPARE_STATE_EVENT,
-  KOBA_ENVIRONMENT_STATE_EVENT,
-  type ManifestSummary
+  KOBA_ENVIRONMENT_STATE_EVENT
 } from '@koba/contract';
 import { fetchKobaManifest } from './catalog/fetchCatalog';
 import {
@@ -28,6 +27,12 @@ import {
   createValidationContextCoordinator,
   type ValidationContextCoordinator
 } from './context/validationContextCoordinator';
+import {
+  createContextRouteController,
+  retainActivityOnContext,
+  retainLayoutRoutesOnContext,
+  type ContextRouteController
+} from './context/contextRouteController';
 import { suspendWcScreen, syncWcScreen } from './wc/wcScreen';
 import {
   applyEnvironmentStateFromParent,
@@ -84,6 +89,7 @@ const layoutTemplate = document.querySelector<HTMLTemplateElement>('#single-spa-
 const inventorySnapshot = sampleInventorySnapshot as unknown as SampleInventorySnapshot;
 const embedded = isEmbeddedKobaFrame();
 let viewportController: MountedViewportController | undefined;
+let contextRouteController: ContextRouteController | undefined;
 
 const waitForAbortable = <T>(
   promise: Promise<T>,
@@ -128,7 +134,8 @@ if (
 }
 
 const bindShellNavigation = (
-  captureNavigationOrigin: (origin: HTMLAnchorElement) => void
+  captureNavigationOrigin: (origin: HTMLAnchorElement) => void,
+  contextRoute?: ContextRouteController
 ): void => {
   document.body.addEventListener('click', (event) => {
     const navigationAnchor = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[data-koba-nav]');
@@ -150,6 +157,17 @@ const bindShellNavigation = (
     event.preventDefault();
     captureNavigationOrigin(navigationAnchor);
     flushPendingUrlWrites();
+    if (navigationAnchor.hasAttribute('data-koba-context-open')) {
+      contextRoute?.open(navigationAnchor);
+      return;
+    }
+    if (navigationAnchor.hasAttribute('data-koba-context-return')) {
+      const destination = contextRoute?.getReturnUrl() ?? '/';
+      if (!promoteEmbeddedNavigation(destination)) {
+        navigateToUrl(destination);
+      }
+      return;
+    }
     const destination = withGlobalUrlState(
       navigationAnchor.dataset.kobaBaseHref ??
         navigationAnchor.getAttribute('href') ??
@@ -169,14 +187,15 @@ const bindShellNavigation = (
 
 const bootstrap = async (): Promise<void> => {
   const initialSnapshot = await initializeEmbeddedFrame();
+  if (!embedded) {
+    contextRouteController = createContextRouteController();
+  }
   initializeEnvironmentState(initialSnapshot?.snapshot.environment);
   const bootstrapLifecycle = new AbortController();
-  const initialContextRoute = parseScenarioRoute(new URL(window.location.href));
-  let resolvedManifestSummary: ManifestSummary | undefined;
-  const manifestPromise = fetchKobaManifest().then((resolvedManifest) => {
-    resolvedManifestSummary = resolvedManifest?.summary;
-    return resolvedManifest;
-  });
+  const initialContextRoute = parseScenarioRoute(
+    new URL(contextRouteController?.effectiveLocation().href ?? window.location.href)
+  );
+  const manifestPromise = fetchKobaManifest();
   let validationContextCoordinator: ValidationContextCoordinator | undefined;
   let scenarioController: ScenarioRouteController | undefined;
   let activeEnvironmentCommit: AbortController | undefined;
@@ -193,6 +212,7 @@ const bootstrap = async (): Promise<void> => {
     scenarioSettlementTracker?.dispose();
     scenarioController?.dispose();
     validationContextCoordinator?.dispose();
+    contextRouteController?.dispose();
     viewportController?.dispose();
     disposeEnvironmentController?.();
     window.removeEventListener('pagehide', handlePageHide);
@@ -201,14 +221,14 @@ const bootstrap = async (): Promise<void> => {
   if (!embedded) {
     validationContextCoordinator = createValidationContextCoordinator({
       initialMode:
-        initialContextRoute.kind === 'outside' ? 'full' : 'compact',
+        contextRouteController?.isActive() ? 'page' : 'summary',
       environment: getEnvironmentPresenterPort(),
       createSourceController: async (signal) => {
         await waitForAbortable(manifestPromise, signal);
         return createDsSourceController({ signal });
-      },
-      getManifestSummary: () => resolvedManifestSummary
+      }
     });
+    contextRouteController?.sync();
   }
   let manifest: Awaited<ReturnType<typeof fetchKobaManifest>>;
   try {
@@ -234,6 +254,12 @@ const bootstrap = async (): Promise<void> => {
       isCompare: true
     }
   });
+  if (contextRouteController) {
+    retainLayoutRoutesOnContext(
+      routes,
+      contextRouteController.effectiveLocation
+    );
+  }
 
   const constructedApplications = constructApplications({
     routes,
@@ -244,18 +270,27 @@ const bootstrap = async (): Promise<void> => {
       ...application,
       activeWhen: guardApplicationActivity(
         application.activeWhen,
-        (location) => shouldUseViewportFrame(location.pathname)
+        (location) =>
+          shouldUseViewportFrame(
+            contextRouteController?.effectiveLocation(location).pathname ??
+              location.pathname
+          )
       )
     };
   });
 
   const layoutEngine = constructLayoutEngine({ routes, applications });
   let activePath = window.location.pathname;
+  const effectiveUrl = (): URL =>
+    new URL(
+      contextRouteController?.effectiveLocation().href ?? window.location.href
+    );
   const routeIdentity = (): string => {
-    const route = parseScenarioRoute(new URL(window.location.href));
+    const url = effectiveUrl();
+    const route = parseScenarioRoute(url);
     return route.kind === 'detail' || route.kind === 'unknown'
-      ? `${window.location.pathname}?runtime=${route.runtime}`
-      : window.location.pathname;
+      ? `${url.pathname}?runtime=${route.runtime}`
+      : url.pathname;
   };
   let activeRouteIdentity = routeIdentity();
   let firstViewportSync = true;
@@ -265,14 +300,24 @@ const bootstrap = async (): Promise<void> => {
     const pathnameChanged = nextPath !== activePath;
     const nextRouteIdentity = routeIdentity();
     const routeChanged = nextRouteIdentity !== activeRouteIdentity;
+    const contextRoute = contextRouteController?.sync();
     syncActiveNavigationLink();
     syncDocumentTitle();
+    void validationContextCoordinator?.sync(
+      contextRoute?.active ? 'page' : 'summary'
+    );
+    if (contextRoute?.active) {
+      // A rota validada continua montada, mas o router fica oculto e inert.
+      // O navegador não redimensiona um browsing context sem caixa de layout;
+      // por isso o snapshot do frame é aplicado somente após o retorno.
+      activePath = nextPath;
+      activeRouteIdentity = nextRouteIdentity;
+      syncGlobalNavigationHrefs();
+      return;
+    }
     syncEnvironmentContext(catalog);
     const currentScenarioRoute = parseScenarioRoute(
-      new URL(window.location.href)
-    );
-    void validationContextCoordinator?.sync(
-      currentScenarioRoute.kind === 'outside' ? 'full' : 'compact'
+      effectiveUrl()
     );
     const initialScenarioFocus =
       firstViewportSync &&
@@ -281,7 +326,9 @@ const bootstrap = async (): Promise<void> => {
     const framed =
       viewportController?.sync({
         routeChanged,
-        focusContent: pathnameChanged || initialScenarioFocus
+        focusContent:
+          !contextRoute?.exited &&
+          (pathnameChanged || initialScenarioFocus)
       }) ?? false;
     if (viewportController) {
       firstViewportSync = false;
@@ -297,9 +344,10 @@ const bootstrap = async (): Promise<void> => {
     syncGlobalNavigationHrefs();
     if (
       pathnameChanged &&
+      !(contextRoute?.exited && contextRoute.returned) &&
       !framed &&
       !embedded &&
-      parseScenarioRoute(new URL(window.location.href)).kind === 'outside'
+      parseScenarioRoute(effectiveUrl()).kind === 'outside'
     ) {
       activePath = nextPath;
       activeRouteIdentity = nextRouteIdentity;
@@ -317,7 +365,7 @@ const bootstrap = async (): Promise<void> => {
     activeEnvironmentCommit?.abort();
     const controller = new AbortController();
     activeEnvironmentCommit = controller;
-    const route = parseScenarioRoute(new URL(window.location.href));
+    const route = parseScenarioRoute(effectiveUrl());
     const scenarioSnapshot =
       route.kind === 'detail' || route.kind === 'unknown';
     if (scenarioSnapshot) {
@@ -352,7 +400,7 @@ const bootstrap = async (): Promise<void> => {
     const committed = waitForRuntimeEnvironmentCommit(
       snapshot.environment.locale,
       validationRuntimesForPath(
-        window.location.pathname,
+        effectiveUrl().pathname,
         catalog,
         snapshot.environment
       ),
@@ -405,7 +453,7 @@ const bootstrap = async (): Promise<void> => {
         );
       },
       onExecutionBegin: (execution) => {
-        const route = parseScenarioRoute(new URL(window.location.href));
+        const route = parseScenarioRoute(effectiveUrl());
         if (
           (route.kind === 'detail' || route.kind === 'unknown') &&
           route.scenarioKey === execution.scenarioKey &&
@@ -435,9 +483,12 @@ const bootstrap = async (): Promise<void> => {
       : 'navigation';
   };
 
-  bindShellNavigation((origin) => {
-    ensureScenarioController()?.captureNavigationOrigin(origin);
-  });
+  bindShellNavigation(
+    (origin) => {
+      ensureScenarioController()?.captureNavigationOrigin(origin);
+    },
+    contextRouteController
+  );
   disposeEnvironmentController = mountEnvironmentController(catalog, {
     renderBar: false
   });
@@ -448,20 +499,44 @@ const bootstrap = async (): Promise<void> => {
     {
       isBlocked: (location) => shouldUseViewportFrame(location.pathname)
     }
-  ).forEach(registerApplication);
+  )
+    .map((application) => {
+      if (!contextRouteController) {
+        return application;
+      }
+      return {
+        ...application,
+        activeWhen: retainActivityOnContext(
+          application.activeWhen,
+          contextRouteController.effectiveLocation
+        ),
+        customProps: (applicationName: string, location: Location) =>
+          application.customProps(
+            applicationName,
+            contextRouteController!.effectiveLocation(location)
+          )
+      };
+    })
+    .forEach(registerApplication);
   layoutEngine.activate();
   window.addEventListener('single-spa:before-routing-event', (event) => {
+    if (contextRouteController?.isActive()) {
+      return;
+    }
     ensureScenarioController()?.stage(
-      new URL(window.location.href),
+      effectiveUrl(),
       routeCause(event)
     );
   });
   window.addEventListener('single-spa:before-mount-routing-event', () => {
+    if (contextRouteController?.isActive()) {
+      return;
+    }
     ensureScenarioController()?.commit();
   });
   window.addEventListener('single-spa:routing-event', syncShellScreens);
   window.addEventListener(KOBA_ENVIRONMENT_STATE_EVENT, syncShellScreens);
-  const initialRoute = parseScenarioRoute(new URL(window.location.href));
+  const initialRoute = parseScenarioRoute(effectiveUrl());
   if (
     embedded &&
     initialSnapshot &&

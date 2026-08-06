@@ -205,7 +205,9 @@ identity, provenance, package integrity, and recovery information remain readabl
 
 Brand, locale, viewport, theme, grid, and global comparison runtimes continue to commit
 immediately through the existing environment port and URL reconciliation. The page does not
-add an `Aplicar ambiente` action.
+add an `Aplicar ambiente` action. When the retained validation uses a fixed viewport, its
+hidden iframe remains connected and the environment snapshot is delivered on return, when
+the frame once again has layout dimensions it can acknowledge reliably.
 
 ## 8. Retained-route architecture
 

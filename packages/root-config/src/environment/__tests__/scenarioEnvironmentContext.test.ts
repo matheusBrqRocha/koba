@@ -7,6 +7,7 @@ import {
 import manifest from '../../../public/koba-manifest.json';
 import {
   getCurrentEnvironmentState,
+  getEnvironmentPresenterPort,
   getParticipatingEnvironmentRuntimes,
   applyEnvironmentStateFromParent,
   commitScenarioEnvironmentFromParent,
@@ -43,7 +44,7 @@ afterEach(() => {
 });
 
 it('preserva env global e solicita commit apenas para a runtime local em viewport fluido', () => {
-  const dispose = mountEnvironmentController(catalog);
+  const dispose = mountEnvironmentController(catalog, { renderBar: true });
   const requestCommit = vi.fn();
   setScenarioEnvironmentContext({
     kind: 'executable',
@@ -107,7 +108,7 @@ it('projeta o preset real e solicita commit sem anúncio no child embedded', () 
 });
 
 it('prepara o anúncio framed antes do evento e não inicia request fluid transitório', () => {
-  const dispose = mountEnvironmentController(catalog);
+  const dispose = mountEnvironmentController(catalog, { renderBar: true });
   const order: string[] = [];
   const prepareCommit = vi.fn(() => order.push('prepare'));
   const requestCommit = vi.fn();
@@ -151,5 +152,36 @@ it('prepara o anúncio framed antes do evento e não inicia request fluid transi
     document.querySelector('[data-environment-status]')?.textContent
   ).toBe('');
   window.removeEventListener('koba:environment-state', onEnvironment);
+  dispose();
+});
+
+it('confirma na tela de contexto que o snapshot fixed será aplicado ao voltar', () => {
+  const dispose = mountEnvironmentController(catalog, { renderBar: false });
+  const prepareCommit = vi.fn();
+  const announcements: string[] = [];
+  const unsubscribe = getEnvironmentPresenterPort().subscribe((snapshot) => {
+    if (snapshot.announcement) {
+      announcements.push(snapshot.announcement.message);
+    }
+  });
+  setScenarioEnvironmentContext({
+    kind: 'framed',
+    runtime: 'react',
+    componentKeys: ['card'],
+    blocked: false,
+    prepareCommit
+  });
+  history.replaceState(null, '', '/context');
+
+  setEnvironmentState(
+    { ...defaultEnvironmentState(), viewport: 'mobile', locale: 'en-US' },
+    'Ambiente do cenário atualizado: GOL · en-US · Claro · Mobile.'
+  );
+
+  expect(prepareCommit).toHaveBeenCalledOnce();
+  expect(announcements.at(-1)).toBe(
+    'Alteração preparada para o cenário: GOL · en-US · Claro · Mobile. A validação será sincronizada ao voltar.'
+  );
+  unsubscribe();
   dispose();
 });

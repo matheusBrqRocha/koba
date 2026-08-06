@@ -41,6 +41,7 @@ export const syncActiveNavigationLink = (pathname: string = window.location.path
 };
 
 const ROUTE_TITLES: ReadonlyArray<readonly [prefix: string, title: string]> = [
+  ['/context', 'Configurações de validação · Koba'],
   ['/scenarios', 'Cenários de integração · Koba'],
   ['/inventory', 'Inventário de componentes · Koba'],
   ['/compare', 'Comparar componentes · Koba'],

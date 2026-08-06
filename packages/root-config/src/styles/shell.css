@@ -2067,7 +2067,7 @@ a.koba-inventory-card:hover {
 }
 
 .koba-context__label,
-.koba-context-field__label {
+.koba-context .koba-context-field__label {
   color: var(--koba-text-muted);
   font-size: 11px;
   font-weight: 800;
@@ -2127,11 +2127,11 @@ a.koba-inventory-card:hover {
   font-weight: 600;
 }
 
-.koba-context__configure,
-.koba-context__retry,
-.koba-context__apply-source,
+.koba-context .koba-context__configure,
+.koba-context .koba-context__retry,
+.koba-context .koba-context__apply-source,
 .koba-context-dialog__close,
-.koba-context-field__control {
+.koba-context .koba-context-field__control {
   min-height: 48px;
   border: 1px solid #bdbdc8;
   border-radius: 9px;
@@ -2140,42 +2140,42 @@ a.koba-inventory-card:hover {
   font: inherit;
 }
 
-.koba-context__configure,
-.koba-context__retry,
-.koba-context__apply-source,
+.koba-context .koba-context__configure,
+.koba-context .koba-context__retry,
+.koba-context .koba-context__apply-source,
 .koba-context-dialog__close {
   cursor: pointer;
   font-size: 13px;
   font-weight: 800;
 }
 
-.koba-context__configure,
-.koba-context__apply-source {
+.koba-context .koba-context__configure,
+.koba-context .koba-context__apply-source {
   padding: 10px 16px;
   border-color: var(--brq-purple);
   background: var(--brq-purple);
   color: var(--brq-white);
 }
 
-.koba-context__configure:hover,
-.koba-context__apply-source:hover {
+.koba-context .koba-context__configure:hover,
+.koba-context .koba-context__apply-source:hover {
   background: #34075e;
 }
 
-.koba-context__configure:focus-visible,
-.koba-context__retry:focus-visible,
-.koba-context__apply-source:focus-visible,
+.koba-context .koba-context__configure:focus-visible,
+.koba-context .koba-context__retry:focus-visible,
+.koba-context .koba-context__apply-source:focus-visible,
 .koba-context-dialog__close:focus-visible,
-.koba-context-field__control:focus-visible,
-.koba-context-switch input:focus-visible {
+.koba-context .koba-context-field__control:focus-visible,
+.koba-context .koba-context-switch input:focus-visible {
   outline: 3px solid #8ab4f8;
   outline-offset: 2px;
 }
 
-.koba-context__configure:disabled,
-.koba-context__retry:disabled,
-.koba-context__apply-source:disabled,
-.koba-context-field__control:disabled {
+.koba-context .koba-context__configure:disabled,
+.koba-context .koba-context__retry:disabled,
+.koba-context .koba-context__apply-source:disabled,
+.koba-context .koba-context-field__control:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
@@ -2222,13 +2222,13 @@ a.koba-inventory-card:hover {
 }
 
 .koba-context__notice-copy p + p,
-.koba-context__diagnostics {
+.koba-context .koba-context__diagnostics {
   margin-top: 3px;
   font-size: 12px;
   line-height: 1.45;
 }
 
-.koba-context__retry {
+.koba-context .koba-context__retry {
   padding: 9px 14px;
   border-color: currentColor;
   background: transparent;
@@ -2315,24 +2315,24 @@ a.koba-inventory-card:hover {
   gap: 16px;
 }
 
-.koba-context-field {
+.koba-context .koba-context-field {
   display: grid;
   min-width: 0;
   gap: 6px;
 }
 
-.koba-context-field__control {
+.koba-context .koba-context-field__control {
   width: 100%;
   padding: 8px 12px;
 }
 
-.koba-context-field__help {
+.koba-context .koba-context-field__help {
   color: var(--koba-text-muted);
   font-size: 11px;
   line-height: 1.35;
 }
 
-.koba-context-switch {
+.koba-context .koba-context-switch {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -2341,13 +2341,13 @@ a.koba-inventory-card:hover {
   font-weight: 700;
 }
 
-.koba-context-switch input {
+.koba-context .koba-context-switch input {
   width: 22px;
   height: 22px;
   margin: 0;
 }
 
-.koba-context-identity {
+.koba-context .koba-context-identity {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px 16px;
@@ -2355,57 +2355,57 @@ a.koba-inventory-card:hover {
   font-size: 13px;
 }
 
-.koba-context-identity dt {
+.koba-context .koba-context-identity dt {
   color: var(--koba-text-muted);
   font-weight: 800;
 }
 
-.koba-context-identity dd {
+.koba-context .koba-context-identity dd {
   min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-.koba-context__selectable {
+.koba-context .koba-context__selectable {
   user-select: text;
   font-family: ui-monospace, 'SF Mono', monospace;
 }
 
-.koba-context-source-controls {
+.koba-context .koba-context-source-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 12px;
 }
 
-.koba-context-source-controls[hidden] {
+.koba-context .koba-context-source-controls[hidden] {
   display: none;
 }
 
-.koba-context__apply-source {
+.koba-context .koba-context__apply-source {
   max-width: 240px;
 }
 
-.koba-context-packages {
+.koba-context .koba-context-packages {
   border-top: 1px solid var(--koba-border);
   padding-top: 12px;
   font-size: 13px;
 }
 
-.koba-context-packages summary {
+.koba-context .koba-context-packages summary {
   min-height: 48px;
   padding: 13px 0;
   cursor: pointer;
   font-weight: 800;
 }
 
-.koba-context-packages ul,
-.koba-context__diagnostics {
+.koba-context .koba-context-packages ul,
+.koba-context .koba-context__diagnostics {
   padding-left: 20px;
   overflow-wrap: anywhere;
 }
 
-.koba-context-packages li {
+.koba-context .koba-context-packages li {
   display: grid;
   gap: 3px;
   margin-block: 8px;
@@ -2450,7 +2450,7 @@ a.koba-inventory-card:hover {
     padding: 12px;
   }
 
-  .koba-context__retry {
+  .koba-context .koba-context__retry {
     grid-column: 1 / -1;
     width: 100%;
   }
@@ -2471,21 +2471,21 @@ a.koba-inventory-card:hover {
   }
 
   .koba-context-form,
-  .koba-context-source-controls {
+  .koba-context .koba-context-source-controls {
     grid-template-columns: 1fr;
   }
 
-  .koba-context__apply-source {
+  .koba-context .koba-context__apply-source {
     width: 100%;
     max-width: none;
   }
 
-  .koba-context-identity {
+  .koba-context .koba-context-identity {
     grid-template-columns: 1fr;
     gap: 3px;
   }
 
-  .koba-context-identity dd + dt {
+  .koba-context .koba-context-identity dd + dt {
     margin-top: 9px;
   }
 }
@@ -2649,13 +2649,13 @@ a.koba-inventory-card:hover {
   .koba-ds-source__alert,
   .koba-ds-source__package,
   .koba-context,
-  .koba-context__configure,
-  .koba-context__retry,
-  .koba-context__apply-source,
+  .koba-context .koba-context__configure,
+  .koba-context .koba-context__retry,
+  .koba-context .koba-context__apply-source,
   .koba-context__notice,
   .koba-context-dialog,
   .koba-context-dialog__close,
-  .koba-context-field__control,
+  .koba-context .koba-context-field__control,
   .koba-inventory__toolbar,
   .koba-inventory__coverage,
   .koba-inventory-card,
@@ -2672,11 +2672,11 @@ a.koba-inventory-card:hover {
   .koba-ds-source__button:focus-visible,
   .koba-ds-source__status:focus-visible,
   .koba-ds-source__alert:focus-visible,
-  .koba-context__configure:focus-visible,
-  .koba-context__retry:focus-visible,
-  .koba-context__apply-source:focus-visible,
+  .koba-context .koba-context__configure:focus-visible,
+  .koba-context .koba-context__retry:focus-visible,
+  .koba-context .koba-context__apply-source:focus-visible,
   .koba-context-dialog__close:focus-visible,
-  .koba-context-field__control:focus-visible,
+  .koba-context .koba-context-field__control:focus-visible,
   .koba-inventory__search input:focus-visible,
   .koba-inventory__category select:focus-visible,
   .koba-inventory__availability button:focus-visible,

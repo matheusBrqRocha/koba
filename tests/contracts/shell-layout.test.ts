@@ -32,6 +32,9 @@ describe('layout Single-SPA do shell (index.html)', () => {
     expect(router).not.toBeNull();
     expect(router?.getAttribute('containerel')).toBe('#koba-router-slot');
     expect(document.getElementById('koba-environment-slot')?.nextElementSibling?.id).toBe(
+      'koba-context-slot'
+    );
+    expect(document.getElementById('koba-context-slot')?.nextElementSibling?.id).toBe(
       'koba-router-slot'
     );
   });

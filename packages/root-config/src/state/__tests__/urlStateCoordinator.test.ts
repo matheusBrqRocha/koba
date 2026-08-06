@@ -7,6 +7,7 @@ import {
   syncGlobalNavigationHrefs,
   withGlobalUrlState
 } from '../urlStateCoordinator';
+import { withContextReturnUrl } from '../../context/contextRouteController';
 
 describe('urlStateCoordinator', () => {
   beforeEach(() => {
@@ -131,5 +132,46 @@ describe('urlStateCoordinator', () => {
     ).toBe(
       '/scenarios/card-action-smoke?runtime=angular&env=environment'
     );
+  });
+
+  it('escreve parâmetros globais no retorno sem poluir /context', () => {
+    history.replaceState(
+      withContextReturnUrl(
+        { preserved: true },
+        '/compare/button?external=1#events'
+      ),
+      '',
+      '/context'
+    );
+
+    scheduleUrlParamWrite('env', 'environment', 0);
+
+    expect(window.location.pathname).toBe('/context');
+    expect(window.location.search).toBe('');
+    expect(history.state.preserved).toBe(true);
+    expect(history.state.kobaContext.returnUrl).toBe(
+      '/compare/button?external=1&env=environment#events'
+    );
+  });
+
+  it('mantém o acesso a /context estável e materializa o retorno atualizado', () => {
+    history.replaceState(
+      withContextReturnUrl({}, '/scenarios/card-action-smoke?runtime=wc&env=current'),
+      '',
+      '/context'
+    );
+    document.body.innerHTML = `
+      <a href="/context?env=old" data-koba-nav data-koba-context-open>Ambiente e origem</a>
+      <a href="/" data-koba-nav data-koba-context-return>Voltar</a>
+      <a href="/inventory" data-koba-nav>Inventário</a>`;
+
+    syncGlobalNavigationHrefs();
+
+    const links = document.querySelectorAll<HTMLAnchorElement>('a');
+    expect(links[0].getAttribute('href')).toBe('/context');
+    expect(links[1].getAttribute('href')).toBe(
+      '/scenarios/card-action-smoke?runtime=wc&env=current'
+    );
+    expect(links[2].getAttribute('href')).toBe('/inventory?env=current');
   });
 });

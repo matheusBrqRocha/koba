@@ -1,4 +1,10 @@
 import { canonicalScenarioHref } from '../scenarios/scenarioRoute';
+import {
+  KOBA_CONTEXT_PATH,
+  contextReturnUrlFromState,
+  isContextPath,
+  withContextReturnUrl
+} from '../context/contextRouteController';
 
 interface PendingUrlWrite {
   readonly value: string | null;
@@ -7,12 +13,21 @@ interface PendingUrlWrite {
 
 const pendingWrites = new Map<string, PendingUrlWrite>();
 
+const currentGlobalHref = (): string =>
+  isContextPath(window.location.pathname)
+    ? new URL(
+        contextReturnUrlFromState(history.state),
+        window.location.origin
+      ).href
+    : window.location.href;
+
 const replaceCurrentUrl = (): void => {
   if (pendingWrites.size === 0) {
     return;
   }
 
-  const url = new URL(window.location.href);
+  const contextActive = isContextPath(window.location.pathname);
+  const url = new URL(currentGlobalHref());
   pendingWrites.forEach(({ value, timer }, key) => {
     window.clearTimeout(timer);
     if (value === null) {
@@ -22,7 +37,16 @@ const replaceCurrentUrl = (): void => {
     }
   });
   pendingWrites.clear();
-  history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  const nextHref = `${url.pathname}${url.search}${url.hash}`;
+  if (contextActive) {
+    history.replaceState(
+      withContextReturnUrl(history.state, nextHref),
+      '',
+      KOBA_CONTEXT_PATH
+    );
+  } else {
+    history.replaceState(history.state, '', nextHref);
+  }
 };
 
 export const scheduleUrlParamWrite = (
@@ -61,10 +85,13 @@ export const flushPendingUrlWrites = (): void => {
 
 export const withGlobalUrlState = (
   href: string,
-  currentHref = window.location.href
+  currentHref = currentGlobalHref()
 ): string => {
   const current = new URL(currentHref, window.location.origin);
   const target = new URL(href, current);
+  if (isContextPath(target.pathname)) {
+    return KOBA_CONTEXT_PATH;
+  }
   const sameDocumentRoute = target.pathname === current.pathname;
 
   current.searchParams.forEach((value, key) => {
@@ -86,6 +113,17 @@ export const syncGlobalNavigationHrefs = (
   root: ParentNode = document
 ): void => {
   root.querySelectorAll<HTMLAnchorElement>('a[data-koba-nav]').forEach((anchor) => {
+    if (anchor.hasAttribute('data-koba-context-open')) {
+      anchor.dataset.kobaBaseHref = KOBA_CONTEXT_PATH;
+      anchor.setAttribute('href', KOBA_CONTEXT_PATH);
+      return;
+    }
+    if (anchor.hasAttribute('data-koba-context-return')) {
+      const returnUrl = contextReturnUrlFromState(history.state);
+      anchor.dataset.kobaBaseHref = returnUrl;
+      anchor.setAttribute('href', returnUrl);
+      return;
+    }
     const baseHref =
       anchor.dataset.kobaBaseHref ?? anchor.getAttribute('href') ?? '/';
     anchor.dataset.kobaBaseHref = baseHref;

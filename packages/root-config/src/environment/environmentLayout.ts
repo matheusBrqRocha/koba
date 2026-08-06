@@ -1,5 +1,6 @@
 import {
   environmentLocaleBinding,
+  effectiveKobaUrl,
   isRuntimeAvailable,
   type EnvironmentLocaleBinding
 } from '@koba/contract';
@@ -34,7 +35,7 @@ const RUNTIME_PANE_SELECTORS: Readonly<Record<KobaRuntime, string>> = {
 };
 
 const pathComponentKey = (): string | null => {
-  const segments = window.location.pathname.split('/').filter(Boolean);
+  const segments = effectiveKobaUrl().pathname.split('/').filter(Boolean);
   return ['wc', 'react', 'angular', 'compare'].includes(segments[0] ?? '')
     ? (segments[1] ?? null)
     : null;

@@ -5,19 +5,28 @@ const selectViewport = async (
   page: import('@playwright/test').Page,
   viewport: 'mobile' | 'tablet' | 'desktop' | 'fluid'
 ): Promise<void> => {
-  const environment = page.getByRole('region', {
-    name: 'Ambiente de validação'
-  });
-  const select = environment.getByRole('combobox', { name: 'Viewport' });
-  if (!(await select.isVisible())) {
-    await page.getByRole('button', { name: 'Configurar ambiente' }).click();
-  }
+  await page
+    .getByRole('region', { name: 'Origem ativa e acesso ao ambiente' })
+    .getByRole('link', { name: 'Ambiente e origem' })
+    .click();
   await page.getByRole('combobox', { name: 'Viewport' }).selectOption(viewport);
-  const dialog = page.getByRole('dialog', { name: 'Ambiente de validação' });
-  if (await dialog.isVisible()) {
-    await dialog
-      .getByRole('button', { name: 'Fechar configurações' })
-      .click();
+  await page.getByRole('link', { name: 'Voltar para a validação' }).click();
+  if (viewport === 'fluid') {
+    await expect(page.locator('#koba-viewport-frame')).toHaveCount(0);
+  } else if (await page.locator('#koba-viewport').isVisible()) {
+    const labels = {
+      mobile: 'Mobile',
+      tablet: 'Tablet',
+      desktop: 'Desktop'
+    } as const;
+    await expect(page.locator('[data-viewport-status]')).toContainText(
+      `${labels[viewport]} ·`,
+      { timeout: 10_000 }
+    );
+    await expect(page.locator('[data-viewport-status]')).toContainText(
+      'aplicado',
+      { timeout: 10_000 }
+    );
   }
 };
 
@@ -25,44 +34,32 @@ const selectLocale = async (
   page: import('@playwright/test').Page,
   locale: 'pt-BR' | 'en-US' | 'es'
 ): Promise<void> => {
-  const environment = page.getByRole('region', {
-    name: 'Ambiente de validação'
-  });
-  const select = environment.getByRole('combobox', {
-    name: 'Locale do componente'
-  });
-  if (!(await select.isVisible())) {
-    await page.getByRole('button', { name: 'Configurar ambiente' }).click();
-  }
   await page
-    .getByRole('combobox', { name: 'Locale do componente' })
+    .getByRole('region', { name: 'Origem ativa e acesso ao ambiente' })
+    .getByRole('link', { name: 'Ambiente e origem' })
+    .click();
+  await page
+    .getByRole('combobox', { name: 'Idioma do componente' })
     .selectOption(locale);
-  const dialog = page.getByRole('dialog', { name: 'Ambiente de validação' });
-  if (await dialog.isVisible()) {
-    await dialog
-      .getByRole('button', { name: 'Fechar configurações' })
-      .click();
-  }
+  await page.getByRole('link', { name: 'Voltar para a validação' }).click();
+  await expect(
+    page.frameLocator('#koba-viewport-frame').locator('html')
+  ).toHaveAttribute('data-koba-locale', locale, { timeout: 10_000 });
 };
 
 const selectBrand = async (
   page: import('@playwright/test').Page,
   brand: 'gol' | 'smiles' | 'clube-smiles'
 ): Promise<void> => {
-  const environment = page.getByRole('region', {
-    name: 'Ambiente de validação'
-  });
-  const select = environment.getByRole('combobox', { name: 'Marca' });
-  if (!(await select.isVisible())) {
-    await page.getByRole('button', { name: 'Configurar ambiente' }).click();
-  }
+  await page
+    .getByRole('region', { name: 'Origem ativa e acesso ao ambiente' })
+    .getByRole('link', { name: 'Ambiente e origem' })
+    .click();
   await page.getByRole('combobox', { name: 'Marca' }).selectOption(brand);
-  const dialog = page.getByRole('dialog', { name: 'Ambiente de validação' });
-  if (await dialog.isVisible()) {
-    await dialog
-      .getByRole('button', { name: 'Fechar configurações' })
-      .click();
-  }
+  await page.getByRole('link', { name: 'Voltar para a validação' }).click();
+  await expect(
+    page.frameLocator('#koba-viewport-frame').locator('body')
+  ).toHaveAttribute('data-tgr-brand', brand, { timeout: 10_000 });
 };
 
 test.describe('presets de viewport reais', () => {
@@ -305,7 +302,7 @@ test.describe('presets de viewport reais', () => {
     const overflow = await page.evaluate(() => ({
       documentWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
-      mainCount: document.querySelectorAll('main').length
+      mainCount: document.querySelectorAll('main:not([hidden])').length
     }));
     expect(overflow.documentWidth).toBeLessThanOrEqual(overflow.clientWidth);
     expect(overflow.mainCount).toBe(1);
@@ -339,7 +336,7 @@ test.describe('presets de viewport reais', () => {
     });
     await expect(page.locator('#koba-viewport-frame')).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: 'Configurar ambiente' })
+      page.getByRole('link', { name: 'Ambiente e origem' })
     ).toBeFocused();
   });
 

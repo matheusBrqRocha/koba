@@ -1,33 +1,20 @@
-import type { ManifestSummary } from '@koba/contract';
-import {
-  mountEnvironmentBar,
-  type MountedEnvironmentBar
-} from '../environment/environmentBar';
 import type {
   EnvironmentPresenterPort,
   EnvironmentUiSnapshot
 } from '../environment/environmentController';
-import {
-  mountDsSourceBar,
-  mountDsSourceLoadingBar,
-  type MountedDsSourceBar
-} from '../status/dsSourceBar';
 import type {
   DsSourceController,
   DsSourceSnapshot,
   DsSourceUiSnapshot
 } from '../status/dsSourceTypes';
 import { createContextAnnouncementBroker } from './contextAnnouncementBroker';
-import type {
-  ContextAnnouncement,
-  ContextAnnouncementSurface
-} from './contextTypes';
+import type { ContextAnnouncement } from './contextTypes';
 import {
   mountValidationContextPresenter,
   type MountedValidationContextPresenter
 } from './validationContextPresenter';
 
-export type ValidationContextMode = 'full' | 'compact';
+export type ValidationContextMode = 'summary' | 'page';
 
 interface ValidationContextCoordinatorOptions {
   readonly initialMode: ValidationContextMode;
@@ -35,8 +22,6 @@ interface ValidationContextCoordinatorOptions {
   readonly createSourceController: (
     signal: AbortSignal
   ) => Promise<DsSourceController>;
-  readonly manifestSummary?: ManifestSummary;
-  readonly getManifestSummary?: () => ManifestSummary | undefined;
   readonly requestFrame?: (callback: FrameRequestCallback) => number;
   readonly cancelFrame?: (handle: number) => void;
 }
@@ -44,24 +29,6 @@ interface ValidationContextCoordinatorOptions {
 export interface ValidationContextCoordinator {
   readonly ready: Promise<void>;
   sync(mode: ValidationContextMode): Promise<void>;
-  dispose(): void;
-}
-
-interface PresenterAdapter {
-  readonly mode: ValidationContextMode;
-  renderSource(snapshot: DsSourceUiSnapshot): void;
-  renderEnvironment(snapshot: EnvironmentUiSnapshot): void;
-  handleAnnouncement(
-    event: ContextAnnouncement,
-    surface: 'strip' | 'dialog'
-  ): void;
-  getAnnouncementSurface(
-    surface: 'strip' | 'dialog',
-    producer: ContextAnnouncement['producer']
-  ): ContextAnnouncementSurface | null;
-  contains(node: Node | null): boolean;
-  focusFallback(): void;
-  close(options?: { readonly restoreFocus?: boolean }): void;
   dispose(): void;
 }
 
@@ -88,7 +55,7 @@ const loadingSourceSnapshot = (): DsSourceUiSnapshot => {
     active: {
       kind: 'local',
       id: 'loading',
-      label: 'Identificando origem',
+      label: 'Identificando origem…',
       packages: []
     },
     candidates: [],
@@ -112,39 +79,55 @@ export const createValidationContextCoordinator = ({
   initialMode,
   environment,
   createSourceController,
-  manifestSummary,
-  getManifestSummary,
   requestFrame = window.requestAnimationFrame.bind(window),
   cancelFrame = window.cancelAnimationFrame.bind(window)
 }: ValidationContextCoordinatorOptions): ValidationContextCoordinator => {
   const lifecycle = new AbortController();
-  let desiredMode = initialMode;
-  let routeRevision = 0;
-  let initialized = false;
   let disposed = false;
-  let transitioning = true;
+  let mode = initialMode;
   let sourceController: DsSourceController | undefined;
-  let latestSource: DsSourceUiSnapshot = loadingSourceSnapshot();
+  let latestSource = loadingSourceSnapshot();
   let latestEnvironment = environment.getSnapshot();
-  let activePresenter: PresenterAdapter | undefined;
   let unsubscribeSource: (() => void) | undefined;
   let unsubscribeEnvironment: (() => void) | undefined;
-  let transitionQueue = Promise.resolve();
-  let loadingSourceBar: ReturnType<typeof mountDsSourceLoadingBar> | undefined;
-  let pendingFocusRecovery = false;
   const pendingAnnouncements: ContextAnnouncement[] = [];
 
+  const presenter: MountedValidationContextPresenter =
+    mountValidationContextPresenter({
+      source: latestSource,
+      environment: latestEnvironment,
+      onSelectSource: (candidateId) =>
+        sourceController?.selectCandidate(candidateId),
+      onApplySource: () => {
+        void sourceController?.applySelection();
+      },
+      onRetrySource: () => {
+        void sourceController?.retry();
+      },
+      onCommitEnvironment: (state, announcement) =>
+        environment.commit(state, announcement),
+      onEnvironmentValidationFailure: (message) =>
+        environment.announce(message, 'failure')
+    });
+  presenter.setLoading(true);
+
   const broker = createContextAnnouncementBroker({
-    getSurface: (surface, producer) =>
-      activePresenter?.getAnnouncementSurface(surface, producer) ?? null,
+    getSurface: (surface) => presenter.getAnnouncementSurface(surface),
     requestFrame,
     cancelFrame,
-    onDelivered: (event, surface) =>
-      activePresenter?.handleAnnouncement(event, surface)
+    onDelivered: presenter.handleAnnouncement
   });
 
-  const renderQueuedAnnouncement = (event: ContextAnnouncement): void => {
-    if (!activePresenter) {
+  const brokerSurface = (nextMode: ValidationContextMode) =>
+    nextMode === 'page' ? 'dialog' : 'strip';
+  broker.setActiveSurface(brokerSurface(mode));
+
+  const publish = (event: ContextAnnouncement | undefined): void => {
+    if (!event) {
+      return;
+    }
+    if (!sourceController) {
+      pendingAnnouncements.push(event);
       return;
     }
     broker.publish(event);
@@ -152,218 +135,28 @@ export const createValidationContextCoordinator = ({
 
   const handleSource = (snapshot: DsSourceUiSnapshot): void => {
     latestSource = snapshot;
-    if (!activePresenter || transitioning) {
-      if (snapshot.announcement) {
-        pendingAnnouncements.push(snapshot.announcement);
-      }
-      return;
-    }
-    activePresenter.renderSource(withoutSourceAnnouncement(snapshot));
-    if (snapshot.announcement) {
-      renderQueuedAnnouncement(snapshot.announcement);
-    }
+    presenter.renderSource(withoutSourceAnnouncement(snapshot));
+    publish(snapshot.announcement);
   };
 
   const handleEnvironment = (snapshot: EnvironmentUiSnapshot): void => {
     latestEnvironment = snapshot;
-    if (!activePresenter || transitioning) {
-      if (snapshot.announcement) {
-        pendingAnnouncements.push(snapshot.announcement);
-      }
-      return;
-    }
-    activePresenter.renderEnvironment(withoutEnvironmentAnnouncement(snapshot));
-    if (snapshot.announcement) {
-      renderQueuedAnnouncement(snapshot.announcement);
-    }
+    presenter.renderEnvironment(withoutEnvironmentAnnouncement(snapshot));
+    publish(snapshot.announcement);
   };
-
-  const mountFullPresenter = async (): Promise<PresenterAdapter> => {
-    const sourceBar = await mountDsSourceBar({
-      controller: sourceController!,
-      managed: true,
-      manifestSummary: getManifestSummary?.() ?? manifestSummary,
-      requestFrame,
-      cancelFrame
-    });
-    let environmentBar: MountedEnvironmentBar;
-    environmentBar = mountEnvironmentBar({
-      getState: () => latestEnvironment.state,
-      getAvailability: () => latestEnvironment.availability,
-      onChange: (state, announcement) =>
-        environment.commit(state, announcement),
-      onValidationFailure: (message) =>
-        environment.announce(message, 'failure'),
-      onSurfaceTransitionStart: () => broker.beginSurfaceTransition(),
-      onSurfaceChange: (surface) => broker.setActiveSurface(surface)
-    });
-    environmentBar.setScenarioMode(latestEnvironment.scenarioMode);
-
-    const adapter: PresenterAdapter = {
-      mode: 'full',
-      renderSource: (snapshot) => sourceBar.render(snapshot),
-      renderEnvironment: (snapshot) => {
-        environmentBar.setScenarioMode(snapshot.scenarioMode);
-        environmentBar.refresh();
-      },
-      handleAnnouncement: (event, surface) => {
-        if (event.producer === 'source' && surface === 'strip') {
-          sourceBar.handleAnnouncement(event);
-        }
-      },
-      getAnnouncementSurface: (surface, producer) =>
-        surface === 'dialog'
-          ? environmentBar.getAnnouncementSurface('dialog')
-          : producer === 'source'
-          ? sourceBar.getAnnouncementSurface()
-          : environmentBar.getAnnouncementSurface('strip'),
-      contains: (node) =>
-        Boolean(
-          node &&
-            (document.getElementById('koba-ds-source')?.contains(node) ||
-              document.getElementById('koba-environment')?.contains(node))
-        ),
-      focusFallback: () =>
-        document.querySelector<HTMLElement>('#koba-main-content h1')?.focus(),
-      close: environmentBar.close,
-      dispose: () => {
-        sourceBar.dispose();
-        environmentBar.dispose();
-      }
-    };
-    adapter.renderSource(withoutSourceAnnouncement(latestSource!));
-    adapter.renderEnvironment(
-      withoutEnvironmentAnnouncement(latestEnvironment)
-    );
-    return adapter;
-  };
-
-  const mountCompactPresenter = (): PresenterAdapter => {
-    const compact: MountedValidationContextPresenter =
-      mountValidationContextPresenter({
-        source: withoutSourceAnnouncement(latestSource!),
-        environment: withoutEnvironmentAnnouncement(latestEnvironment),
-        onSelectSource: (candidateId) =>
-          sourceController?.selectCandidate(candidateId),
-        onApplySource: () => {
-          void sourceController?.applySelection();
-        },
-        onRetrySource: () => {
-          void sourceController?.retry();
-        },
-        onCommitEnvironment: (state, announcement) =>
-          environment.commit(state, announcement),
-        onSurfaceTransitionStart: () => broker.beginSurfaceTransition(),
-        onSurfaceChange: (surface) => broker.setActiveSurface(surface)
-      });
-    return {
-      mode: 'compact',
-      renderSource: compact.renderSource,
-      renderEnvironment: compact.renderEnvironment,
-      handleAnnouncement: compact.handleAnnouncement,
-      getAnnouncementSurface: (surface) =>
-        compact.getAnnouncementSurface(surface),
-      contains: (node) =>
-        Boolean(
-          node &&
-            document
-              .getElementById('koba-validation-context')
-              ?.contains(node)
-        ),
-      focusFallback: () =>
-        document
-          .querySelector<HTMLElement>('[data-context-open]')
-          ?.focus(),
-      close: compact.close,
-      dispose: compact.dispose
-    };
-  };
-
-  const setCompactLoadingState = (loading: boolean): void => {
-    const root = document.getElementById('koba-validation-context');
-    if (loading) {
-      root?.setAttribute('aria-busy', 'true');
-    } else {
-      root?.removeAttribute('aria-busy');
-    }
-  };
-
-  const performSync = async (revision: number): Promise<void> => {
-    if (
-      disposed ||
-      !initialized ||
-      activePresenter?.mode === desiredMode
-    ) {
-      return;
-    }
-    transitioning = true;
-    const focusedNode = document.activeElement;
-    const focusWasInside = activePresenter?.contains(focusedNode) ?? false;
-    pendingFocusRecovery ||= focusWasInside;
-    activePresenter?.close({ restoreFocus: false });
-    broker.beginSurfaceTransition();
-    activePresenter?.dispose();
-    activePresenter = undefined;
-
-    const candidate =
-      desiredMode === 'compact'
-        ? mountCompactPresenter()
-        : await mountFullPresenter();
-    if (disposed || revision !== routeRevision) {
-      candidate.close({ restoreFocus: false });
-      candidate.dispose();
-      return;
-    }
-
-    activePresenter = candidate;
-    broker.setActiveSurface('strip');
-    transitioning = false;
-    pendingAnnouncements.splice(0).forEach(renderQueuedAnnouncement);
-    if (pendingFocusRecovery) {
-      activePresenter.focusFallback();
-      pendingFocusRecovery = false;
-    }
-  };
-
-  const scheduleSync = (): Promise<void> => {
-    const revision = routeRevision;
-    transitionQueue = transitionQueue.then(() => performSync(revision));
-    return transitionQueue;
-  };
-
-  const mountLoadingMode = (mode: ValidationContextMode): void => {
-    activePresenter?.close({ restoreFocus: false });
-    broker.beginSurfaceTransition();
-    activePresenter?.dispose();
-    activePresenter = undefined;
-    loadingSourceBar?.dispose();
-    loadingSourceBar = undefined;
-    if (mode === 'full') {
-      loadingSourceBar = mountDsSourceLoadingBar();
-    } else {
-      activePresenter = mountCompactPresenter();
-      setCompactLoadingState(true);
-      broker.setActiveSurface('strip');
-    }
-    transitioning = false;
-  };
-
-  mountLoadingMode(initialMode);
 
   const createSourceControllerAbortably = (): Promise<DsSourceController> =>
     new Promise((resolve, reject) => {
       let settled = false;
-      const settle = (
-        next: () => void
-      ): void => {
+      const settle = (callback: () => void): void => {
         if (settled) {
           return;
         }
         settled = true;
-        lifecycle.signal.removeEventListener('abort', handleAbort);
-        next();
+        lifecycle.signal.removeEventListener('abort', onAbort);
+        callback();
       };
-      const handleAbort = (): void => {
+      const onAbort = (): void =>
         settle(() =>
           reject(
             new DOMException(
@@ -372,25 +165,12 @@ export const createValidationContextCoordinator = ({
             )
           )
         );
-      };
-      lifecycle.signal.addEventListener('abort', handleAbort, { once: true });
-      if (lifecycle.signal.aborted) {
-        handleAbort();
-        return;
-      }
+      lifecycle.signal.addEventListener('abort', onAbort, { once: true });
       Promise.resolve()
-        .then(() => {
-          if (lifecycle.signal.aborted) {
-            throw new DOMException(
-              'Inicialização do contexto cancelada.',
-              'AbortError'
-            );
-          }
-          return createSourceController(lifecycle.signal);
-        })
+        .then(() => createSourceController(lifecycle.signal))
         .then(
           (controller) => {
-            if (settled || lifecycle.signal.aborted) {
+            if (lifecycle.signal.aborted || disposed) {
               controller.dispose();
               return;
             }
@@ -409,27 +189,14 @@ export const createValidationContextCoordinator = ({
     sourceController = resolvedController;
     latestSource = sourceController.getSnapshot();
     latestEnvironment = environment.getSnapshot();
-    const compactPresenter =
-      desiredMode === 'compact' && activePresenter?.mode === 'compact';
-    if (!compactPresenter) {
-      activePresenter?.close({ restoreFocus: false });
-      broker.beginSurfaceTransition();
-      activePresenter?.dispose();
-      activePresenter = undefined;
-      loadingSourceBar?.dispose();
-      loadingSourceBar = undefined;
-    } else {
-      activePresenter!.renderSource(withoutSourceAnnouncement(latestSource));
-      activePresenter!.renderEnvironment(
-        withoutEnvironmentAnnouncement(latestEnvironment)
-      );
-      setCompactLoadingState(false);
-    }
+    presenter.renderSource(withoutSourceAnnouncement(latestSource));
+    presenter.renderEnvironment(
+      withoutEnvironmentAnnouncement(latestEnvironment)
+    );
+    presenter.setLoading(false);
     unsubscribeSource = sourceController.subscribe(handleSource);
     unsubscribeEnvironment = environment.subscribe(handleEnvironment);
-    initialized = true;
-    transitioning = !compactPresenter;
-    await scheduleSync();
+    pendingAnnouncements.splice(0).forEach((event) => broker.publish(event));
   })().catch((error) => {
     if (!disposed && !lifecycle.signal.aborted) {
       throw error;
@@ -438,21 +205,14 @@ export const createValidationContextCoordinator = ({
 
   return {
     ready,
-    sync: async (mode) => {
-      desiredMode = mode;
-      routeRevision += 1;
-      if (!initialized) {
-        if (
-          (mode === 'full' && !loadingSourceBar) ||
-          (mode === 'compact' && activePresenter?.mode !== 'compact')
-        ) {
-          mountLoadingMode(mode);
-        }
+    sync: async (nextMode) => {
+      if (disposed || nextMode === mode) {
+        return;
       }
+      mode = nextMode;
+      broker.beginSurfaceTransition();
+      broker.setActiveSurface(brokerSurface(mode));
       await ready;
-      if (!disposed) {
-        await scheduleSync();
-      }
     },
     dispose: () => {
       if (disposed) {
@@ -460,14 +220,10 @@ export const createValidationContextCoordinator = ({
       }
       disposed = true;
       lifecycle.abort();
-      loadingSourceBar?.dispose();
-      loadingSourceBar = undefined;
       unsubscribeSource?.();
       unsubscribeEnvironment?.();
-      activePresenter?.close({ restoreFocus: false });
-      activePresenter?.dispose();
-      activePresenter = undefined;
       broker.dispose();
+      presenter.dispose();
       sourceController?.dispose();
       pendingAnnouncements.length = 0;
     }

@@ -14,10 +14,12 @@ const formatViolations = (
 const routedSnapshot = ({
   mode = 'dev',
   phase = 'ready',
+  buildFresh = true,
   lastFailure
 }: {
   mode?: 'dev' | 'build-readonly';
   phase?: 'ready' | 'failed';
+  buildFresh?: boolean;
   lastFailure?: Record<string, unknown>;
 } = {}) => ({
   schemaVersion: 1,
@@ -25,18 +27,21 @@ const routedSnapshot = ({
   revision: 7,
   phase,
   active: {
-    kind: 'local',
-    id: 'local',
-    label: 'Checkout local',
-    branch: 'feat/ds-source',
+    kind: mode === 'dev' ? 'local' : 'published',
+    id: mode === 'dev' ? 'local' : 'release-candidate',
+    label: mode === 'dev' ? 'Checkout local' : 'Release candidate',
+    branch: mode === 'dev' ? 'feat/ds-source' : undefined,
     commit: '0123456789abcdef',
     dirty: false,
-    buildFresh: true,
+    buildFresh,
+    fingerprint:
+      'sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd',
     packages: [
       {
         name: '@gol-smiles/tangerina-web-core',
         version: '1.2.3',
-        source: 'local'
+        source: mode === 'dev' ? 'local' : 'registry',
+        integrity: 'sha512-package-integrity'
       }
     ]
   },
@@ -78,78 +83,74 @@ const routeSnapshot = async (
   });
 };
 
-test.describe('barra de origem do Design System', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/inventory');
-    await expect(
-      page.getByRole('complementary', { name: 'Origem do Design System' })
-    ).toBeVisible();
+const summary = (page: Page) =>
+  page.getByRole('region', {
+    name: 'Origem ativa e acesso ao ambiente'
   });
 
-  test('aparece após o cabeçalho, expõe a origem e detalha os cinco pacotes', async ({
+const openSource = async (page: Page): Promise<void> => {
+  await summary(page).getByRole('link', { name: 'Ambiente e origem' }).click();
+  await expect(page).toHaveURL(/\/context$/);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Origem do Design System' })
+  ).toBeVisible();
+};
+
+test.describe('origem do Design System', () => {
+  test('resume a origem na validação e concentra os detalhes em /context', async ({
     page
   }) => {
-    const bar = page.getByRole('complementary', {
-      name: 'Origem do Design System'
-    });
+    await routeSnapshot(page, routedSnapshot());
+    await page.goto('/inventory');
 
-    expect(
-      await page.locator('.koba-header').evaluate(
-        (header) => ({
-          slot: header.nextElementSibling?.id,
-          bar: header.nextElementSibling?.firstElementChild?.id
-        })
-      )
-    ).toEqual({
-      slot: 'koba-ds-source-slot',
-      bar: 'koba-ds-source'
-    });
-    await expect(bar.locator('.koba-ds-source__badge')).toHaveText('Local');
-    await bar.getByRole('button', { name: 'Ver detalhes' }).click();
-    await expect(bar.getByRole('heading', { name: 'Pacotes da origem ativa' })).toBeVisible();
-    await expect(bar.locator('.koba-ds-source__package')).toHaveCount(5);
-    await expect(bar).toContainText('Componentes');
-    await expect(bar).toContainText('WC 4/4 · React 4/4 · Angular 4/4');
+    await expect(summary(page)).toContainText('Origem ativa:');
+    await expect(summary(page)).toContainText('Checkout local');
+    await expect(summary(page)).not.toContainText('feat/ds-source');
+    await expect(summary(page)).not.toContainText('sha256:');
+
+    await openSource(page);
+    const source = page.getByRole('region', { name: 'Origem do Design System' });
+    await expect(source).toContainText('feat/ds-source');
+    await expect(source).toContainText('0123456789abcdef');
+    await expect(source).toContainText('sha256:abcdef');
+    await source.getByText(/Proveniência e pacotes/).click();
+    await expect(source).toContainText('@gol-smiles/tangerina-web-core');
+    await expect(source).toContainText('sha512-package-integrity');
   });
 
-  test('mantém seleção pendente até a confirmação explícita', async ({ page }) => {
-    const bar = page.getByRole('complementary', {
-      name: 'Origem do Design System'
-    });
-    const originalUrl = page.url();
-    const select = bar.getByRole('combobox', { name: 'Usar origem' });
-    const apply = bar.getByRole('button', {
+  test('mantém a seleção pendente até a confirmação explícita', async ({ page }) => {
+    await routeSnapshot(page, routedSnapshot());
+    await page.goto('/inventory');
+    await openSource(page);
+    const source = page.getByRole('region', { name: 'Origem do Design System' });
+    const select = source.getByRole('combobox', { name: 'Usar origem' });
+    const apply = source.getByRole('button', {
       name: 'Aplicar origem e recarregar Koba'
     });
 
-    await select.selectOption('example-alpha-registry');
+    await select.selectOption('release-candidate');
 
-    await expect(
-      bar.getByText(
-        'Alteração pendente. A origem ativa continua Checkout local.'
-      )
-    ).toBeVisible();
+    await expect(source).toContainText(
+      'A origem ativa continua Checkout local até você aplicar a seleção.'
+    );
     await expect(apply).toBeEnabled();
-    expect(page.url()).toBe(originalUrl);
+    await expect(page).toHaveURL('http://localhost:9000/context');
   });
 
-  test('mantém controles com 48px, foco visível e sem violações axe', async ({
-    page
-  }) => {
-    const bar = page.getByRole('complementary', {
-      name: 'Origem do Design System'
-    });
+  test('mantém alvos de 48px, foco visível e conformidade axe', async ({ page }) => {
+    await routeSnapshot(page, routedSnapshot());
+    await page.goto('/inventory');
+    await openSource(page);
+    const source = page.getByRole('region', { name: 'Origem do Design System' });
     const controls = [
-      bar.getByRole('combobox', { name: 'Usar origem' }),
-      bar.getByRole('button', { name: 'Aplicar origem e recarregar Koba' }),
-      bar.getByRole('button', { name: 'Ver detalhes' })
+      source.getByRole('combobox', { name: 'Usar origem' }),
+      source.getByRole('button', { name: 'Aplicar origem e recarregar Koba' }),
+      source.getByText(/Proveniência e pacotes/)
     ];
 
     for (const control of controls) {
-      const box = await control.boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(48);
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(48);
     }
-
     await controls[0].focus();
     await expect(controls[0]).toBeFocused();
     expect(
@@ -157,147 +158,52 @@ test.describe('barra de origem do Design System', () => {
     ).not.toBe('none');
 
     const results = await new AxeBuilder({ page })
-      .include('#koba-ds-source')
+      .include('.koba-context-page__section--source')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
-
     expect(results.violations, formatViolations(results.violations)).toEqual([]);
   });
 
-  test('empilha a barra em 390px sem overflow horizontal', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.reload();
-    await expect(
-      page.getByRole('complementary', { name: 'Origem do Design System' })
-    ).toBeVisible();
+  test('reflui em 320px sem overflow horizontal', async ({ page }) => {
+    await routeSnapshot(page, routedSnapshot());
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto('/inventory');
+    await openSource(page);
 
-    const dimensions = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth
-    }));
-    expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth);
-
-    const widths = await page
-      .locator(
-        '#koba-ds-source select, #koba-ds-source button:not([hidden])'
-      )
-      .evaluateAll((controls) =>
-        controls.map((control) => control.getBoundingClientRect().width)
-      );
-    widths.forEach((width) => expect(width).toBeLessThanOrEqual(342));
-  });
-
-  test('reserva a geometria mobile enquanto identifica a origem', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route('http://127.0.0.1:8999/api/ds-source', async (route) => {
-      await gate;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        headers: { 'Access-Control-Allow-Origin': 'http://localhost:9000' },
-        body: JSON.stringify(routedSnapshot())
-      });
-    });
-
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    const bar = page.getByRole('complementary', {
-      name: 'Origem do Design System'
-    });
-    await expect(bar.getByRole('status')).toHaveText(
-      'Identificando origem do Design System…'
-    );
-    const loadingHeight = await bar.evaluate(
-      (element) => element.getBoundingClientRect().height
-    );
-    await expect(bar.locator('.koba-ds-source__controls')).toHaveAttribute(
-      'aria-hidden',
-      'true'
-    );
-
-    release();
-    await expect(bar.getByRole('combobox', { name: 'Usar origem' })).toBeVisible();
-    const readyHeight = await bar.evaluate(
-      (element) => element.getBoundingClientRect().height
-    );
-
-    expect(Math.abs(readyHeight - loadingHeight)).toBeLessThanOrEqual(24);
-  });
-
-  test('distingue stale de falha e preserva o grid do notice no desktop e mobile', async ({
-    page
-  }) => {
-    const staleSnapshot = routedSnapshot();
-    staleSnapshot.active.buildFresh = false;
-    await routeSnapshot(page, staleSnapshot);
-    await page.reload();
-
-    const bar = page.getByRole('complementary', {
-      name: 'Origem do Design System'
-    });
-    const notice = bar.locator("[data-source-notice='stale']");
-    await expect(notice).toContainText('Build local defasado.');
-    await expect(notice.locator('.koba-ds-source__notice-icon')).toHaveText('⚠');
-    expect(
-      await notice.evaluate((element) => {
-        const style = getComputedStyle(element);
-        const copy = getComputedStyle(
-          element.querySelector<HTMLElement>('.koba-ds-source__notice-copy')!
-        );
-        const actions = getComputedStyle(
-          element.querySelector<HTMLElement>('.koba-ds-source__alert-actions')!
-        );
-        return {
-          backgroundColor: style.backgroundColor,
-          borderColor: style.borderTopColor,
-          copyColumn: copy.gridColumnStart,
-          actionsColumn: actions.gridColumnStart
-        };
-      })
-    ).toEqual({
-      backgroundColor: 'rgb(255, 248, 234)',
-      borderColor: 'rgb(201, 130, 18)',
-      copyColumn: '1',
-      actionsColumn: '2'
-    });
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(notice).toBeVisible();
-    expect(
-      await notice.locator('.koba-ds-source__alert-actions').evaluate(
-        (element) => getComputedStyle(element).gridColumnStart
-      )
-    ).toBe('1');
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
       )
     ).toBe(true);
+    const controls = await page
+      .locator(
+        '.koba-context-page__section--source select, .koba-context-page__section--source button:not([hidden]), .koba-context-page__section--source summary'
+      )
+      .evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          width: node.getBoundingClientRect().width,
+          height: node.getBoundingClientRect().height
+        }))
+      );
+    controls.forEach(({ width, height }) => {
+      expect(width).toBeLessThanOrEqual(296);
+      expect(height).toBeGreaterThanOrEqual(48);
+    });
   });
 
-  test('preserva distinção de controles e foco em cores forçadas', async ({
+  test('mantém o alerta breve fora da tela e explica build defasado dentro dela', async ({
     page
   }) => {
-    await page.emulateMedia({ forcedColors: 'active' });
-    const details = page
-      .getByRole('complementary', { name: 'Origem do Design System' })
-      .getByRole('button', { name: 'Ver detalhes' });
+    await routeSnapshot(page, routedSnapshot({ buildFresh: false }));
+    await page.goto('/inventory');
 
-    await details.focus();
-
-    await expect(details).toBeFocused();
-    expect(
-      await details.evaluate((element) => getComputedStyle(element).outlineStyle)
-    ).not.toBe('none');
-    expect(
-      await details.evaluate((element) => getComputedStyle(element).borderStyle)
-    ).not.toBe('none');
+    await expect(summary(page)).toContainText('Build local defasado.');
+    await expect(summary(page)).not.toContainText('Recompile o checkout local');
+    await summary(page).getByRole('link', { name: 'Revisar origem' }).click();
+    await expect(page.getByText('Recompile o checkout local antes de validar.')).toBeVisible();
   });
 
-  test('expõe falha, diagnóstico e retry sem violações axe', async ({ page }) => {
+  test('expõe falha, diagnóstico e retry apenas na tela organizada', async ({ page }) => {
     await routeSnapshot(
       page,
       routedSnapshot({
@@ -318,69 +224,30 @@ test.describe('barra de origem do Design System', () => {
         }
       })
     );
-    await page.reload();
+    await page.goto('/inventory');
 
-    const bar = page.getByRole('complementary', {
-      name: 'Origem do Design System'
-    });
-    const alert = bar.locator('[data-source-failure]');
-    await expect(alert).toContainText('A origem anterior continua ativa');
-    await expect(bar.getByRole('alert')).toHaveText('');
+    await expect(summary(page)).toContainText('atenção necessária');
+    await expect(summary(page)).not.toContainText('docs.json ausente');
+    await openSource(page);
+    const source = page.getByRole('region', { name: 'Origem do Design System' });
+    await expect(source).toContainText('A origem anterior continua ativa');
+    await expect(source).toContainText('docs.json ausente');
     await expect(
-      alert.getByRole('button', { name: 'Tentar novamente' })
+      source.getByRole('button', { name: 'Tentar novamente' })
     ).toBeVisible();
-    await alert.getByRole('button', { name: 'Ver diagnóstico' }).click();
-    await expect(alert).toContainText('Código VALIDATION_FAILED');
-    await expect(alert).toContainText('docs.json ausente');
-
-    const results = await new AxeBuilder({ page })
-      .include('#koba-ds-source')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze();
-    expect(results.violations, formatViolations(results.violations)).toEqual([]);
   });
 
-  test('mantém a interface somente leitura quando o snapshot é de build', async ({
-    page
-  }) => {
-    await routeSnapshot(
-      page,
-      routedSnapshot({ mode: 'build-readonly' })
-    );
-    await page.reload();
+  test('mantém a origem somente leitura no build entregue ao QA', async ({ page }) => {
+    await routeSnapshot(page, routedSnapshot({ mode: 'build-readonly' }));
+    await page.goto('/inventory');
+    await openSource(page);
+    const source = page.getByRole('region', { name: 'Origem do Design System' });
 
-    const bar = page.getByRole('complementary', {
-      name: 'Origem do Design System'
-    });
-    await expect(bar.getByRole('combobox')).toHaveCount(0);
+    await expect(source.getByRole('combobox', { name: 'Usar origem' })).toHaveCount(0);
     await expect(
-      bar.getByRole('button', { name: 'Aplicar origem e recarregar Koba' })
+      source.getByRole('button', { name: 'Aplicar origem e recarregar Koba' })
     ).toHaveCount(0);
-    await expect(bar.getByRole('button', { name: 'Ver detalhes' })).toBeVisible();
-
-    const results = await new AxeBuilder({ page })
-      .include('#koba-ds-source')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze();
-    expect(results.violations, formatViolations(results.violations)).toEqual([]);
-  });
-
-  test('restaura o foco no status após reload confirmado', async ({ page }) => {
-    await page.evaluate(() => {
-      window.sessionStorage.setItem(
-        'koba:ds-source:return',
-        JSON.stringify({
-          url: '/inventory',
-          message: 'Release candidate está ativa.'
-        })
-      );
-    });
-    await page.reload();
-
-    const status = page
-      .getByRole('complementary', { name: 'Origem do Design System' })
-      .getByRole('status');
-    await expect(status).toHaveText('Release candidate está ativa.');
-    await expect(status).toBeFocused();
+    await expect(source).toContainText('Release candidate');
+    await expect(source).toContainText('sha256:abcdef');
   });
 });

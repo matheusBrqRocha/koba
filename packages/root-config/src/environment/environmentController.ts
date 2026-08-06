@@ -1,6 +1,8 @@
 import {
   KOBA_ENVIRONMENT_QUERY_PARAM,
+  KOBA_CONTEXT_PATH,
   defaultEnvironmentState,
+  effectiveKobaUrl,
   normalizeEnvironmentState,
   parseEnvironmentState,
   serializeEnvironmentState,
@@ -23,7 +25,7 @@ import {
 import { scheduleUrlParamWrite } from '../state/urlStateCoordinator';
 import { flushPendingUrlWrites } from '../state/urlStateCoordinator';
 
-let currentState = parseEnvironmentState(window.location.search);
+let currentState = parseEnvironmentState(effectiveKobaUrl().search);
 let currentCatalog: readonly CatalogComponent[] = [];
 let availability: EnvironmentAvailability = runtimeAvailability();
 let mountedBar: MountedEnvironmentBar | undefined;
@@ -209,10 +211,30 @@ const applyCurrentState = ({
       }
     }
   }
+  if (writeUrl) {
+    scheduleUrlParamWrite(
+      KOBA_ENVIRONMENT_QUERY_PARAM,
+      serializeEnvironmentState(currentState)
+    );
+  }
   applyEnvironmentState(currentState);
   availability = resolveAvailability();
   mountedBar?.refresh();
   emitPresenterSnapshot();
+  if (
+    announce &&
+    deferredToFrame &&
+    (window.location.pathname === KOBA_CONTEXT_PATH ||
+      window.location.pathname.startsWith(`${KOBA_CONTEXT_PATH}/`))
+  ) {
+    publishEnvironmentStatus(
+      `${announce.replace(
+        /^Ambiente do cenário atualizado:/,
+        'Alteração preparada para o cenário:'
+      )} A validação será sincronizada ao voltar.`,
+      'confirmation'
+    );
+  }
   if (announce) {
     if (
       contextAtStart?.kind === 'executable' &&
@@ -236,12 +258,6 @@ const applyCurrentState = ({
     ) {
       publishEnvironmentStatus(announce);
     }
-  }
-  if (writeUrl) {
-    scheduleUrlParamWrite(
-      KOBA_ENVIRONMENT_QUERY_PARAM,
-      serializeEnvironmentState(currentState)
-    );
   }
 };
 
@@ -289,14 +305,14 @@ export const initializeEnvironmentState = (
   pendingPresenterAnnouncements.length = 0;
   currentState = initialState
     ? normalizeEnvironmentState(initialState)
-    : parseEnvironmentState(window.location.search);
+    : parseEnvironmentState(effectiveKobaUrl().search);
   // Antes do fetch do manifesto e do start do Single-SPA, evitando flash de tema.
   applyEnvironmentState(currentState, { announce: false });
 };
 
 export const mountEnvironmentController = (
   catalog: readonly CatalogComponent[],
-  { renderBar = true }: { readonly renderBar?: boolean } = {}
+  { renderBar = false }: { readonly renderBar?: boolean } = {}
 ): (() => void) => {
   currentCatalog = catalog;
   availability = resolveAvailability();
@@ -313,7 +329,7 @@ export const mountEnvironmentController = (
   disposeGridObserver = observeGridStages();
 
   const onPopState = (): void => {
-    const restoredState = parseEnvironmentState(window.location.search);
+    const restoredState = parseEnvironmentState(effectiveKobaUrl().search);
     if (
       serializeEnvironmentState(restoredState) ===
       serializeEnvironmentState(currentState)
